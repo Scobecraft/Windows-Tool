@@ -5,7 +5,7 @@ require __DIR__ . '/lib.php';
 
 ini_set('session.use_strict_mode', '1');
 session_name('tempyadmin');
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')]);
 session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
@@ -364,7 +364,7 @@ page_head('Verwaltung');
       <tr><td><?= $ok ? '✅' : '⚠️' ?> <?= tempy_h($name) ?></td><td class="muted"><?= tempy_h($hint) ?></td></tr>
       <?php endforeach; ?>
     </table>
-    <p class="muted small">Adresse für <code>TEMPY_SERVER</code> beim Bauen: <code><?= tempy_h(tempy_base_url()) ?></code></p>
+    <p class="muted small">In Tempy fest eingebaute Server-Adresse: <code>https://wintool.scobecraft.pro/tempy</code> · diese Seite gerade über: <code><?= tempy_h(tempy_base_url()) ?></code></p>
   </section>
 <?php endif; ?>
 </main>
@@ -379,7 +379,10 @@ function server_checks(): array
     $up = bytes((string)ini_get('upload_max_filesize')); $post = bytes((string)ini_get('post_max_size'));
     return [
         ['PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.0', '>='), 'Mindestens PHP 8.0'],
-        ['HTTPS', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'), 'Tempy lädt Updates nur verschlüsselt sicher – bitte HTTPS aktivieren'],
+        ['HTTPS', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'),
+            preg_match('/^(\d+\.\d+\.\d+\.\d+|localhost)(:\d+)?$/', (string)($_SERVER['HTTP_HOST'] ?? ''))
+                ? 'Du hast den Admin über die lokale Adresse geöffnet – das ist ok. Über https://wintool.scobecraft.pro/tempy/admin.php steht hier ein Haken.'
+                : 'Tempy lädt Updates nur verschlüsselt sicher – bitte HTTPS aktivieren'],
         ['Ordner data/ beschreibbar', is_writable(TEMPY_DATA_DIR), 'Für Feedback und Einstellungen'],
         ['Ordner files/ beschreibbar', is_dir(TEMPY_FILES_DIR) && is_writable(TEMPY_FILES_DIR), 'Für hochgeladene Setups'],
         ['Upload-Grenze ' . ini_get('upload_max_filesize'), $up >= 20 << 20, 'Mindestens 20M für das Setup (siehe .user.ini)'],

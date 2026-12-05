@@ -48,17 +48,16 @@ systemctl restart apache2
 
 ## 2. Cloudflare-Tunnel
 
-Im Cloudflare-Dashboard unter **Zero Trust → Networks → Tunnels → dein Tunnel → Public Hostname → Add**:
+Im Cloudflare-Dashboard beim Tunnel → **Veröffentlichte Anwendung hinzufügen** (ältere Oberfläche: Public Hostname → Add):
 
 | Feld | Wert |
 |---|---|
 | Subdomain | `wintool` |
 | Domain | `scobecraft.pro` |
-| Path | *(leer lassen)* |
-| Service Type | `HTTP` |
-| URL | `192.168.178.69:80` *(oder `localhost:80`, wenn cloudflared im selben Container läuft)* |
+| Pfad | *(leer lassen)* |
+| Service-URL | `http://192.168.178.69:80` *(oder `http://localhost:80`, wenn cloudflared im selben Container läuft)* |
 
-Wichtig: Bei **URL** nur IP und Port eintragen – **kein Pfad** wie `/tempy/admin.php`, sonst lässt sich der Hostname nicht speichern.
+Wichtig: Die Service-URL beginnt mit **`http://`** (nicht https – die Verschlüsselung macht Cloudflare) und enthält **keinen Pfad** wie `/tempy/admin.php`.
 Der Pfad kommt automatisch aus der Adresse: `https://wintool.scobecraft.pro/tempy/admin.php` → `http://192.168.178.69/tempy/admin.php`.
 
 HTTPS übernimmt Cloudflare. Der Server erkennt das über `X-Forwarded-Proto`; der Server-Check zeigt dann HTTPS ✓.
