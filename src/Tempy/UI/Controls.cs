@@ -30,6 +30,8 @@ namespace Tempy.UI
             Draw(g);
         }
         protected virtual void Draw(Graphics g) { }
+        /// <summary>Zeichnet das Element in eine fremde Grafik (Export).</summary>
+        public void PaintInto(Graphics g) => OnPaint(new PaintEventArgs(g, ClientRectangle));
 
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hover = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover = false; Pressed = false; Invalidate(); }

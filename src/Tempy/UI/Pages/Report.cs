@@ -102,6 +102,7 @@ namespace Tempy.UI.Pages
                 case "new": NewTest?.Invoke(); break;
                 case "folder": Paths.Open(Session.Dir); break;
                 case "csv": Paths.Open(Path.Combine(Session.Dir, "messwerte.csv")); break;
+                case "pdf": ExportPdf(); break;
                 case "delete":
                     if (TDialog.Ask(App.Main, "Langzeittest löschen?", "Der Test vom " + Fmt.Date(Session.Start) + " wird mit allen Messwerten gelöscht.", "Löschen", "Abbrechen", true) == DialogResult.OK)
                     {
@@ -110,6 +111,38 @@ namespace Tempy.UI.Pages
                     }
                     break;
             }
+        }
+
+        /// <summary>Speichert den Bericht als PDF (helles Design, A4).</summary>
+        public void ExportPdf()
+        {
+            if (Session == null) return;
+            var kind = Session.IsBenchmark ? "Benchmark" : "Langzeittest";
+            string path = Environment.GetEnvironmentVariable("TEMPY_PDF_OUT");
+            bool open = string.IsNullOrEmpty(path);
+            if (open)
+                using (var d = new SaveFileDialog { Filter = "PDF-Dokument (*.pdf)|*.pdf", Title = "Bericht als PDF speichern", FileName = "Tempy-" + kind + "-" + Session.Start.ToString("yyyy-MM-dd_HH-mm") + ".pdf",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) })
+                {
+                    if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                    path = d.FileName;
+                }
+            var title = kind + " vom " + Session.Start.ToString("d. MMMM yyyy, HH:mm", AppInfo.De) + " Uhr";
+            var sub = "Dauer " + Fmt.Duration(Session.End - Session.Start) + "  |  " + Session.Count.ToString("#,0", AppInfo.De) + " Messwerte  |  " +
+                      string.Join("  |  ", new[] { Session.CpuName, Session.GpuName }.Where(x => !string.IsNullOrEmpty(x)));
+            var old = Cursor.Current; Cursor.Current = Cursors.WaitCursor;
+            try
+            {
+                int pages = PdfExport.Export(this, path, title, sub, new Control[] { backBtn, header }, new Control[0]);
+                Log.Write("PDF erstellt: " + path + " (" + pages + " Seiten)");
+                if (open) Paths.Open(path);
+            }
+            catch (Exception ex)
+            {
+                Log.Write("PDF-Export: " + ex);
+                TDialog.Ask(App.Main, "PDF konnte nicht erstellt werden", ex.Message, "OK", null);
+            }
+            finally { Cursor.Current = old; (Parent as ScrollHost)?.Relayout(); }
         }
 
         public int Arrange(int width)
@@ -204,8 +237,8 @@ namespace Tempy.UI.Pages
                     buttons.Add(b); Controls.Add(b);
                 }
                 if (m == ReportMode.Running) { Add("Im Hintergrund weiter", ButtonKind.Secondary, "hide"); Add("Test beenden", ButtonKind.Danger, "stop", Icons.Stop); }
-                else if (m == ReportMode.Finished) { Add("Ordner öffnen", ButtonKind.Secondary, "folder", Icons.Folder); Add("Neuer Test", ButtonKind.Primary, "new", Icons.Play); }
-                else { Add("Löschen", ButtonKind.Danger, "delete", Icons.Trash); Add("Messwerte (CSV)", ButtonKind.Secondary, "csv", Icons.Download); Add("Ordner öffnen", ButtonKind.Secondary, "folder", Icons.Folder); }
+                else if (m == ReportMode.Finished) { Add("Als PDF", ButtonKind.Secondary, "pdf", Icons.Pdf); Add("Ordner öffnen", ButtonKind.Secondary, "folder", Icons.Folder); Add("Neuer Test", ButtonKind.Primary, "new", Icons.Play); }
+                else { Add("Löschen", ButtonKind.Danger, "delete", Icons.Trash); Add("Messwerte (CSV)", ButtonKind.Secondary, "csv", Icons.Download); Add("Als PDF", ButtonKind.Primary, "pdf", Icons.Pdf); }
                 progress.Visible = m == ReportMode.Running;
                 PerformLayout(); Invalidate();
             }

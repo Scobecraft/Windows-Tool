@@ -20,6 +20,12 @@ namespace Tempy.UI
         public static bool Dark = true;
         public static event System.Action Changed;
         public static void SetDark(bool dark) { if (Dark == dark) return; Dark = dark; cache.Clear(); Changed?.Invoke(); }
+        /// <summary>Zeichnet vorübergehend im hellen Modus (z. B. für PDF/Druck), ohne die Oberfläche umzuschalten.</summary>
+        public static void WithLight(Action a)
+        {
+            bool d = Dark; Dark = false; cache.Clear();
+            try { a(); } finally { Dark = d; cache.Clear(); }
+        }
 
         static Color D(string dark, string light) => Dark ? C(dark) : C(light);
 
