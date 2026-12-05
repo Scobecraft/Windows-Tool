@@ -207,6 +207,25 @@ namespace Tempy.Privacy
 
         public static IEnumerable<Tweak> Visible => All.Where(t => t.Applies);
 
+        /// <summary>Hat Tempy an dieser Einstellung etwas verändert (auch nur teilweise)?</summary>
+        public static bool Touched(Tweak t)
+        {
+            if (Demo) return demoOn.Contains(t.Id);
+            if (IsOn(t)) return true;
+            var backup = Ini.Load(BackupFile);
+            return t.Values.Any(v => backup.Get(v.Key, null) != null);
+        }
+
+        static bool restorePointDone;
+        /// <summary>Einmal pro Sitzung vor der ersten Änderung einen Wiederherstellungspunkt anlegen.</summary>
+        public static bool EnsureRestorePoint(out string message)
+        {
+            if (restorePointDone) { message = null; return true; }
+            bool ok = CreateRestorePoint(out message);
+            if (ok) restorePointDone = true;
+            return ok;
+        }
+
         static RegistryKey Base(RegistryHive h) => RegistryKey.OpenBaseKey(h, RegistryView.Registry64);
 
         static object Read(RegVal v)
@@ -256,6 +275,7 @@ namespace Tempy.Privacy
                             else if (b.StartsWith("string:")) k.SetValue(v.Name, b.Substring(7), RegistryValueKind.String);
                             else if (v.Path.StartsWith(@"SYSTEM\CurrentControlSet\Services")) k.SetValue(v.Name, 3, RegistryValueKind.DWord);
                         }
+                        backup.Remove(v.Key); // Originalzustand ist wiederhergestellt – beim nächsten Einschalten neu sichern
                     }
                 }
                 catch (Exception ex) { ok = false; Log.Write("Datenschutz " + t.Id + ": " + ex.Message); }

@@ -280,25 +280,33 @@ namespace Tempy.UI.Pages
         {
             Body.AddHeader(restore); Body.AddHeader(undo); Body.AddHeader(apply);
             Body.Add(kpi); Body.Add(intro);
+            var safety = new ListCard("Sicherheit") { RowH = 64 };
+            var rp = new Toggle("", null, Settings.Current.PrivacyRestorePoint);
+            rp.CheckedChanged += v => { Settings.Current.PrivacyRestorePoint = v; Settings.Current.Save(); };
+            var rpRow = new ListRow { Title = "Vor Änderungen einen Wiederherstellungspunkt anlegen", Sub = "Einmal pro Sitzung vor der ersten Änderung. Damit lässt sich Windows im Notfall komplett zurücksetzen.", Icon = Icons.Shield };
+            rpRow.Right.Add(rp); safety.SetRows(new[] { rpRow });
+            Body.Add(safety);
             foreach (var cat in Tweaks.Categories)
             {
                 var c = new ListCard(cat) { RowH = 64 }; cards.Add(c); Body.Add(c);
             }
-            apply.Click += (s, e) =>
+            apply.Click += async (s, e) =>
             {
                 var list = Tweaks.Visible.Where(t => t.Level == Level.Recommended && !Tweaks.IsOn(t)).ToList();
                 if (list.Count == 0) { TDialog.Ask(App.Main, "Schon erledigt", "Alle empfohlenen Einstellungen sind bereits aktiv.", "OK", null); return; }
-                if (TDialog.Ask(App.Main, "Empfohlene Einstellungen anwenden?", list.Count + " Einstellungen werden aktiviert. Sie haben keine spürbaren Nachteile und lassen sich jederzeit zurücksetzen.", "Anwenden", "Abbrechen") != DialogResult.OK) return;
+                if (TDialog.Ask(App.Main, "Empfohlene Einstellungen anwenden?", list.Count + " Einstellungen werden aktiviert. Sie haben keine spürbaren Nachteile und lassen sich jederzeit zurücksetzen. Vorher legt Tempy einen Wiederherstellungspunkt an.", "Anwenden", "Abbrechen") != DialogResult.OK) return;
+                if (!await SafetyFirst()) return;
                 foreach (var t in list) Tweaks.Set(t, true);
                 Fill();
             };
             undo.Click += (s, e) =>
             {
-                var list = Tweaks.Visible.Where(Tweaks.IsOn).ToList();
-                if (list.Count == 0) return;
-                if (TDialog.Ask(App.Main, "Alles zurücksetzen?", "Alle " + list.Count + " aktiven Einstellungen werden ausgeschaltet und auf den vorherigen Zustand zurückgesetzt.", "Zurücksetzen", "Abbrechen", true) != DialogResult.OK) return;
-                foreach (var t in list) Tweaks.Set(t, false);
+                var list = Tweaks.All.Where(Tweaks.Touched).ToList();
+                if (list.Count == 0) { TDialog.Ask(App.Main, "Nichts zurückzusetzen", "Tempy hat an den Datenschutz-Einstellungen nichts verändert. Alles ist im Windows-Originalzustand.", "OK", null); return; }
+                if (TDialog.Ask(App.Main, "Alles zurücksetzen?", list.Count + (list.Count == 1 ? " Einstellung wird" : " Einstellungen werden") + " ausgeschaltet und genau auf den Zustand zurückgesetzt, den Windows vor Tempy hatte.", "Zurücksetzen", "Abbrechen", true) != DialogResult.OK) return;
+                int failed = list.Count(t => !Tweaks.Set(t, false));
                 Fill();
+                TDialog.Ask(App.Main, failed == 0 ? "Zurückgesetzt" : "Teilweise zurückgesetzt", failed == 0 ? "Alle Einstellungen sind wieder im Originalzustand. Manche Änderungen wirken erst nach einem Neustart." : failed + " Einstellungen ließen sich nicht zurücksetzen – starte Tempy als Administrator und versuche es erneut.", "OK", null);
             };
             restore.Click += async (s, e) =>
             {
@@ -310,6 +318,17 @@ namespace Tempy.UI.Pages
             App.ViewModeChanged += Fill;
         }
         public override void OnShown() { Fill(); }
+
+        /// <summary>Vor der ersten Änderung einer Sitzung einen Wiederherstellungspunkt anlegen. false = Nutzer bricht ab.</summary>
+        async Task<bool> SafetyFirst()
+        {
+            if (!Settings.Current.PrivacyRestorePoint) return true;
+            apply.Enabled = undo.Enabled = restore.Enabled = false; restore.Text = "Sicherung wird erstellt …"; Relayout();
+            string msg = null; bool ok = await Task.Run(() => Tweaks.EnsureRestorePoint(out msg));
+            restore.Text = "Wiederherstellungspunkt"; apply.Enabled = undo.Enabled = restore.Enabled = true; Relayout();
+            if (ok) return true;
+            return TDialog.Ask(App.Main, "Kein Wiederherstellungspunkt", msg + " Ohne Wiederherstellungspunkt fortfahren? Tempy kann die Änderungen trotzdem jederzeit über „Alles zurücksetzen“ rückgängig machen.", "Fortfahren", "Abbrechen") == DialogResult.OK;
+        }
 
         static string LevelName(Level l) => l == Level.Recommended ? "Empfohlen" : l == Level.Limited ? "Eingeschränkt" : "Nicht empfohlen";
         static Color LevelColor(Level l) => l == Level.Recommended ? Theme.Good : l == Level.Limited ? Theme.Warn : Theme.Critical;
@@ -332,9 +351,10 @@ namespace Tempy.UI.Pages
                 cards[i].SetRows(items.Select(t =>
                 {
                     var tg = new Toggle("", null, Tweaks.IsOn(t));
-                    tg.CheckedChanged += v =>
+                    tg.CheckedChanged += async v =>
                     {
                         if (v && t.Level == Level.NotRecommended && TDialog.Ask(App.Main, t.Title, t.Desc + " Trotzdem aktivieren?", "Aktivieren", "Abbrechen") != DialogResult.OK) { tg.SetChecked(false); return; }
+                        if (v && !await SafetyFirst()) { tg.SetChecked(false); return; }
                         if (!Tweaks.Set(t, v)) TDialog.Ask(App.Main, "Nicht vollständig möglich", "Einige Werte konnten nicht geschrieben werden. Tempy braucht dafür Administratorrechte.", "OK", null);
                         tg.SetChecked(Tweaks.IsOn(t)); Fill();
                     };

@@ -100,6 +100,7 @@ namespace Tempy.Core
         public void Set(string k, bool v) => map[k] = v ? "1" : "0";
         public void Set(string k, DateTime v) => map[k] = v.ToString("o", CultureInfo.InvariantCulture);
         public IEnumerable<string> Keys => map.Keys.ToList();
+        public void Remove(string k) => map.Remove(k);
     }
 
     public class Settings
@@ -135,6 +136,7 @@ namespace Tempy.Core
         public string FeedbackEmail = "";
         public int UpdateChannel;            // 0 = Stabil, 1 = Beta
         public bool ShareStats = true;       // anonyme Nutzungsstatistik
+        public bool PrivacyRestorePoint = true; // vor Datenschutz-Änderungen Wiederherstellungspunkt anlegen
         public string InstallId = "";
 
         public static void Load()
@@ -171,6 +173,7 @@ namespace Tempy.Core
             s.FeedbackEmail = i.Get("feedback_email", "");
             s.UpdateChannel = i.GetInt("update_channel", 0) == 1 ? 1 : 0;
             s.ShareStats = i.GetBool("share_stats", true);
+            s.PrivacyRestorePoint = i.GetBool("privacy_restore_point", true);
             // Zufällige Installations-ID (eigene Datei, damit sie sofort dauerhaft ist)
             try
             {
@@ -208,7 +211,7 @@ namespace Tempy.Core
                 i.Set("overlay_items", OverlayItems); i.Set("overlay_hotkey", OverlayHotkey);
                 i.Set("last_version", AppInfo.Version);
                 i.Set("auto_update", AutoUpdateCheck); i.Set("last_update_check", LastUpdateCheck); i.Set("feedback_email", FeedbackEmail);
-                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats);
+                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("privacy_restore_point", PrivacyRestorePoint);
                 i.Save(Paths.SettingsFile);
             }
             catch (Exception ex) { Log.Write("Einstellungen nicht gespeichert: " + ex.Message); }
