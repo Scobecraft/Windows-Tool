@@ -1,0 +1,527 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace Tempy.UI
+{
+    /// <summary>Basis für alle selbst gezeichneten Elemente.</summary>
+    public class TControl : Control
+    {
+        public TControl()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false);
+        }
+        protected static float S(float v) => v * Theme.Scale;
+        protected bool Hover, Pressed;
+        /// <summary>Feste Hintergrundfarbe statt der des Elternelements.</summary>
+        public Color? BgOverride;
+
+        /// <summary>Hintergrundfarbe, die Kinder hinter sich annehmen.</summary>
+        public virtual Color SurfaceColor => (Parent as TControl)?.SurfaceColor ?? Theme.Bg;
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Theme.Prepare(g);
+            g.Clear(BgOverride ?? (Parent as TControl)?.SurfaceColor ?? Theme.Bg);
+            Draw(g);
+        }
+        protected virtual void Draw(Graphics g) { }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover = false; Pressed = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { Pressed = true; Invalidate(); } }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Pressed = false; Invalidate(); }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (!HandlesWheel) FindHost()?.ScrollBy(-e.Delta);
+        }
+        protected virtual bool HandlesWheel => false;
+        /// <summary>Scrollt die Seite, in der dieses Element liegt.</summary>
+        protected void ScrollPage(int delta) => FindHost()?.ScrollBy(-delta);
+
+        /// <summary>Leitet das Mausrad an das Element unter dem Mauszeiger weiter (statt an das fokussierte).</summary>
+        public static bool RouteWheel(Form form, int delta)
+        {
+            if (form == null || form.IsDisposed) return false;
+            var screen = Cursor.Position;
+            Control c = form;
+            if (!c.RectangleToScreen(c.ClientRectangle).Contains(screen)) return false;
+            while (true)
+            {
+                var child = c.GetChildAtPoint(c.PointToClient(screen), GetChildAtPointSkip.Invisible | GetChildAtPointSkip.Disabled);
+                if (child == null) break;
+                c = child;
+            }
+            if (c is TextBoxBase tb && tb.Multiline) return false;
+            while (c != null && !(c is TControl)) c = c.Parent;
+            if (!(c is TControl t)) return false;
+            var p = t.PointToClient(screen);
+            t.OnMouseWheel(new MouseEventArgs(MouseButtons.None, 0, p.X, p.Y, delta));
+            return true;
+        }
+        ScrollHost FindHost() { Control c = Parent; while (c != null && !(c is ScrollHost)) c = c.Parent; return c as ScrollHost; }
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); }
+    }
+
+    public enum ButtonKind { Primary, Secondary, Ghost, Danger, Link }
+
+    public class TButton : TControl
+    {
+        public ButtonKind Kind = ButtonKind.Primary;
+        public Action<Graphics, RectangleF, Color> Icon;
+        public float FontSize = 14;
+        public float Radius = 10;
+        public TButton(string text, ButtonKind kind = ButtonKind.Primary) { Text = text; Kind = kind; Cursor = Cursors.Hand; }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        public void PerformClick2() { if (Enabled) OnClick(EventArgs.Empty); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+
+        public int PreferredWidth(Graphics g = null)
+        {
+            if (g == null) g = Theme.MG;
+            var w = Theme.Measure(g, Text, Theme.Font(FontSize, true)).Width + S(Kind == ButtonKind.Link ? 4 : 36) + (Icon != null ? S(24) : 0);
+            return (int)Math.Ceiling(w);
+        }
+
+        protected override void Draw(Graphics g)
+        {
+            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Color fg;
+            float rad = S(Radius);
+            switch (Kind)
+            {
+                case ButtonKind.Primary:
+                    if (Enabled)
+                    {
+                        // weicher farbiger Schatten
+                        Theme.FillRound(g, new RectangleF(r.X + S(3), r.Y + S(4), r.Width - S(6), r.Height - S(2)), rad, Theme.Alpha(Theme.Accent, Hover ? 60 : 38));
+                        using (var b = Theme.AccentBrush(new RectangleF(r.X, r.Y, r.Width, r.Height - S(1)), Pressed ? -0.08f : Hover ? 0.08f : 0))
+                        using (var p = Theme.Round(new RectangleF(r.X, r.Y, r.Width, r.Height - S(1)), rad)) g.FillPath(b, p);
+
+                    }
+                    else Theme.FillRound(g, r, rad, Theme.Surface3);
+                    fg = Enabled ? Color.White : Theme.Text3; break;
+                case ButtonKind.Secondary:
+                    Theme.FillRound(g, r, rad, Pressed ? Theme.Surface3 : Hover ? Theme.Surface2 : Theme.Surface);
+                    Theme.StrokeRound(g, r, rad, Hover ? Theme.BorderStrong : Theme.Border);
+                    fg = Enabled ? Theme.Text : Theme.Text3; break;
+                case ButtonKind.Danger:
+                    Theme.FillRound(g, r, rad, Pressed ? Theme.Mix(Theme.CriticalSoft, Theme.Critical, 0.15f) : Hover ? Theme.Mix(Theme.CriticalSoft, Theme.Critical, 0.07f) : Theme.CriticalSoft);
+                    fg = Theme.CriticalText; break;
+                case ButtonKind.Ghost:
+                    if (Hover) Theme.FillRound(g, r, rad, Pressed ? Theme.Surface3 : Theme.Alpha(Theme.Surface3, 170));
+                    fg = Hover ? Theme.Text : Theme.Text2; break;
+                default:
+                    fg = Hover ? Theme.AccentDark : Theme.AccentText; break;
+            }
+            var f = Theme.Font(FontSize, true);
+            var ts = Theme.Measure(g, Text, f);
+            float iconW = Icon != null ? S(18) + (string.IsNullOrEmpty(Text) ? 0 : S(8)) : 0;
+            float total = iconW + ts.Width;
+            float x = Kind == ButtonKind.Link ? S(2) : (Width - total) / 2;
+            if (Icon != null) Icon(g, new RectangleF(x, (Height - S(18)) / 2, S(18), S(18)), fg);
+            Theme.DrawText(g, Text, f, fg, new RectangleF(x + iconW, 0, ts.Width + S(4), Height - S(1)), StringAlignment.Near, StringAlignment.Center);
+            if (Kind == ButtonKind.Link && Hover)
+                using (var p = new Pen(Theme.Alpha(fg, 120), S(1))) g.DrawLine(p, x + iconW, Height / 2 + ts.Height / 2, x + iconW + ts.Width, Height / 2 + ts.Height / 2);
+        }
+    }
+
+    /// <summary>Segmentierte Auswahl ("Chips").</summary>
+    public class ChipGroup : TControl
+    {
+        public readonly List<string> Items = new List<string>();
+        public int Selected;
+        public event Action<int> SelectedChanged;
+        public float FontSize = 13;
+        int hoverIdx = -1;
+        readonly List<RectangleF> rects = new List<RectangleF>();
+        public ChipGroup(params string[] items) { Items.AddRange(items); Cursor = Cursors.Hand; }
+
+        public int PreferredWidth()
+        {
+            float w = S(8);
+            foreach (var it in Items) w += Theme.Measure(Theme.MG, it, Theme.Font(FontSize, true)).Width + S(28);
+            return (int)Math.Ceiling(w);
+        }
+        protected override void Draw(Graphics g)
+        {
+            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Theme.FillRound(g, r, S(11), Theme.Surface3);
+            rects.Clear();
+            var f = Theme.Font(FontSize, true);
+            float total = 0; var widths = new List<float>();
+            foreach (var it in Items) { var w = Theme.Measure(g, it, f).Width + S(28); widths.Add(w); total += w; }
+            float avail = r.Width - S(8); float k = total > 0 ? avail / total : 1;
+            float x = r.X + S(4);
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var cr = new RectangleF(x, r.Y + S(4), widths[i] * k, r.Height - S(8));
+                rects.Add(cr);
+                if (i == Selected)
+                {
+                    Theme.FillRound(g, new RectangleF(cr.X, cr.Y + S(1), cr.Width, cr.Height), S(8), Color.FromArgb(14, 20, 60, 120));
+                    Theme.FillRound(g, cr, S(8), Theme.Surface);
+                }
+                else if (i == hoverIdx) Theme.FillRound(g, cr, S(8), Theme.Alpha(Theme.Surface, 120));
+                Theme.DrawText(g, Items[i], f, i == Selected ? Theme.AccentText : i == hoverIdx ? Theme.Text : Theme.Text2, cr, StringAlignment.Center);
+                x += cr.Width;
+            }
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int h = rects.FindIndex(r => r.Contains(e.Location));
+            if (h != hoverIdx) { hoverIdx = h; Invalidate(); }
+        }
+        protected override void OnMouseLeave(EventArgs e) { hoverIdx = -1; base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            int h = rects.FindIndex(r => r.Contains(e.Location));
+            if (h >= 0 && h != Selected) { Selected = h; Invalidate(); SelectedChanged?.Invoke(h); }
+        }
+    }
+
+    /// <summary>Schalter mit Titel und optionaler Beschreibung.</summary>
+    public class Toggle : TControl
+    {
+        public bool Checked;
+        public string Title, Description;
+        public event Action<bool> CheckedChanged;
+        float anim;
+        readonly Timer timer = new Timer { Interval = 15 };
+        public Toggle(string title, string description = null, bool on = false)
+        {
+            Title = title; Description = description; Checked = on; anim = on ? 1 : 0; Cursor = Cursors.Hand;
+            timer.Tick += (s, e) => { float t = Checked ? 1 : 0; anim += (t - anim) * 0.35f; if (Math.Abs(t - anim) < 0.02f) { anim = t; timer.Stop(); } Invalidate(); };
+        }
+        public void SetChecked(bool v) { Checked = v; anim = v ? 1 : 0; Invalidate(); }
+        protected override void Draw(Graphics g)
+        {
+            float tw = S(42), th = S(24);
+            var tr = new RectangleF(Width - tw - S(1), (Height - th) / 2, tw, th);
+            var off = Theme.BorderStrong; var on = Theme.Accent;
+            var c = Color.FromArgb((int)(off.R + (on.R - off.R) * anim), (int)(off.G + (on.G - off.G) * anim), (int)(off.B + (on.B - off.B) * anim));
+            Theme.FillRound(g, tr, th / 2, c);
+            float d = th - S(6); float kx = tr.X + S(3) + (tw - d - S(6)) * anim;
+            Theme.FillRound(g, new RectangleF(kx, tr.Y + S(4), d, d), d / 2, Color.FromArgb(30, 0, 30, 80));
+            Theme.FillRound(g, new RectangleF(kx, tr.Y + S(3), d, d), d / 2, Color.White);
+            float textW = Width - tw - S(16);
+            if (string.IsNullOrEmpty(Description))
+                Theme.DrawText(g, Title, Theme.Font(14, true), Theme.Text, new RectangleF(0, 0, textW, Height));
+            else
+            {
+                Theme.DrawText(g, Title, Theme.Font(14, true), Theme.Text, new RectangleF(0, Height / 2 - S(20), textW, S(20)), StringAlignment.Near, StringAlignment.Far);
+                Theme.DrawText(g, Description, Theme.Font(12.5f), Theme.Text2, new RectangleF(0, Height / 2 + S(1), textW, S(20)), StringAlignment.Near, StringAlignment.Near);
+            }
+        }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            Checked = !Checked; timer.Start(); CheckedChanged?.Invoke(Checked);
+        }
+        protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
+    }
+
+    public class TCheck : TControl
+    {
+        public bool Checked;
+        public string Description;
+        public event Action<bool> CheckedChanged;
+        public TCheck(string text, bool on = true, string description = null) { Text = text; Checked = on; Description = description; Cursor = Cursors.Hand; }
+        protected override void Draw(Graphics g)
+        {
+            float b = S(20);
+            float top = string.IsNullOrEmpty(Description) ? (Height - b) / 2 : S(2);
+            var br = new RectangleF(S(1), top, b, b);
+            if (Checked)
+            {
+                using (var bb = Theme.AccentBrush(br)) using (var p = Theme.Round(br, S(6))) g.FillPath(bb, p);
+                Icons.Check(g, br, Color.White, 2f);
+            }
+            else
+            {
+                Theme.FillRound(g, br, S(6), Theme.Surface);
+                Theme.StrokeRound(g, br, S(6), Hover ? Theme.Accent : Theme.BorderStrong, S(1.3f));
+            }
+            float x = b + S(12);
+            if (string.IsNullOrEmpty(Description))
+                Theme.DrawText(g, Text, Theme.Font(14), Theme.Text, new RectangleF(x, 0, Width - x, Height));
+            else
+            {
+                Theme.DrawText(g, Text, Theme.Font(14), Theme.Text, new RectangleF(x, 0, Width - x, S(24)));
+                Theme.Wrap(g, Description, Theme.Font(12.5f), Theme.Text2, new RectangleF(x, S(24), Width - x, Height - S(24)));
+            }
+        }
+        protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); Checked = !Checked; Invalidate(); CheckedChanged?.Invoke(Checked); }
+    }
+
+    public class TProgress : TControl
+    {
+        public float Value; // 0..1, < 0 = unbestimmt
+        float shimmer;
+        readonly Timer timer = new Timer { Interval = 30 };
+        public TProgress() { timer.Tick += (s, e) => { shimmer = (shimmer + 0.012f) % 1.6f; Invalidate(); }; timer.Start(); }
+        protected override void Draw(Graphics g)
+        {
+            var r = new RectangleF(0, (Height - S(8)) / 2, Width, S(8));
+            Theme.FillRound(g, r, r.Height / 2, Theme.Surface3);
+            if (Value < 0)
+            {
+                float w = r.Width * 0.3f; float x = r.X + (shimmer - 0.3f) * r.Width;
+                var fr = RectangleF.Intersect(new RectangleF(x, r.Y, w, r.Height), r);
+                if (fr.Width > 1) using (var b = Theme.AccentBrush(fr)) using (var p = Theme.Round(fr, r.Height / 2)) g.FillPath(b, p);
+                return;
+            }
+            float v = Math.Max(0, Math.Min(1, Value));
+            if (v <= 0) return;
+            var vr = new RectangleF(r.X, r.Y, Math.Max(r.Height, r.Width * v), r.Height);
+            using (var b = Theme.AccentBrush(vr)) using (var p = Theme.Round(vr, r.Height / 2)) g.FillPath(b, p);
+            // leichter Glanz, der über den Balken läuft
+            float sx = vr.X + (shimmer / 1.6f) * (vr.Width + S(80)) - S(80);
+            using (var sb = new LinearGradientBrush(new RectangleF(sx, vr.Y, S(80), vr.Height), Color.FromArgb(0, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Horizontal))
+            {
+                sb.InterpolationColors = new ColorBlend { Positions = new[] { 0f, 0.5f, 1f }, Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(90, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) } };
+                var clip = g.Clip; using (var p = Theme.Round(vr, r.Height / 2)) { g.SetClip(p); g.FillRectangle(sb, sx, vr.Y, S(80), vr.Height); g.Clip = clip; }
+            }
+        }
+        protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
+    }
+
+    /// <summary>Natives Textfeld in einer abgerundeten Hülle.</summary>
+    public class TTextBox : TControl
+    {
+        public readonly TextBox Box = new TextBox();
+        public bool Error;
+        public bool Multiline { get => Box.Multiline; set { Box.Multiline = value; if (value) Box.ScrollBars = ScrollBars.Vertical; PerformLayout(); } }
+        string placeholder;
+        /// <summary>Grauer Hinweistext im leeren Feld (Windows-Cue-Banner).</summary>
+        public string Placeholder { get => placeholder; set { placeholder = value; ApplyCue(); } }
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
+        void ApplyCue()
+        {
+            if (!Core.AppInfo.IsWindows || !Box.IsHandleCreated || Box.Multiline) return;
+            try { SendMessage(Box.Handle, 0x1501, (IntPtr)1, placeholder ?? ""); } catch { }
+        }
+        public TTextBox()
+        {
+            Box.HandleCreated += (s, e) => ApplyCue();
+            Box.BorderStyle = BorderStyle.None; Box.BackColor = Theme.Surface; Box.ForeColor = Theme.Text; Box.Font = Theme.Font(14);
+            Controls.Add(Box);
+            Box.GotFocus += (s, e) => Invalidate(); Box.LostFocus += (s, e) => Invalidate();
+            Cursor = Cursors.IBeam;
+        }
+        public override string Text { get => Box.Text; set => Box.Text = value; }
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (Box.Multiline) Box.SetBounds((int)S(12), (int)S(10), Width - (int)S(18), Height - (int)S(20));
+            else Box.SetBounds((int)S(12), (Height - Box.PreferredHeight) / 2, Width - (int)S(24), Box.PreferredHeight);
+        }
+        protected override void OnClick(EventArgs e) { base.OnClick(e); Box.Focus(); }
+        protected override void Draw(Graphics g)
+        {
+            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            if (Box.BackColor != Theme.Surface) { Box.BackColor = Theme.Surface; Box.ForeColor = Theme.Text; }
+            Theme.FillRound(g, r, S(10), Theme.Surface);
+            var c = Error ? Theme.Critical : Box.Focused ? Theme.Accent : Theme.BorderStrong;
+            Theme.StrokeRound(g, r, S(10), c, Box.Focused || Error ? S(1.5f) : S(1));
+        }
+    }
+
+    /// <summary>Kinder, die ihre Höhe selbst bestimmen.</summary>
+    public interface IArrange { int Arrange(int width); }
+
+    /// <summary>Scrollbarer Bereich mit schmaler, selbst gezeichneter Leiste.</summary>
+    public class ScrollHost : TControl
+    {
+        public readonly TControl Inner;
+        readonly ThinBar bar;
+        int offset, contentH;
+        public ScrollHost(TControl inner)
+        {
+            Inner = inner; Controls.Add(inner);
+            bar = new ThinBar(this); Controls.Add(bar); bar.BringToFront();
+        }
+        public int Offset => offset;
+        public int ContentHeight => contentH;
+        public void Relayout()
+        {
+            if (Width <= 0) return;
+            contentH = (Inner as IArrange)?.Arrange(Width) ?? Height;
+            Inner.SetBounds(0, -offset, Width, Math.Max(Height, contentH));
+            Clamp();
+            bar.SetBounds(Width - (int)S(10), 0, (int)S(10), Height);
+            bar.Visible = contentH > Height + 1;
+            bar.Invalidate();
+        }
+        void Clamp()
+        {
+            int max = Math.Max(0, contentH - Height);
+            int o = Math.Max(0, Math.Min(max, offset));
+            if (o != offset) offset = o;
+            if (Inner.Top != -offset) Inner.Top = -offset;
+        }
+        public void ScrollTo(int y) { offset = y; Clamp(); bar.Invalidate(); }
+        public void ScrollBy(int delta) => ScrollTo(offset + (int)(delta * 0.6f));
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Relayout(); }
+        protected override void OnMouseWheel(MouseEventArgs e) { ScrollBy(-e.Delta); }
+
+        class ThinBar : TControl
+        {
+            readonly ScrollHost host; bool drag; int dragStart, dragOffset;
+            public ThinBar(ScrollHost h) { host = h; }
+            RectangleF Thumb()
+            {
+                float h = Height; float ch = Math.Max(1, host.contentH);
+                float th = Math.Max(S(40), h * h / ch);
+                float y = (h - th) * host.offset / Math.Max(1, ch - h);
+                return new RectangleF(S(3), y + S(2), S(Hover || drag ? 6 : 4), th - S(4));
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics; Theme.Prepare(g);
+                g.Clear(host.SurfaceColor);
+                var t = Thumb();
+                Theme.FillRound(g, t, t.Width / 2, Theme.Alpha(Theme.Text3, Hover || drag ? 150 : 90));
+            }
+            protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); drag = true; dragStart = e.Y; dragOffset = host.offset; Capture = true; }
+            protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); drag = false; Capture = false; Invalidate(); }
+            protected override void OnMouseMove(MouseEventArgs e)
+            {
+                base.OnMouseMove(e);
+                if (!drag) return;
+                float ch = Math.Max(1, host.contentH); float th = Thumb().Height + S(4);
+                float k = (ch - Height) / Math.Max(1, Height - th);
+                host.ScrollTo(dragOffset + (int)((e.Y - dragStart) * k));
+            }
+        }
+    }
+
+    /// <summary>Rahmenloses Fenster mit Schatten, abgerundeten Ecken (Windows 11) und Ziehen/Größe ändern.</summary>
+    public class BorderlessForm : Form
+    {
+        public bool Resizable = true;
+        public BorderlessForm()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            BackColor = Theme.Bg;
+            DoubleBuffered = true;
+            AutoScaleMode = AutoScaleMode.None;
+            StartPosition = FormStartPosition.CenterScreen;
+            try { Icon = Theme.AppIcon; } catch { }
+            SetStyle(ControlStyles.ResizeRedraw, true);
+        }
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.Style |= 0x00020000 | 0x00080000; // WS_MINIMIZEBOX | WS_SYSMENU (Klick auf Taskleiste minimiert)
+                cp.ClassStyle |= 0x00020000;          // CS_DROPSHADOW
+                return cp;
+            }
+        }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Core.Native.TryRoundCorners(Handle); }
+
+        public void BeginDrag()
+        {
+            if (!Core.AppInfo.IsWindows) return;
+            Core.Native.ReleaseCapture();
+            Core.Native.SendMessage(Handle, Core.Native.WM_NCLBUTTONDOWN, (IntPtr)Core.Native.HTCAPTION, IntPtr.Zero);
+        }
+
+        public void ToggleMaximize()
+        {
+            if (!Resizable) return;
+            if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;
+            else { MaximizedBounds = Screen.FromHandle(Handle).WorkingArea; WindowState = FormWindowState.Maximized; }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCHITTEST = 0x84;
+            if (m.Msg == WM_NCHITTEST && Resizable && WindowState == FormWindowState.Normal)
+            {
+                base.WndProc(ref m);
+                var p = PointToClient(new Point((short)((long)m.LParam & 0xFFFF), (short)(((long)m.LParam >> 16) & 0xFFFF)));
+                int b = (int)(6 * Theme.Scale);
+                bool l = p.X < b, r = p.X >= Width - b, t = p.Y < b, bo = p.Y >= Height - b;
+                if (t && l) m.Result = (IntPtr)13; else if (t && r) m.Result = (IntPtr)14;
+                else if (bo && l) m.Result = (IntPtr)16; else if (bo && r) m.Result = (IntPtr)17;
+                else if (l) m.Result = (IntPtr)10; else if (r) m.Result = (IntPtr)11;
+                else if (t) m.Result = (IntPtr)12; else if (bo) m.Result = (IntPtr)15;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (WindowState != FormWindowState.Maximized)
+                using (var p = new Pen(Theme.BorderStrong)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        }
+    }
+
+    /// <summary>Hellblauer Bestätigungsdialog im Tempy-Stil.</summary>
+    public class TDialog : BorderlessForm
+    {
+        public static DialogResult Ask(IWin32Window owner, string title, string text, string ok, string cancel, bool danger = false)
+        {
+            using (var d = new TDialog(title, text, ok, cancel, danger)) return d.ShowDialog(owner);
+        }
+        readonly string title, text;
+        public TDialog(string title, string text, string ok, string cancel, bool danger)
+        {
+            this.title = title; this.text = text; Resizable = false; ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            BackColor = Theme.Surface;
+            ClientSize = new Size((int)Theme.S(440), (int)Theme.S(210));
+            var okB = new TButton(ok, danger ? ButtonKind.Danger : ButtonKind.Primary);
+            okB.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
+            Controls.Add(okB);
+            int x = ClientSize.Width - (int)Theme.S(24);
+            okB.SetBounds(x - okB.PreferredWidth() - 8, ClientSize.Height - (int)Theme.S(64), okB.PreferredWidth() + 8, (int)Theme.S(40));
+            x = okB.Left - (int)Theme.S(10);
+            if (cancel != null)
+            {
+                var cB = new TButton(cancel, ButtonKind.Secondary);
+                cB.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+                Controls.Add(cB);
+                cB.SetBounds(x - cB.PreferredWidth(), okB.Top, cB.PreferredWidth(), okB.Height);
+            }
+            MouseDown += (s, e) => BeginDrag();
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; Theme.Prepare(g);
+            g.Clear(Theme.Surface);
+            float pad = Theme.S(24);
+            Theme.DrawText(g, title, Theme.Font(18, true), Theme.Text, new RectangleF(pad, pad, Width - pad * 2, Theme.S(28)));
+            Theme.Wrap(g, text, Theme.Font(14), Theme.Text2, new RectangleF(pad, pad + Theme.S(40), Width - pad * 2, Theme.S(80)));
+            using (var p = new Pen(Theme.BorderStrong)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        }
+    }
+
+    /// <summary>Fängt Mausrad-Nachrichten ab und gibt sie an das Element unter dem Zeiger.</summary>
+    public class WheelFilter : IMessageFilter
+    {
+        readonly Form form;
+        public WheelFilter(Form f) { form = f; }
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (m.Msg != 0x020A) return false;
+            int delta = (short)(((long)m.WParam >> 16) & 0xFFFF);
+            if (Form.ActiveForm != form && Form.ActiveForm != null) return false;
+            return TControl.RouteWheel(form, delta);
+        }
+    }
+}

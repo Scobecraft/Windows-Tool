@@ -1,0 +1,13 @@
+bin/
+obj/
+build/
+dist/
+deliver/
+src/TempySetup/payload/
+*.user
+.vs/
+server/data/*
+!server/data/.htaccess
+server/files/*
+!server/files/.htaccess
+server/latest.json

@@ -1,0 +1,11 @@
+## 1.0.0 (2026-12-05)
+- Live-Übersicht mit Temperaturen, Auslastung und Lüftern
+- Langzeittest im Hintergrund mit Zeitachse, Prozessen und Warnungen
+- Benchmark mit Kühlungsbewertung
+- PC-Info mit Akku, Komponenten, Preisen und Upgrade-Berater
+- Treiber-Updates, Autostart-Verwaltung und Datenschutz-Einstellungen
+- In-Game-Overlay, Dunkel- und Hellmodus, drei Ansichten
+- 8 Themes und frei wählbare Akzentfarbe
+- Windows-Key auslesen, Netzwerk-Scanner, Internet-Speedtest
+- Fehlerprotokoll: Windows-Fehler finden und verständlich erklären
+- Updates direkt in Tempy und Feedback mit Bildern

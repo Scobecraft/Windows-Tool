@@ -1,0 +1,12 @@
+# Keine Verzeichnisauflistung, Konfiguration nicht direkt abrufbar
+Options -Indexes
+<Files "config.php">
+  Require all denied
+</Files>
+<Files "latest.json">
+  Header set Cache-Control "no-cache"
+</Files>
+# Setups als Download ausliefern
+<IfModule mod_mime.c>
+  AddType application/octet-stream .exe
+</IfModule>
