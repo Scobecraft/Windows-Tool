@@ -322,7 +322,7 @@ page_head('Verwaltung');
       $list = $cat !== '' ? array_values(array_filter($fbAll, fn($x) => $x['category'] === $cat)) : $fbAll; ?>
     <section class="card">
       <h2>Feedback <span class="muted small"><?= count($fbAll) ?> insgesamt · <?= $unread ?> neu</span></h2>
-      <div class="chips"><a href="?tab=feedback" class="<?= $cat === '' ? 'on' : '' ?>">Alle</a><?php foreach (['Idee', 'Fehler', 'Lob', 'Frage'] as $c): ?><a href="?tab=feedback&amp;cat=<?= rawurlencode($c) ?>" class="<?= $cat === $c ? 'on' : '' ?>"><?= $c ?></a><?php endforeach; ?></div>
+      <div class="chips"><a href="?tab=feedback" class="<?= $cat === '' ? 'on' : '' ?>">Alle</a><?php foreach (['Idee', 'Fehler', 'Lob', 'Frage', 'Absturz'] as $c): ?><a href="?tab=feedback&amp;cat=<?= rawurlencode($c) ?>" class="<?= $cat === $c ? 'on' : '' ?>"><?= $c ?></a><?php endforeach; ?></div>
       <?php if (!$list): ?><p class="muted">Noch kein Feedback.</p><?php endif; ?>
       <?php foreach ($list as $x): ?>
         <a class="fbrow <?= empty($x['read']) ? 'unread' : '' ?>" href="?tab=feedback&amp;fb=<?= rawurlencode($x['id']) ?>">
@@ -419,7 +419,7 @@ input[type=file]{display:block;margin-top:8px;color:var(--t2)}input:focus,textar
 table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:500;color:var(--t3);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px}
 td{padding:10px 8px;border-top:1px solid var(--b);vertical-align:top}td.notes{color:var(--t2);font-size:13.5px}td.actions{white-space:nowrap;text-align:right}td.actions form{display:inline}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--a);color:#fff;vertical-align:1px}.pill.ok{background:rgba(10,172,35,.2);color:#5fe07a}
-.cat-idee{background:rgba(43,140,240,.2);color:var(--al)}.cat-fehler{background:rgba(220,60,61,.2);color:#FF8A8A}.cat-lob{background:rgba(10,172,35,.2);color:#5fe07a}.cat-frage{background:rgba(152,135,239,.22);color:#b9acff}
+.cat-idee{background:rgba(43,140,240,.2);color:var(--al)}.cat-fehler{background:rgba(220,60,61,.2);color:#FF8A8A}.cat-lob{background:rgba(10,172,35,.2);color:#5fe07a}.cat-frage{background:rgba(152,135,239,.22);color:#b9acff}.cat-absturz{background:rgba(245,140,30,.22);color:#ffb366}
 .chips{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.chips a{padding:5px 12px;border-radius:99px;background:var(--s2);color:var(--t2);font-size:13.5px}.chips a.on{background:var(--s3);color:var(--al)}
 .fbrow{display:flex;align-items:center;gap:14px;padding:12px 10px;border-top:1px solid var(--b);color:var(--t);border-radius:10px}.fbrow:hover{background:var(--s2);text-decoration:none}
 .fbrow .t{flex:1;min-width:0;display:flex;flex-direction:column}.fbrow .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}

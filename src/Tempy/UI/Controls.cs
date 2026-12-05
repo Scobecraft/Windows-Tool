@@ -486,7 +486,8 @@ namespace Tempy.UI
             this.title = title; this.text = text; Resizable = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Theme.Surface;
-            ClientSize = new Size((int)Theme.S(440), (int)Theme.S(210));
+            float textH = Theme.WrapHeight(text, Theme.Font(14), Theme.S(440) - Theme.S(48));
+            ClientSize = new Size((int)Theme.S(440), (int)Math.Max(Theme.S(210), Theme.S(24 + 40 + 24 + 64) + textH + Theme.S(4)));
             var okB = new TButton(ok, danger ? ButtonKind.Danger : ButtonKind.Primary);
             okB.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
             Controls.Add(okB);
@@ -508,7 +509,7 @@ namespace Tempy.UI
             g.Clear(Theme.Surface);
             float pad = Theme.S(24);
             Theme.DrawText(g, title, Theme.Font(18, true), Theme.Text, new RectangleF(pad, pad, Width - pad * 2, Theme.S(28)));
-            Theme.Wrap(g, text, Theme.Font(14), Theme.Text2, new RectangleF(pad, pad + Theme.S(40), Width - pad * 2, Theme.S(80)));
+            Theme.Wrap(g, text, Theme.Font(14), Theme.Text2, new RectangleF(pad, pad + Theme.S(40), Width - pad * 2, Height - pad - Theme.S(40) - Theme.S(72)));
             using (var p = new Pen(Theme.BorderStrong)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
         }
     }

@@ -34,8 +34,8 @@ namespace Tempy
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.ThreadException += (s, e) => Log.Write("Fehler: " + e.Exception);
-                AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("Absturz: " + e.ExceptionObject);
+                Application.ThreadException += (s, e) => { Log.Write("Fehler: " + e.Exception); CrashReport.Save(e.Exception, false); };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => { Log.Write("Absturz: " + e.ExceptionObject); CrashReport.Save(e.ExceptionObject, true); };
 
                 Settings.Load();
                 using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = Math.Max(1f, g.DpiX / 96f);
@@ -71,6 +71,14 @@ namespace Tempy
                         form.BeginInvoke(new Action(() => form.ShowWhatsNew(Tempy.Online.Updater.NewSince(args.Contains("--whatsnew") ? "0.0" : lastVersion))));
                     Settings.Current.Save();
                     UpdateCheck.Schedule();
+                    var crash = CrashReport.Pending;
+                    if (crash != null) form.BeginInvoke(new Action(() => OfferCrashReport(form, crash)));
+                    if (Environment.GetEnvironmentVariable("TEMPY_CRASH_TEST") == "1")
+                    {
+                        var t = new System.Windows.Forms.Timer { Interval = 1500 };
+                        t.Tick += (o2, e2) => { t.Stop(); throw new InvalidOperationException("Absturztest (TEMPY_CRASH_TEST)"); };
+                        t.Start();
+                    }
                 };
                 if (tray) { Overlay.Apply(); Settings.Current.Save(); UpdateCheck.Schedule(); }
                 Application.Run(form);
@@ -78,6 +86,27 @@ namespace Tempy
                 Log.Write("--- Tempy beendet ---");
             }
             return 0;
+        }
+
+        /// <summary>Nach einem Absturz beim letzten Mal fragen, ob der Bericht an den Entwickler gehen darf.</summary>
+        static async void OfferCrashReport(Form owner, string report)
+        {
+            CrashReport.Clear();
+            if (TDialog.Ask(owner, "Tempy ist abgestürzt", "Beim letzten Mal ist in Tempy ein Fehler aufgetreten. Darf Tempy einen Fehlerbericht an den Entwickler schicken? Er enthält nur die technische Fehlermeldung, die Tempy-Version und deine Hardware – keine persönlichen Daten.", "Bericht senden", "Nicht senden") != DialogResult.OK) return;
+            try
+            {
+                var f = new Tempy.Online.FeedbackForm { Category = "Absturz", Subject = FirstLine(report), Message = report.Length > 9000 ? report.Substring(0, 9000) + "\n…" : report };
+                await Tempy.Online.Feedback.SendAsync(f, CancellationToken.None);
+                Log.Write("Absturzbericht gesendet");
+                if (App.Main != null) App.Main.Notify("Danke!", "Der Fehlerbericht wurde gesendet.", null);
+            }
+            catch (Exception ex) { Log.Write("Absturzbericht senden: " + ex.Message); }
+        }
+        static string FirstLine(string report)
+        {
+            // Die Zeile mit der Ausnahme (z. B. „System.NullReferenceException: …“) als Betreff
+            var line = report.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("Exception")) ?? "Absturz";
+            return line.Length > 150 ? line.Substring(0, 150) : line;
         }
     }
 }

@@ -328,3 +328,36 @@ namespace Tempy.Core
         }
     }
 }
+
+namespace Tempy.Core
+{
+    /// <summary>Absturzberichte: werden bei einem Absturz gespeichert und beim nächsten Start zum Senden angeboten.</summary>
+    public static class CrashReport
+    {
+        static string Dir { get { var d = Path.Combine(Paths.DataDir, "Abstürze"); Directory.CreateDirectory(d); return d; } }
+        static string PendingFile => Path.Combine(Dir, "offen.txt");
+
+        public static void Save(object ex, bool fatal)
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine((fatal ? "Absturz" : "Unbehandelter Fehler") + " am " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                sb.AppendLine("Tempy " + AppInfo.Version + " · " + Environment.OSVersion.VersionString + " · .NET " + Environment.Version);
+                sb.AppendLine();
+                sb.AppendLine(ex?.ToString() ?? "(keine Details)");
+                var text = sb.ToString();
+                File.WriteAllText(Path.Combine(Dir, "absturz-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt"), text, Encoding.UTF8);
+                // Nur den ersten Fehler bis zum nächsten Start zum Senden merken
+                if (!File.Exists(PendingFile)) File.WriteAllText(PendingFile, text, Encoding.UTF8);
+                // Nicht mehr als 20 alte Berichte aufheben
+                foreach (var old in new DirectoryInfo(Dir).GetFiles("absturz-*.txt").OrderByDescending(f => f.Name).Skip(20)) old.Delete();
+            }
+            catch { }
+        }
+
+        /// <summary>Offener Bericht vom letzten Lauf oder null.</summary>
+        public static string Pending { get { try { return File.Exists(PendingFile) ? File.ReadAllText(PendingFile, Encoding.UTF8) : null; } catch { return null; } } }
+        public static void Clear() { try { File.Delete(PendingFile); } catch { } }
+    }
+}

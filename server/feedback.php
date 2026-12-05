@@ -37,7 +37,7 @@ function field(string $k, int $max): string
     if (!mb_check_encoding($v, 'UTF-8')) $v = mb_convert_encoding($v, 'UTF-8', 'ISO-8859-1');
     return mb_substr($v, 0, $max);
 }
-$categories = ['Idee', 'Fehler', 'Lob', 'Frage'];
+$categories = ['Idee', 'Fehler', 'Lob', 'Frage', 'Absturz'];
 $category = field('category', 20);
 if (!in_array($category, $categories, true)) $category = 'Frage';
 $subject = field('subject', 200);
