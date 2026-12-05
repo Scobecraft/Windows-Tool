@@ -49,7 +49,9 @@ namespace Tempy
                 Theme.Dark = Settings.Current.Dark; Theme.PaletteIndex = Math.Max(0, Math.Min(Theme.Palettes.Length - 1, Settings.Current.Palette)); Theme.AccentOverride = Settings.Current.AccentColor;
                 Tempy.SystemTools.Drivers.Demo = demo; Tempy.SystemTools.Startup.Demo = demo; Tempy.SystemTools.NetScan.Demo = demo; Tempy.SystemTools.EventLogs.Demo = demo; Tempy.SystemTools.SpeedTest.Demo = demo && Environment.GetEnvironmentVariable("TEMPY_REAL_SPEEDTEST") != "1";
                 Tempy.Privacy.Tweaks.Demo = demo;
-                Tempy.Online.Server.DemoServer = demo && !Tempy.Online.Server.Configured;
+                Tempy.SystemTools.Disks.Demo = demo; Tempy.SystemTools.Cleaner.Demo = demo && Environment.GetEnvironmentVariable("TEMPY_REAL_CLEAN") != "1";
+                Tempy.Bench.DiskBench.Demo = demo && Environment.GetEnvironmentVariable("TEMPY_REAL_DISKBENCH") != "1";
+                Tempy.Online.Server.DemoServer = demo && Environment.GetEnvironmentVariable("TEMPY_REAL_SERVER") != "1";
                 App.Hub = new SensorHub(demo);
                 App.Procs = new ProcessMonitor(demo);
                 App.Recorder = new Recorder { Procs = App.Procs };

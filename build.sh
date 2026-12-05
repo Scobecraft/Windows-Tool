@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Baut Tempy und das Setup: dist/Tempy-Setup-<Version>.exe
-#   TEMPY_SERVER=https://example.de/tempy ./build.sh   → Update-Server fest ins Setup schreiben
+#   Server ist fest eingebaut (wintool.scobecraft.pro). Optional: TEMPY_SERVER=https://andere-adresse/tempy ./build.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 VERSION=$(grep -oP '(?<=<Version>)[^<]+' "$ROOT/src/Tempy/Tempy.csproj")
@@ -41,7 +41,7 @@ SIZE=$(stat -c %s "$OUTFILE")
 cat > "$DIST/latest.json" <<JSON
 {
   "version": "$VERSION",
-  "url": "${TEMPY_SERVER:-https://DEINE-DOMAIN.de/tempy}/files/Tempy-Setup-$VERSION.exe",
+  "url": "${TEMPY_SERVER:-https://wintool.scobecraft.pro/tempy}/files/Tempy-Setup-$VERSION.exe",
   "sha256": "$SHA",
   "size": $SIZE,
   "date": "$(date +%F)",

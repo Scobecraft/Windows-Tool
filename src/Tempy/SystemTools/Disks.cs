@@ -295,9 +295,9 @@ namespace Tempy.SystemTools
         // ---------------- Demo ----------------
         static List<DiskInfo> DemoDisks()
         {
-            var nv = new DiskInfo { Number = 0, Model = "Samsung SSD 980 PRO 1TB", Serial = "S5GXNF0R612345K", Firmware = "5B2QGXA7", Bus = "NVMe", Nvme = true, Ssd = true, Size = 1_000_204_886_016, Letters = "C:" };
+            var nv = new DiskInfo { Number = 0, Model = "Samsung SSD 990 PRO 2TB", Serial = "S73WNJ0W612345K", Firmware = "4B2QJXD7", Bus = "NVMe", Nvme = true, Ssd = true, Size = 2_000_398_934_016, Letters = "C:" };
             var log = new byte[512];
-            log[0] = 0; int k = 273 + 41; log[1] = (byte)(k & 0xFF); log[2] = (byte)(k >> 8); log[3] = 100; log[4] = 10; log[5] = 3;
+            log[0] = 0; int k = 273 + 36; log[1] = (byte)(k & 0xFF); log[2] = (byte)(k >> 8); log[3] = 100; log[4] = 10; log[5] = 3;
             void L(int o, long v) => BitConverter.GetBytes(v).CopyTo(log, o);
             L(32, 31_482_113); L(48, 24_106_771); L(64, 412_334_901); L(80, 538_120_442); L(96, 1_204); L(112, 1_877); L(128, 6_412); L(144, 41); L(160, 0); L(176, 2);
             ParseNvmeLog(nv, log, 0); nv.WinHealth = "Healthy"; nv.TempMaxC = 68;

@@ -615,6 +615,42 @@ namespace Tempy.UI
             var cx = r.X + r.Width / 2; var cy = r.Y + r.Height / 2; float s = r.Width * 0.5f;
             using (var p = P(c, Theme.S(w))) g.DrawLines(p, new[] { new PointF(cx - s * 0.5f, cy), new PointF(cx - s * 0.12f, cy + s * 0.38f), new PointF(cx + s * 0.55f, cy - s * 0.4f) });
         }
+        public static void Disk(Graphics g, RectangleF r, Color c)
+        {
+            var a = new RectangleF(r.X + r.Width * 0.14f, r.Y + r.Height * 0.26f, r.Width * 0.72f, r.Height * 0.48f);
+            using (var p = P(c, W(r)))
+            {
+                using (var path = Theme.Round(a, r.Width * 0.1f)) g.DrawPath(p, path);
+                g.DrawLine(p, a.X, a.Y + a.Height * 0.55f, a.Right, a.Y + a.Height * 0.55f);
+            }
+            using (var b = new SolidBrush(c)) g.FillEllipse(b, a.Right - a.Width * 0.2f, a.Y + a.Height * 0.68f, r.Width * 0.08f, r.Width * 0.08f);
+        }
+        public static void Broom(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                g.DrawLine(p, r.X + r.Width * 0.78f, r.Y + r.Height * 0.12f, r.X + r.Width * 0.5f, r.Y + r.Height * 0.5f);
+                using (var path = new GraphicsPath())
+                {
+                    path.AddLines(new[] { new PointF(r.X + r.Width * 0.38f, r.Y + r.Height * 0.42f), new PointF(r.X + r.Width * 0.6f, r.Y + r.Height * 0.6f),
+                        new PointF(r.X + r.Width * 0.44f, r.Y + r.Height * 0.88f), new PointF(r.X + r.Width * 0.12f, r.Y + r.Height * 0.68f) });
+                    path.CloseFigure(); g.DrawPath(p, path);
+                }
+                g.DrawLine(p, r.X + r.Width * 0.24f, r.Y + r.Height * 0.76f, r.X + r.Width * 0.34f, r.Y + r.Height * 0.62f);
+            }
+        }
+        public static void Pdf(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            using (var path = new GraphicsPath())
+            {
+                float x = r.X + r.Width * 0.22f, y = r.Y + r.Height * 0.12f, w = r.Width * 0.56f, h = r.Height * 0.76f, f = w * 0.34f;
+                path.AddLines(new[] { new PointF(x, y), new PointF(x + w - f, y), new PointF(x + w, y + f), new PointF(x + w, y + h), new PointF(x, y + h) });
+                path.CloseFigure(); g.DrawPath(p, path);
+                g.DrawLine(p, x + w * 0.24f, y + h * 0.55f, x + w * 0.76f, y + h * 0.55f);
+                g.DrawLine(p, x + w * 0.24f, y + h * 0.75f, x + w * 0.6f, y + h * 0.75f);
+            }
+        }
         public static void Folder(Graphics g, RectangleF r, Color c)
         {
             var x = r.X + r.Width * 0.18f; var y = r.Y + r.Height * 0.26f; var w = r.Width * 0.64f; var h = r.Height * 0.5f;

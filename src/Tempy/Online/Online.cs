@@ -17,8 +17,8 @@ namespace Tempy.Online
     /// <summary>Adresse des eigenen Update-/Feedback-Servers.</summary>
     public static class Server
     {
-        /// <summary>Standard – wird beim Bauen durch build.sh ersetzt oder per server.txt neben Tempy.exe überschrieben.</summary>
-        public const string DefaultUrl = "https://DEINE-DOMAIN.de/tempy";
+        /// <summary>Fest eingebaute Server-Adresse. Optional überschreibbar per TEMPY_SERVER beim Bauen oder server.txt neben Tempy.exe.</summary>
+        public const string DefaultUrl = "https://wintool.scobecraft.pro/tempy";
         static string url;
         public static string Url
         {

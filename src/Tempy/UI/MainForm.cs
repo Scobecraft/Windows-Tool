@@ -11,7 +11,7 @@ using Tempy.UI.Pages;
 
 namespace Tempy.UI
 {
-    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs }
+    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup }
 
     public static class App
     {
@@ -91,6 +91,8 @@ namespace Tempy.UI
             factories[Nav.Benchmark] = () => new BenchmarkPage();
             factories[Nav.History] = () => new HistoryPage();
             factories[Nav.Info] = () => new InfoPage();
+            factories[Nav.Disks] = () => new DisksPage();
+            factories[Nav.Cleanup] = () => new CleanupPage();
             factories[Nav.Drivers] = () => new DriversPage();
             factories[Nav.Network] = () => new NetworkPage();
             factories[Nav.Logs] = () => new LogsPage();
@@ -421,6 +423,8 @@ namespace Tempy.UI
             (Nav.Benchmark, "Benchmark", Icons.Speed, "Überwachen"),
             (Nav.History, "Verlauf", Icons.Chart, "Überwachen"),
             (Nav.Info, "PC-Info", Icons.Chip, "System"),
+            (Nav.Disks, "Laufwerke", Icons.Disk, "System"),
+            (Nav.Cleanup, "Aufräumen", Icons.Broom, "System"),
             (Nav.Drivers, "Treiber", Icons.Download, "System"),
             (Nav.Autostart, "Autostart", Icons.Power, "System"),
             (Nav.Network, "Netzwerk", Icons.Network, "System"),
