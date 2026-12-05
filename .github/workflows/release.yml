@@ -1,0 +1,105 @@
+# Baut Tempy automatisch, signiert es (wenn ein Zertifikat hinterlegt ist), legt ein GitHub-Release an
+# und veröffentlicht das Update auf dem Tempy-Server (wenn ein Deploy-Schlüssel hinterlegt ist).
+#
+# Auslösen:
+#   git tag v1.2.0 && git push origin v1.2.0        → Kanal „Stabil“
+#   git tag v1.3.0-beta && git push origin v1.3.0-beta → Kanal „Beta“
+#   oder unter Actions → „Tempy bauen & veröffentlichen“ → Run workflow
+#
+# Secrets (Repository → Settings → Secrets and variables → Actions):
+#   TEMPY_DEPLOY_KEY      Deploy-Schlüssel aus admin.php → Einstellungen   (optional)
+#   TEMPY_SIGN_PFX_BASE64 Code-Signing-Zertifikat als Base64 (.pfx)        (optional)
+#   TEMPY_SIGN_PASSWORD   Passwort des Zertifikats                         (optional)
+# Variable (optional): TEMPY_SERVER – Standard https://wintool.scobecraft.pro/tempy
+name: Tempy bauen & veröffentlichen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versionsnummer, z. B. 1.2.0'
+        required: true
+      channel:
+        description: 'Update-Kanal'
+        type: choice
+        options: [stable, beta]
+        default: stable
+      publish:
+        description: 'Auf dem Server veröffentlichen? (auto = nur wenn neuer)'
+        type: choice
+        options: [auto, 'yes', 'no']
+        default: auto
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SERVER: ${{ vars.TEMPY_SERVER || 'https://wintool.scobecraft.pro/tempy' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Werkzeuge installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+
+      - name: Version und Kanal bestimmen
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"; CHANNEL="${{ inputs.channel }}"; PUBLISH="${{ inputs.publish }}"
+          else
+            TAG="${GITHUB_REF_NAME#v}"; VERSION="${TAG%%-*}"; PUBLISH=auto
+            case "$TAG" in *-beta*) CHANNEL=beta ;; *) CHANNEL=stable ;; esac
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::Ungültige Version: $VERSION"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          python3 tools/changelog-notes.py "$VERSION" > notes.txt
+          echo "Tempy $VERSION · Kanal $CHANNEL"; cat notes.txt
+
+      - name: Bauen (und signieren)
+        env:
+          TEMPY_VERSION: ${{ steps.meta.outputs.version }}
+          TEMPY_SIGN_PFX_BASE64: ${{ secrets.TEMPY_SIGN_PFX_BASE64 }}
+          TEMPY_SIGN_PASSWORD: ${{ secrets.TEMPY_SIGN_PASSWORD }}
+        run: ./build.sh
+
+      - name: Setup als Artefakt speichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tempy-Setup-${{ steps.meta.outputs.version }}
+          path: dist/Tempy-Setup-${{ steps.meta.outputs.version }}.exe
+
+      - name: GitHub-Release anlegen
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Tempy ${{ steps.meta.outputs.version }}${{ steps.meta.outputs.channel == 'beta' && ' (Beta)' || '' }}
+          body_path: notes.txt
+          prerelease: ${{ steps.meta.outputs.channel == 'beta' }}
+          files: dist/Tempy-Setup-${{ steps.meta.outputs.version }}.exe
+
+      - name: Auf dem Tempy-Server veröffentlichen
+        env:
+          DEPLOY_KEY: ${{ secrets.TEMPY_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then echo "Kein TEMPY_DEPLOY_KEY hinterlegt – Upload übersprungen."; exit 0; fi
+          V="${{ steps.meta.outputs.version }}"
+          HTTP=$(curl -sS -o resp.json -w '%{http_code}' -X POST "$SERVER/api.php" \
+            -H "Authorization: Bearer $DEPLOY_KEY" \
+            -F "setup=@dist/Tempy-Setup-$V.exe" \
+            --form-string "version=$V" \
+            --form-string "channel=${{ steps.meta.outputs.channel }}" \
+            --form-string "publish=${{ steps.meta.outputs.publish }}" \
+            -F "notes=<notes.txt")
+          cat resp.json; echo
+          [ "$HTTP" = "200" ] || { echo "::error::Server antwortet mit $HTTP"; exit 1; }

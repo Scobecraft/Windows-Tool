@@ -1,3 +1,13 @@
+## 1.1.0 (2026-12-05)
+- Neu: Laufwerke – Gesundheit und SMART-Werte von SSDs und Festplatten
+- Neu: Laufwerks-Benchmark mit sequenziellen und zufälligen Lese-/Schreibtests
+- Neu: Aufräumen – temporäre Dateien, Browser-Zwischenspeicher und Update-Reste löschen
+- Neu: Lüftertest – alle Lüfter 10 Sekunden auf volle Drehzahl
+- Berichte lassen sich als PDF speichern
+- Update-Kanäle Stabil und Beta, anonyme Nutzungsstatistik (abschaltbar)
+- Absturzberichte können beim nächsten Start an den Entwickler gesendet werden
+- Datenschutz: automatischer Wiederherstellungspunkt vor Änderungen, „Alles zurücksetzen“ verbessert
+
 ## 1.0.0 (2026-12-05)
 - Live-Übersicht mit Temperaturen, Auslastung und Lüftern
 - Langzeittest im Hintergrund mit Zeitachse, Prozessen und Warnungen
