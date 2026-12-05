@@ -219,7 +219,7 @@ page_head('Verwaltung');
     <h2>Neue Version hochladen</h2>
     <form method="post" enctype="multipart/form-data" class="grid">
       <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="upload">
-      <label>Versionsnummer<input name="version" required pattern="\d+\.\d+(\.\d+)?" placeholder="z. B. 1.1.0" value="<?= tempy_h(next_version($newest)) ?>"></label>
+      <label>Versionsnummer <span class="muted small">(optional – wird aus der Datei gelesen)</span><input name="version" pattern="\d+\.\d+(\.\d+)?" placeholder="automatisch"></label>
       <label>Setup-Datei (Tempy-Setup-x.y.z.exe aus dist/)<input type="file" name="setup" accept=".exe" required></label>
       <label>Kanal<select name="channel"><option value="stable">Stabil – für alle</option><option value="beta">Beta – nur für Tester</option></select></label>
       <label class="check" style="margin-top:28px"><input type="checkbox" name="publish" value="1" checked> Sofort veröffentlichen</label>

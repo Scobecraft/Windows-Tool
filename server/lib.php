@@ -40,17 +40,53 @@ function latest_for(string $ch): ?array
     return version_compare((string)$b['version'], (string)$s['version'], '>') ? $b : $s;
 }
 
+/** Ist die EXE ein Tempy-Setup? (Produktname „Tempy“ in den Versionsinfos) */
+function is_tempy_exe(string $path): bool
+{
+    $d = @file_get_contents($path);
+    return $d !== false && strpos($d, implode("\0", str_split('TempySetup')) . "\0") !== false;
+}
+
+/** Liest die Dateiversion (FileVersion) aus einer Windows-EXE, z. B. „1.1.1“. Leer, wenn keine gefunden. */
+function exe_version(string $path): string
+{
+    $d = @file_get_contents($path);
+    if ($d === false) return '';
+    $key = implode("\0", str_split('FileVersion')) . "\0";   // UTF-16LE ohne mbstring
+    $pos = strrpos($d, $key);
+    if ($pos === false) return '';
+    $i = $pos + strlen($key);
+    while ($i + 1 < strlen($d) && $d[$i] === "\0" && $d[$i + 1] === "\0") $i += 2;   // Füllbytes überspringen
+    $v = '';
+    for (; $i + 1 < strlen($d) && strlen($v) < 30; $i += 2)
+    {
+        $c = $d[$i];
+        if ($d[$i + 1] !== "\0" || !preg_match('/[0-9.]/', $c)) break;
+        $v .= $c;
+    }
+    if (!preg_match('/^\d+\.\d+(\.\d+)?(\.\d+)?$/', $v)) return '';
+    $p = explode('.', $v);
+    if (count($p) === 4 && $p[3] === '0') array_pop($p);   // 1.1.1.0 → 1.1.1
+    return implode('.', $p);
+}
+
 /**
  * Speichert ein hochgeladenes Setup als neue Version. Gibt [ok, Meldung] zurück.
  * $publishMode: 'auto' (nur wenn neuer), 'yes', 'no'
  */
 function add_release(string $tmp, string $origName, string $ver, string $notes, string $ch, string $publishMode, bool $isUpload = true): array
 {
-    if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $ver)) return [false, 'Version bitte als Zahl wie 1.2.0 angeben.'];
     if (!isset(TEMPY_CHANNELS[$ch])) $ch = 'stable';
     if (filesize($tmp) > TEMPY_MAX_SETUP_MB * 1024 * 1024) return [false, 'Die Datei ist zu groß.'];
     $fh = fopen($tmp, 'rb'); $magic = fread($fh, 2); fclose($fh);
     if ($magic !== 'MZ' || !preg_match('/\.exe$/i', $origName)) return [false, 'Das ist keine Windows-Programmdatei (.exe).'];
+    if (!is_tempy_exe($tmp)) return [false, 'Das ist kein Tempy-Setup. Bitte die Datei Tempy-Setup-x.y.z.exe aus dist/ hochladen.'];
+    // Versionsnummer aus der Datei lesen – verhindert Tippfehler beim Hochladen
+    $fileVer = exe_version($tmp);
+    if ($ver === '') $ver = $fileVer;
+    if ($ver === '') return [false, 'Die Versionsnummer ließ sich nicht aus der Datei lesen – bitte von Hand eintragen (z. B. 1.2.0).'];
+    if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $ver)) return [false, 'Version bitte als Zahl wie 1.2.0 angeben.'];
+    if ($fileVer !== '' && version_compare($ver, $fileVer, '!=')) return [false, "Die Datei ist Version $fileVer, eingetragen ist aber $ver. Lass das Feld leer – dann übernimmt der Server die richtige Nummer."];
     $rels = releases();
     foreach ($rels as $r) if ($r['version'] === $ver) return [false, "Version $ver gibt es schon. Lösche sie zuerst oder nimm eine höhere Nummer."];
     $file = 'Tempy-Setup-' . $ver . '.exe';
