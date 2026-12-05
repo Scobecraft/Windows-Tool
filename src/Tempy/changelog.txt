@@ -1,3 +1,10 @@
+## 1.1.1 (2026-12-05)
+- Aufräumen: Bereiche mit möglichen Folgen sind mit „Vorsicht“ oder „Hinweis“ markiert
+- Aufräumen: Beim Darüberfahren erklärt ein „i“ genau, was gelöscht wird und was danach passieren kann
+- Aufräumen: Vor riskanten Bereichen (Shader-Cache, Papierkorb, Spotify) fragt Tempy nach
+- Behoben: Häkchen beim Aufräumen ließen sich nach dem ersten Suchlauf nicht anklicken
+- Behoben: Absätze und Aufzählungen in Hinweisfenstern wurden falsch umgebrochen
+
 ## 1.1.0 (2026-12-05)
 - Neu: Laufwerke – Gesundheit und SMART-Werte von SSDs und Festplatten
 - Neu: Laufwerks-Benchmark mit sequenziellen und zufälligen Lese-/Schreibtests

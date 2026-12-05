@@ -12,7 +12,7 @@ namespace Tempy.Core
     public static class AppInfo
     {
         public const string Name = "Tempy";
-        public const string Version = "1.1.0";
+        public const string Version = "1.1.1";
         public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
     }

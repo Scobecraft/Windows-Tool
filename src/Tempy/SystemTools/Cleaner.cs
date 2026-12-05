@@ -16,6 +16,10 @@ namespace Tempy.SystemTools
         public Func<long> CustomSize; public Func<long> CustomClean;   // z. B. Papierkorb
         public long Size; public int Files; public bool Scanned;
         public long Freed; public int Failed;
+        /// <summary>0 = unbedenklich, 1 = Hinweis, 2 = Vorsicht (kann spürbare Folgen haben).</summary>
+        public int Risk;
+        /// <summary>Ausführliche Erklärung: was gelöscht wird und was danach passieren kann.</summary>
+        public string Info;
     }
 
     /// <summary>Löscht überflüssige Dateien: Temp-Ordner, Browser-Caches, Update-Reste, Absturzberichte, Papierkorb.</summary>
@@ -29,9 +33,39 @@ namespace Tempy.SystemTools
         static string Win => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         static string ProgData => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
+        // ---------------- Erklärungen und Risiken ----------------
+        const string BrowserInfo = "Gelöscht wird nur der Zwischenspeicher: Bilder, Skripte und Teile von Webseiten, die der Browser aufhebt, damit Seiten schneller laden.\n\nBleibt erhalten: Verlauf, Lesezeichen, Passwörter, Cookies und Anmeldungen – du bleibst überall eingeloggt.\n\nWas passieren kann:\n• Webseiten laden beim ersten Besuch danach etwas langsamer.\n• Web-Apps, die Inhalte offline bereithalten (z. B. Offline-Modus von Google Docs oder Musik-Web-Apps), müssen diese neu laden.\n• Ist der Browser geöffnet, werden Dateien in Benutzung übersprungen. Schließe den Browser vorher für das beste Ergebnis.";
+        const string AppCacheInfo = "Gelöscht werden zwischengespeicherte Bilder, Code und Grafikdaten des Programms. Chats, Einstellungen und Anmeldung bleiben erhalten.\n\nWas passieren kann:\n• Der nächste Start dauert etwas länger, Bilder und Emojis laden einmal neu.\n• Schließe das Programm vorher – sonst werden Dateien in Benutzung übersprungen.";
+        static readonly Dictionary<string, (int risk, string info)> Notes = new Dictionary<string, (int, string)>
+        {
+            ["temp"] = (0, "Gelöscht werden Dateien im Temp-Ordner deines Benutzerkontos, die älter als einen Tag sind. Programme und Installationen legen dort Zwischendateien ab und vergessen oft, sie wieder zu entfernen.\n\nWas passieren kann:\n• Praktisch nichts. Neuere Dateien und Dateien, die gerade benutzt werden, rührt Tempy nicht an.\n• Wartet eine Installation noch auf einen Neustart, starte den PC am besten vorher neu."),
+            ["wintemp"] = (0, "Gelöscht werden Dateien im Temp-Ordner von Windows (C:\\Windows\\Temp), die älter als einen Tag sind.\n\nWas passieren kann:\n• Praktisch nichts. Windows legt benötigte Dateien bei Bedarf neu an. Dateien in Benutzung werden übersprungen."),
+            ["wu"] = (1, "Gelöscht werden heruntergeladene Update-Pakete (SoftwareDistribution\\Download), die älter als einen Tag sind. Bereits installierte Updates brauchen diese Dateien nicht mehr.\n\nWas passieren kann:\n• Läuft gerade ein Windows-Update oder wartet eines auf den Neustart, muss es danach eventuell neu heruntergeladen werden.\n• Tipp: Erst neu starten und Updates fertig installieren lassen, dann aufräumen.\n• Installierte Updates lassen sich weiterhin deinstallieren – dafür werden diese Dateien nicht gebraucht."),
+            ["do"] = (1, "Die Übermittlungsoptimierung speichert Update-Dateien, damit Windows sie an andere PCs im Netzwerk (oder im Internet) weitergeben kann. Windows verwaltet diesen Speicher selbst und leert ihn nach einiger Zeit.\n\nWas passieren kann:\n• Lädt Windows gerade ein Update herunter, beginnt dieser Download von vorn.\n• Andere PCs in deinem Heimnetz laden Updates dann direkt von Microsoft statt von deinem PC.\n• Sonst keine Nachteile."),
+            ["wer"] = (1, "Gelöscht werden Fehlerberichte und Speicherabbilder (Minidumps, MEMORY.DMP), die Windows nach Programmabstürzen und Bluescreens anlegt.\n\nWas passieren kann:\n• Hattest du zuletzt Bluescreens oder Abstürze und willst die Ursache noch untersuchen (z. B. mit BlueScreenView oder für den Support), lass diesen Punkt aus – nach dem Löschen sind die Absturzdaten weg.\n• Sonst keine Nachteile: Windows braucht diese Dateien nicht."),
+            ["logs"] = (0, "Gelöscht werden ältere Protokolle der Windows-Wartung (CBS und DISM), zum Beispiel von Updates und „sfc /scannow“.\n\nWas passieren kann:\n• Nichts im Alltag. Nur wer gerade ein Windows-Problem mit diesen Protokollen untersucht, sollte sie behalten."),
+            ["thumbs"] = (0, "Gelöscht wird der Speicher für Vorschaubilder, die der Explorer bei Fotos, Videos und Dokumenten anzeigt.\n\nWas passieren kann:\n• Ordner mit vielen Bildern zeigen die Vorschaubilder beim nächsten Öffnen erst nach und nach – der Explorer erstellt sie neu.\n• Dateien, die der Explorer gerade benutzt, werden übersprungen."),
+            ["shader"] = (2, "Gelöscht werden die Shader-Caches von DirectX, NVIDIA und AMD. Darin speichern Grafiktreiber vorberechnete Grafikprogramme deiner Spiele, damit sie nicht jedes Mal neu berechnet werden müssen.\n\nWas passieren kann:\n• Spiele bauen den Cache beim nächsten Start neu auf. Das kann einige Minuten „Shader werden kompiliert“ bedeuten und in den ersten Spielminuten zu Rucklern führen.\n• Der Cache wächst danach wieder auf ähnliche Größe – der Platzgewinn ist nur vorübergehend.\n• Sinnvoll vor allem nach einem Grafiktreiber-Update oder wenn Spiele Grafikfehler zeigen. Sonst lieber nicht löschen."),
+            ["bin"] = (2, "Leert den Papierkorb auf allen Laufwerken.\n\nWas passieren kann:\n• Die Dateien sind danach endgültig gelöscht und lassen sich nicht mehr über den Papierkorb wiederherstellen.\n• Schau vorher kurz in den Papierkorb, ob nicht doch etwas Wichtiges dabei ist."),
+            ["discord"] = (1, AppCacheInfo),
+            ["teams"] = (1, AppCacheInfo),
+            ["spotify"] = (2, "Gelöscht wird der Spotify-Zwischenspeicher mit zuletzt gehörten Songs und Bildern.\n\nWas passieren kann:\n• Heruntergeladene Playlists und Podcasts (Offline-Modus) können betroffen sein und müssen dann neu heruntergeladen werden.\n• Songs werden beim nächsten Abspielen neu aus dem Internet geladen – das braucht Datenvolumen.\n• Schließe Spotify vorher, sonst werden Dateien übersprungen.\n• Den Speicherplatz für den Zwischenspeicher kannst du auch direkt in Spotify unter Einstellungen → Speicher begrenzen."),
+        };
+        static List<CleanCategory> WithNotes(List<CleanCategory> l)
+        {
+            foreach (var c in l)
+            {
+                if (Notes.TryGetValue(c.Key, out var n)) { c.Risk = n.risk; c.Info = n.info; }
+                else if (c.Group == "Browser") { c.Risk = 1; c.Info = BrowserInfo; }
+                // Riskante Bereiche nie automatisch ankreuzen
+                if (c.Risk >= 2) c.DefaultOn = false;
+            }
+            return l;
+        }
+
         public static List<CleanCategory> Categories()
         {
-            if (Demo) return DemoCategories();
+            if (Demo) return WithNotes(DemoCategories());
             var l = new List<CleanCategory>();
             CleanCategory C(string key, string name, string desc, string group, bool on, bool adv = false) { var c = new CleanCategory { Key = key, Name = name, Desc = desc, Group = group, DefaultOn = on, Advanced = adv }; l.Add(c); return c; }
 
@@ -82,7 +116,7 @@ namespace Tempy.SystemTools
                     else foreach (var sub in new[] { "Cache", "Code Cache", "GPUCache" }) c.Targets.Add((Path.Combine(dir, sub), "*", true, 0));
                 }
             }
-            return l;
+            return WithNotes(l);
         }
 
         static void Chromium(Func<string, string, string, string, bool, bool, CleanCategory> C, string key, string name, string root, bool single = false)
@@ -214,6 +248,7 @@ namespace Tempy.SystemTools
             C("edge", "Microsoft Edge – Zwischenspeicher", "Gespeicherte Webseiten-Teile (Verlauf, Passwörter und Anmeldungen bleiben)", "Browser", true);
             C("firefox", "Firefox – Zwischenspeicher", "Gespeicherte Webseiten-Teile (Verlauf und Anmeldungen bleiben)", "Browser", true);
             C("discord", "Discord – Zwischenspeicher", "Wird beim nächsten Start neu geladen", "Programme", false);
+            C("spotify", "Spotify – Zwischenspeicher", "Wird beim nächsten Start neu geladen", "Programme", false);
             return l;
         }
         static void DemoScan(CleanCategory c)
@@ -222,7 +257,7 @@ namespace Tempy.SystemTools
             var sizes = new Dictionary<string, (long mb, int n)>
             {
                 ["temp"] = (1840, 4211), ["wintemp"] = (412, 388), ["wu"] = (2930, 162), ["do"] = (1120, 41), ["wer"] = (845, 23), ["logs"] = (318, 57),
-                ["thumbs"] = (96, 9), ["shader"] = (1460, 2290), ["bin"] = (3870, 0), ["chrome"] = (1210, 8734), ["edge"] = (486, 3102), ["firefox"] = (702, 5410), ["discord"] = (233, 912),
+                ["thumbs"] = (96, 9), ["shader"] = (1460, 2290), ["bin"] = (3870, 0), ["chrome"] = (1210, 8734), ["edge"] = (486, 3102), ["firefox"] = (702, 5410), ["discord"] = (233, 912), ["spotify"] = (4100, 1259),
             };
             var v = sizes.TryGetValue(c.Key, out var x) ? x : (10, 10);
             c.Size = v.mb * 1048576L + 123456; c.Files = v.n; c.Scanned = true;

@@ -132,6 +132,8 @@ namespace Tempy.UI.Pages
         public object Tag;
         public bool Dim;
         public Action Click;
+        /// <summary>Wenn gesetzt: beim Darüberfahren erscheint neben dem Titel ein „i“, das diese Aktion auslöst (z. B. Erklärung anzeigen).</summary>
+        public Action Info;
     }
 
     /// <summary>Karte mit einer Liste aus Zeilen (Symbol, Titel, Untertitel, Etikett, Wert, Steuerelemente rechts).</summary>
@@ -142,7 +144,8 @@ namespace Tempy.UI.Pages
         public string EmptyText = "Keine Einträge";
         public string Footer;
         public int ValueWidth = 150;
-        int hoverRow = -1;
+        int hoverRow = -1; bool hoverInfo;
+        readonly Dictionary<int, RectangleF> infoRects = new Dictionary<int, RectangleF>();
         public ListCard(string title, string sub = null) : base(title, sub) { Pad = 18; }
         public void SetRows(IEnumerable<ListRow> rows)
         {
@@ -218,6 +221,16 @@ namespace Tempy.UI.Pages
                 float bw = 0;
                 if (!string.IsNullOrEmpty(row.Badge)) bw = Badge.Draw(g, row.Badge, row.BadgeColor.IsEmpty ? Theme.Accent : row.BadgeColor, right, string.IsNullOrEmpty(row.Sub) ? y + h / 2 : y + h / 2 - S(10), true) + S(10);
                 var tcol = row.Dim ? Theme.Text3 : Theme.Text;
+                if (row.Info != null && i == hoverRow)
+                {
+                    // „i“ direkt hinter dem Titel
+                    float tw = Math.Min(Theme.Measure(g, row.Title, Theme.Font(14, true)).Width, right - x - bw - S(30));
+                    float cy2 = string.IsNullOrEmpty(row.Sub) ? y + h / 2 : y + h / 2 - S(11);
+                    var ir = new RectangleF(x + tw + S(6), cy2 - S(10), S(20), S(20));
+                    infoRects[i] = ir;
+                    Theme.FillRound(g, ir, S(10), hoverInfo ? Theme.Accent : Theme.Surface3);
+                    Theme.DrawText(g, "i", Theme.Font(11.5f, true), hoverInfo ? Color.White : Theme.Text, ir, StringAlignment.Center);
+                }
                 if (string.IsNullOrEmpty(row.Sub)) Theme.DrawText(g, row.Title, Theme.Font(14, true), tcol, new RectangleF(x, y, right - x - bw, h));
                 else
                 {
@@ -234,11 +247,18 @@ namespace Tempy.UI.Pages
         {
             base.OnMouseMove(e);
             int h = HitRow(e.Location);
-            Cursor = h >= 0 && Rows[h].Click != null ? Cursors.Hand : Cursors.Default;
-            if (h != hoverRow) { hoverRow = h; Invalidate(); }
+            bool onInfo = h >= 0 && Rows[h].Info != null && infoRects.TryGetValue(h, out var ir) && RectangleF.Inflate(ir, S(4), S(4)).Contains(e.Location);
+            Cursor = h >= 0 && (Rows[h].Click != null || onInfo) ? Cursors.Hand : Cursors.Default;
+            if (h != hoverRow || onInfo != hoverInfo) { hoverRow = h; hoverInfo = onInfo; if (h < 0 || Rows[h].Info == null) infoRects.Clear(); Invalidate(); }
         }
-        protected override void OnMouseLeave(EventArgs e) { hoverRow = -1; base.OnMouseLeave(e); }
-        protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); int h = HitRow(e.Location); if (h >= 0) Rows[h].Click?.Invoke(); }
+        protected override void OnMouseLeave(EventArgs e) { hoverRow = -1; hoverInfo = false; infoRects.Clear(); Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e); int h = HitRow(e.Location);
+            if (h < 0) return;
+            if (Rows[h].Info != null && infoRects.TryGetValue(h, out var ir) && RectangleF.Inflate(ir, S(4), S(4)).Contains(e.Location)) { Rows[h].Info(); return; }
+            Rows[h].Click?.Invoke();
+        }
     }
 
     /// <summary>Karte mit Symbol, Überschrift, Fließtext, optionalem Fortschritt und Knöpfen.</summary>

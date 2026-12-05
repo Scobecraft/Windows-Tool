@@ -68,6 +68,7 @@ namespace Tempy.UI.Pages
             head.Progress.Visible = false; head.ProgressText = null;
             winOld.Visible = Cleaner.HasWindowsOld;
             busy = false; scanBtn.Enabled = true;
+            Fill();   // Häkchen wieder freigeben (während der Suche gesperrt)
             UpdateHead();
         }
 
@@ -78,7 +79,17 @@ namespace Tempy.UI.Pages
             {
                 var rows = vis.Where(c => c.Group == kv.Key).OrderByDescending(c => c.Size).Select(c =>
                 {
-                    if (!checks.TryGetValue(c.Key, out var chk)) { chk = new TCheck("", c.DefaultOn); chk.CheckedChanged += v => UpdateHead(); checks[c.Key] = chk; }
+                    if (!checks.TryGetValue(c.Key, out var chk))
+                    {
+                        chk = new TCheck("", c.DefaultOn); var cc = c; var ck = chk;
+                        chk.CheckedChanged += v =>
+                        {
+                            // Bei riskanten Bereichen vor dem Ankreuzen erklären, was passieren kann
+                            if (v && cc.Risk >= 2 && !busy && TDialog.Ask(App.Main, "Vorsicht: " + cc.Name, cc.Info, "Trotzdem auswählen", "Abbrechen", true) != DialogResult.OK) { ck.Checked = false; ck.Invalidate(); return; }
+                            UpdateHead();
+                        };
+                        checks[c.Key] = chk;
+                    }
                     chk.Enabled = !busy;
                     var r = new ListRow
                     {
@@ -87,7 +98,10 @@ namespace Tempy.UI.Pages
                         Value = !c.Scanned ? "…" : cleaned && c.Freed > 0 ? "− " + Size(c.Freed) : Size(c.Size),
                         ValueSub = !c.Scanned ? "wird geprüft" : cleaned && checks[c.Key].Checked ? (c.Failed > 0 ? c.Failed + " in Benutzung" : "entfernt") : c.Files > 0 ? c.Files.ToString("N0", AppInfo.De) + " Dateien" : "",
                         Dim = c.Scanned && c.Size == 0,
+                        Badge = c.Risk >= 2 ? "Vorsicht" : c.Risk == 1 ? "Hinweis" : null,
+                        BadgeColor = c.Risk >= 2 ? Theme.Warn : Theme.Text3,
                     };
+                    if (!string.IsNullOrEmpty(c.Info)) { var ci = c; r.Info = () => TDialog.Ask(App.Main, ci.Name, ci.Info, "Verstanden", null); }
                     r.Right.Add(chk);
                     return r;
                 }).ToList();
@@ -119,7 +133,8 @@ namespace Tempy.UI.Pages
             if (busy) return;
             var sel = cats.Where(c => checks.TryGetValue(c.Key, out var k) && k.Checked && c.Size > 0 && (App.View > 0 || !c.Advanced)).ToList();
             if (sel.Count == 0) return;
-            if (sel.Any(c => c.Key == "bin") && MessageBox.Show(FindForm(), "Der Papierkorb wird endgültig geleert. Fortfahren?", "Tempy", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            var risky = sel.Where(c => c.Risk >= 2).ToList();
+            if (risky.Count > 0 && TDialog.Ask(App.Main, "Wirklich aufräumen?", "Ausgewählt sind Bereiche, bei denen es Folgen haben kann:\n" + string.Join("\n", risky.Select(c => "• " + c.Name + (c.Key == "bin" ? " – Dateien sind endgültig weg" : c.Key == "shader" ? " – Spiele bauen den Cache neu auf und ruckeln anfangs" : c.Key == "spotify" ? " – Offline-Downloads müssen evtl. neu geladen werden" : ""))) + "\n\nFortfahren?", "Aufräumen", "Abbrechen", true) != DialogResult.OK) return;
             busy = true; cts = new CancellationTokenSource(); scanBtn.Enabled = cleanBtn.Enabled = false;
             foreach (var k in checks.Values) k.Enabled = false;
             long before = FreeSystem();
