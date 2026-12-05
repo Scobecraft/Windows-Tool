@@ -52,18 +52,23 @@ systemctl restart apache2
 ### Umzug von der früheren Adresse
 
 Bis Version 1.2 hieß das Programm anders und der Server lag unter `/tempy`. Installierte Altversionen fragen weiterhin dort nach.
-Einmalig umziehen (im Ordner, in den du das Repository geklont hast):
+Einmalig umziehen (das Repository ist öffentlich und wird direkt von GitHub geladen):
 
 ```bash
-git pull
+apt install -y curl
+cd /root && rm -rf Windows-Tool-main && curl -sL https://github.com/Scobecraft/Windows-Tool/archive/refs/heads/main.tar.gz | tar xz
 mv /var/www/html/tempy /var/www/html/corenook
-cp -r server/. /var/www/html/corenook/
+cp -r /root/Windows-Tool-main/server/. /var/www/html/corenook/
 rm -f /var/www/html/corenook/tempy.png
 mkdir /var/www/html/tempy
-cp tools/alte-adresse.htaccess /var/www/html/tempy/.htaccess
+cp /root/Windows-Tool-main/tools/alte-adresse.htaccess /var/www/html/tempy/.htaccess
 chown -R www-data:www-data /var/www/html/corenook /var/www/html/tempy
 systemctl restart apache2
 ```
+
+Prüfen: `curl -s "http://localhost/tempy/check.php?v=1.0.0"` muss die aktuelle Version als JSON liefern.
+
+**Spätere Server-Updates:** Die Zeile mit `curl … | tar xz` und dann `cp -r /root/Windows-Tool-main/server/. /var/www/html/corenook/` ausführen. `data/` und `files/` bleiben dabei erhalten.
 
 Die Datei `tools/alte-adresse.htaccess` reicht Update-Prüfung, Feedback und Downloads der alten Adresse intern an `/corenook` weiter und leitet Browser dorthin um. Feedback, Statistik, Passwort und hochgeladene Versionen ziehen mit `data/` und `files/` einfach mit um.
 Alte Installationen bekommen so das Update auf Corenook; das Setup übernimmt dabei Einstellungen und Langzeittests und entfernt die alte Installation.
