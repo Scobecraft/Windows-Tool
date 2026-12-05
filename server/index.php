@@ -1,9 +1,10 @@
 <?php
 // Einfache Download-Seite für die aktuelle Tempy-Version.
 declare(strict_types=1);
-require __DIR__ . '/config.php';
-$cur = is_file(__DIR__ . '/latest.json') ? json_decode((string)file_get_contents(__DIR__ . '/latest.json'), true) : null;
+require __DIR__ . '/lib.php';
+$cur = latest('stable');
 $has = $cur && !empty($cur['version']) && is_file(__DIR__ . '/' . ($cur['url'] ?? ''));
+if ($has && isset($_GET['dl'])) { try { stats_count_download(); } catch (Throwable $e) {} header('Location: ' . $cur['url']); exit; }
 ?><!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tempy – PC-Temperaturen im Blick</title><link rel="icon" href="tempy.png">
@@ -16,7 +17,7 @@ p{color:#9DACC4}.btn{display:inline-block;margin-top:18px;padding:14px 30px;bord
 <img src="tempy.png" alt=""><h1>Tempy</h1>
 <p>Temperaturen, Lüfter und Leistung deines Windows-PCs – live, als Langzeittest und mit Benchmark.</p>
 <?php if ($has): ?>
-  <a class="btn" href="<?= tempy_h($cur['url']) ?>">Tempy <?= tempy_h($cur['version']) ?> herunterladen</a>
+  <a class="btn" href="?dl=1">Tempy <?= tempy_h($cur['version']) ?> herunterladen</a>
   <div class="s">Windows 10/11 · <?= number_format(((int)$cur['size']) / 1048576, 1, ',', '.') ?> MB · <?= tempy_h(date('d.m.Y', strtotime((string)$cur['date']))) ?></div>
   <?php if (!empty($cur['notes'])): ?><ul><?php foreach (preg_split('/\n+/', trim($cur['notes'])) as $l): ?><li><?= tempy_h(ltrim($l, "-*• ")) ?></li><?php endforeach; ?></ul><?php endif; ?>
 <?php else: ?>

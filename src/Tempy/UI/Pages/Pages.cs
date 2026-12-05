@@ -465,7 +465,13 @@ namespace Tempy.UI.Pages
                 // Updates
                 var auto = new Toggle("Automatisch nach Updates suchen", "Einmal am Tag – du entscheidest, wann installiert wird", s.AutoUpdateCheck);
                 auto.CheckedChanged += v => { s.AutoUpdateCheck = v; s.Save(); };
+                var chan = new ChipGroup("Stabil", "Beta") { Selected = s.UpdateChannel };
+                chan.SelectedChanged += i => { s.UpdateChannel = i; s.Save(); };
+                var stats = new Toggle("Anonyme Nutzungsstatistik senden", "Nur Tempy-Version, Windows-Version und eine zufällige ID – hilft bei der Weiterentwicklung", s.ShareStats);
+                stats.CheckedChanged += v => { s.ShareStats = v; s.Save(); };
                 updates.Add(new UpdateBox()); updates.Add(auto);
+                updates.Add(new Row("Update-Kanal", "Beta: neue Funktionen früher, dafür evtl. noch mit Fehlern", chan, (int)S(200)));
+                updates.Add(stats);
 
                 display.Add(new Row("Temperatureinheit", null, unit, (int)S(140)));
                 display.Add(new Row("Live-Messintervall", "Wie oft Tempy die Sensoren liest", interval, (int)S(260)));

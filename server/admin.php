@@ -1,7 +1,7 @@
 <?php
 // Tempy-Verwaltung: Updates veröffentlichen und Feedback lesen.
 declare(strict_types=1);
-require __DIR__ . '/config.php';
+require __DIR__ . '/lib.php';
 
 ini_set('session.use_strict_mode', '1');
 session_name('tempyadmin');
@@ -13,8 +13,6 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style
 
 $hashFile = tempy_data() . '/admin.hash';
 $setupCodeFile = tempy_data() . '/setup-code.txt';
-$releasesFile = tempy_data() . '/releases.json';
-$latestFile = __DIR__ . '/latest.json';
 $msg = ''; $err = '';
 
 function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
@@ -93,15 +91,6 @@ if (!logged_in()) {
 }
 
 // ================= Ab hier angemeldet =================
-function releases(): array { global $releasesFile; return is_file($releasesFile) ? (array)json_decode((string)file_get_contents($releasesFile), true) : []; }
-function save_releases(array $r): void { global $releasesFile; usort($r, fn($a, $b) => version_compare($b['version'], $a['version'])); tempy_write($releasesFile, json_encode(array_values($r), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
-function latest(): ?array { global $latestFile; return is_file($latestFile) ? json_decode((string)file_get_contents($latestFile), true) : null; }
-function publish(array $rel): void
-{
-    global $latestFile;
-    $j = ['version' => $rel['version'], 'url' => 'files/' . $rel['file'], 'sha256' => $rel['sha256'], 'size' => $rel['size'], 'date' => $rel['date'], 'notes' => $rel['notes']];
-    tempy_write($latestFile, json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-}
 function feedback_list(): array
 {
     $out = [];
@@ -126,43 +115,38 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $a = (string)($_POST['action'] ?? '');
 
     if ($a === 'upload') {
-        $ver = trim((string)($_POST['version'] ?? ''));
-        $notes = trim(str_replace("\r\n", "\n", (string)($_POST['notes'] ?? '')));
         $f = $_FILES['setup'] ?? null;
-        if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $ver)) { flash('Version bitte als Zahl wie 1.2.0 angeben.', true); redirect('tab=updates'); }
         if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $e = $f['error'] ?? UPLOAD_ERR_NO_FILE;
             flash($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE ? 'Die Datei ist größer, als PHP erlaubt (upload_max_filesize / post_max_size – siehe README).' : 'Bitte eine Setup-Datei auswählen.', true);
             redirect('tab=updates');
         }
-        if ($f['size'] > TEMPY_MAX_SETUP_MB * 1024 * 1024) { flash('Die Datei ist zu groß.', true); redirect('tab=updates'); }
-        $fh = fopen($f['tmp_name'], 'rb'); $magic = fread($fh, 2); fclose($fh);
-        if ($magic !== 'MZ' || !preg_match('/\.exe$/i', (string)$f['name'])) { flash('Das ist keine Windows-Programmdatei (.exe).', true); redirect('tab=updates'); }
-        $rels = releases();
-        foreach ($rels as $r) if ($r['version'] === $ver) { flash("Version $ver gibt es schon. Lösche sie zuerst oder nimm eine höhere Nummer.", true); redirect('tab=updates'); }
-        $file = 'Tempy-Setup-' . $ver . '.exe';
-        if (!is_dir(TEMPY_FILES_DIR)) mkdir(TEMPY_FILES_DIR, 0755, true);
-        if (!move_uploaded_file($f['tmp_name'], TEMPY_FILES_DIR . '/' . $file)) { flash('Speichern fehlgeschlagen – hat PHP Schreibrechte auf den Ordner files/?', true); redirect('tab=updates'); }
-        $rel = ['version' => $ver, 'file' => $file, 'sha256' => hash_file('sha256', TEMPY_FILES_DIR . '/' . $file), 'size' => filesize(TEMPY_FILES_DIR . '/' . $file), 'date' => date('Y-m-d'), 'notes' => $notes];
-        $rels[] = $rel; save_releases($rels);
-        $cur = latest();
-        if (!empty($_POST['publish']) || !$cur || version_compare($ver, (string)($cur['version'] ?? '0'), '>')) { publish($rel); flash("Version $ver ist hochgeladen und veröffentlicht. Tempy findet sie beim nächsten Update-Check."); }
-        else flash("Version $ver ist hochgeladen, aber nicht veröffentlicht (es gibt schon eine neuere).");
-        redirect('tab=updates');
+        [$ok, $m] = add_release($f['tmp_name'], (string)$f['name'], trim((string)($_POST['version'] ?? '')), (string)($_POST['notes'] ?? ''), (string)($_POST['channel'] ?? 'stable'), !empty($_POST['publish']) ? 'yes' : 'no');
+        flash($m, !$ok); redirect('tab=updates');
     }
-    if ($a === 'publish' || $a === 'delete-release') {
+    if ($a === 'publish-stable' || $a === 'publish-beta' || $a === 'delete-release') {
         $ver = (string)($_POST['version'] ?? ''); $rels = releases();
         $idx = array_search($ver, array_column($rels, 'version'), true);
         if ($idx === false) { flash('Version nicht gefunden.', true); redirect('tab=updates'); }
-        if ($a === 'publish') { publish($rels[$idx]); flash("Version $ver ist jetzt die aktuelle."); }
-        else {
-            $cur = latest();
-            if ($cur && $cur['version'] === $ver) { flash('Die aktuell veröffentlichte Version kann nicht gelöscht werden. Veröffentliche zuerst eine andere.', true); redirect('tab=updates'); }
+        if ($a !== 'delete-release') {
+            $ch = $a === 'publish-beta' ? 'beta' : 'stable';
+            $rels[$idx]['channel'] = $ch === 'stable' ? 'stable' : $rels[$idx]['channel'];
+            save_releases($rels); publish($rels[$idx], $ch);
+            flash("Version $ver ist jetzt die aktuelle im Kanal „" . TEMPY_CHANNELS[$ch] . "“.");
+        } else {
+            foreach (array_keys(TEMPY_CHANNELS) as $ch) { $cur = latest($ch); if ($cur && $cur['version'] === $ver) { flash('Diese Version ist im Kanal „' . TEMPY_CHANNELS[$ch] . '“ veröffentlicht und kann nicht gelöscht werden. Veröffentliche dort zuerst eine andere.', true); redirect('tab=updates'); } }
             @unlink(TEMPY_FILES_DIR . '/' . basename($rels[$idx]['file']));
             array_splice($rels, $idx, 1); save_releases($rels); flash("Version $ver wurde gelöscht.");
         }
         redirect('tab=updates');
     }
+    if ($a === 'beta-off') { @unlink(channel_file('beta')); flash('Beta-Kanal geleert – Beta-Nutzer bekommen jetzt wieder die stabile Version.'); redirect('tab=updates'); }
+    if ($a === 'deploy-key') {
+        $key = 'tpy_' . bin2hex(random_bytes(24));
+        tempy_write(tempy_data() . '/deploy.hash', hash('sha256', $key));
+        $_SESSION['newkey'] = $key; redirect('tab=settings');
+    }
+    if ($a === 'deploy-off') { @unlink(tempy_data() . '/deploy.hash'); flash('Deploy-Schlüssel gelöscht – automatisches Hochladen ist aus.'); redirect('tab=settings'); }
     if ($a === 'fb-delete' || $a === 'fb-unread') {
         $d = fb_dir((string)($_POST['id'] ?? ''));
         if ($d && is_dir($d)) {
@@ -194,6 +178,7 @@ page_head('Verwaltung');
   <div class="brand"><img src="tempy.png" alt=""> Tempy-Verwaltung</div>
   <nav>
     <a href="?tab=updates" class="<?= $tab === 'updates' ? 'on' : '' ?>">Updates</a>
+    <a href="?tab=stats" class="<?= $tab === 'stats' ? 'on' : '' ?>">Statistik</a>
     <a href="?tab=feedback" class="<?= $tab === 'feedback' ? 'on' : '' ?>">Feedback<?php if ($unread): ?> <span class="pill"><?= $unread ?></span><?php endif; ?></a>
     <a href="?tab=settings" class="<?= $tab === 'settings' ? 'on' : '' ?>">Einstellungen</a>
     <a href="?logout=1" class="muted">Abmelden</a>
@@ -204,30 +189,42 @@ page_head('Verwaltung');
 <?php if ($err): ?><div class="alert err"><?= tempy_h($err) ?></div><?php endif; ?>
 
 <?php if ($tab === 'updates'):
-    $cur = latest(); $rels = releases(); ?>
+    $cur = latest('stable'); $beta = latest('beta'); $rels = releases();
+    $newest = $rels[0]['version'] ?? ($cur['version'] ?? '1.0.0'); ?>
   <section class="card">
     <h2>Aktuell veröffentlicht</h2>
-    <?php if ($cur): ?>
-      <div class="kpis">
-        <div><span>Version</span><b><?= tempy_h($cur['version']) ?></b></div>
-        <div><span>Datum</span><b><?= tempy_h(date('d.m.Y', strtotime((string)$cur['date']))) ?></b></div>
-        <div><span>Größe</span><b><?= number_format(((int)$cur['size']) / 1048576, 1, ',', '.') ?> MB</b></div>
+    <div class="chan">
+    <?php foreach (['stable' => $cur, 'beta' => $beta] as $ch => $l): ?>
+      <div class="chanbox">
+        <span class="pill <?= $ch === 'beta' ? 'beta' : 'ok' ?>"><?= TEMPY_CHANNELS[$ch] ?></span>
+        <?php if ($l): ?>
+          <div class="kpis">
+            <div><span>Version</span><b><?= tempy_h($l['version']) ?></b></div>
+            <div><span>Datum</span><b><?= tempy_h(date('d.m.Y', strtotime((string)$l['date']))) ?></b></div>
+            <div><span>Größe</span><b><?= number_format(((int)$l['size']) / 1048576, 1, ',', '.') ?> MB</b></div>
+          </div>
+          <?php if ($ch === 'beta'): ?>
+          <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><button class="btn small" name="action" value="beta-off" onclick="return confirm('Beta-Kanal leeren?')">Beta beenden</button></form>
+          <?php endif; ?>
+        <?php else: ?>
+          <p class="muted"><?= $ch === 'beta' ? 'Keine Beta – Beta-Nutzer bekommen die stabile Version.' : 'Noch keine Version veröffentlicht. Lade unten dein erstes Setup hoch.' ?></p>
+        <?php endif; ?>
       </div>
-      <p class="muted small">SHA-256: <code><?= tempy_h($cur['sha256']) ?></code><br>Prüfadresse für Tempy: <code><?= tempy_h(tempy_base_url()) ?></code></p>
-    <?php else: ?>
-      <p class="muted">Noch keine Version veröffentlicht. Lade unten dein erstes Setup hoch.</p>
-    <?php endif; ?>
+    <?php endforeach; ?>
+    </div>
+    <p class="muted small">Tempy fragt <code><?= tempy_h(tempy_base_url()) ?>/check.php</code> ab. Wer in Tempy unter Einstellungen → Updates den Kanal „Beta“ wählt, bekommt die neuere von Beta und Stabil.</p>
   </section>
 
   <section class="card">
     <h2>Neue Version hochladen</h2>
     <form method="post" enctype="multipart/form-data" class="grid">
       <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="upload">
-      <label>Versionsnummer<input name="version" required pattern="\d+\.\d+(\.\d+)?" placeholder="z. B. 1.1.0" value="<?= tempy_h(next_version($cur['version'] ?? '1.0.0')) ?>"></label>
+      <label>Versionsnummer<input name="version" required pattern="\d+\.\d+(\.\d+)?" placeholder="z. B. 1.1.0" value="<?= tempy_h(next_version($newest)) ?>"></label>
       <label>Setup-Datei (Tempy-Setup-x.y.z.exe aus dist/)<input type="file" name="setup" accept=".exe" required></label>
+      <label>Kanal<select name="channel"><option value="stable">Stabil – für alle</option><option value="beta">Beta – nur für Tester</option></select></label>
+      <label class="check" style="margin-top:28px"><input type="checkbox" name="publish" value="1" checked> Sofort veröffentlichen</label>
       <label class="wide">Was ist neu? <span class="muted">(eine Zeile pro Punkt – Tempy zeigt das vor dem Update und nach dem Neustart)</span>
         <textarea name="notes" rows="6" placeholder="- Neue Funktion …&#10;- Fehler behoben …"></textarea></label>
-      <label class="check wide"><input type="checkbox" name="publish" value="1" checked> Sofort veröffentlichen</label>
       <div class="wide"><button class="btn primary">Hochladen</button> <span class="muted small">Max. <?= TEMPY_MAX_SETUP_MB ?> MB · PHP erlaubt <?= tempy_h(ini_get('upload_max_filesize')) ?></span></div>
     </form>
   </section>
@@ -237,25 +234,69 @@ page_head('Verwaltung');
     <?php if (!$rels): ?><p class="muted">Noch keine.</p><?php else: ?>
     <table>
       <tr><th>Version</th><th>Datum</th><th>Größe</th><th>Änderungen</th><th></th></tr>
-      <?php foreach ($rels as $r): $isCur = $cur && $cur['version'] === $r['version']; ?>
+      <?php foreach ($rels as $r): $isS = $cur && $cur['version'] === $r['version']; $isB = $beta && $beta['version'] === $r['version']; ?>
       <tr>
-        <td><b><?= tempy_h($r['version']) ?></b><?php if ($isCur): ?> <span class="pill ok">aktuell</span><?php endif; ?></td>
+        <td><b><?= tempy_h($r['version']) ?></b><br>
+          <?php if ($isS): ?><span class="pill ok">aktuell stabil</span> <?php endif; ?><?php if ($isB): ?><span class="pill beta">aktuell Beta</span><?php endif; ?>
+          <?php if (!$isS && !$isB): ?><span class="muted small"><?= TEMPY_CHANNELS[$r['channel']] ?? 'Stabil' ?></span><?php endif; ?></td>
         <td><?= tempy_h(date('d.m.Y', strtotime($r['date']))) ?></td>
         <td><?= number_format($r['size'] / 1048576, 1, ',', '.') ?> MB</td>
         <td class="notes"><?= nl2br(tempy_h($r['notes'])) ?></td>
         <td class="actions">
           <a class="btn small" href="files/<?= rawurlencode($r['file']) ?>">Download</a>
-          <?php if (!$isCur): ?>
           <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="version" value="<?= tempy_h($r['version']) ?>">
-            <button class="btn small" name="action" value="publish">Veröffentlichen</button>
-            <button class="btn small danger" name="action" value="delete-release" onclick="return confirm('Version <?= tempy_h($r['version']) ?> löschen?')">Löschen</button></form>
-          <?php endif; ?>
+            <?php if (!$isS): ?><button class="btn small" name="action" value="publish-stable"><?= $isB ? 'Für alle freigeben' : 'Als stabil veröffentlichen' ?></button><?php endif; ?>
+            <?php if (!$isB && !$isS): ?><button class="btn small" name="action" value="publish-beta">Als Beta</button><?php endif; ?>
+            <?php if (!$isS && !$isB): ?><button class="btn small danger" name="action" value="delete-release" onclick="return confirm('Version <?= tempy_h($r['version']) ?> löschen?')">Löschen</button><?php endif; ?>
+          </form>
         </td>
       </tr>
       <?php endforeach; ?>
     </table>
     <?php endif; ?>
   </section>
+
+<?php elseif ($tab === 'stats'):
+    $days = stats_days(30);
+    $ids7 = []; $ids30 = []; $today = date('Y-m-d'); $checksToday = $days[$today]['checks'] ?? 0;
+    $i = 0; foreach ($days as $day => $d) { $i++; foreach (($d['ids'] ?? []) as $h => $v) { $ids30[$h] = $v; if ($i > 23) $ids7[$h] = $v; } }
+    $activeToday = count($days[$today]['ids'] ?? []);
+    $dl30 = array_sum(array_map(fn($d) => (int)($d['downloads'] ?? 0), $days));
+    $group = function (array $ids, int $k, ?callable $fmt = null) { $o = []; foreach ($ids as $v) { $key = $fmt ? $fmt((string)($v[$k] ?? '')) : (string)($v[$k] ?? ''); if ($key === '') $key = 'Unbekannt'; $o[$key] = ($o[$key] ?? 0) + 1; } arsort($o); return $o; };
+    $versions = $group($ids7, 0); uksort($versions, fn($a, $b) => version_compare($b, $a));
+    $channels = $group($ids7, 1, fn($c) => TEMPY_CHANNELS[$c] ?? 'Stabil');
+    $oses = $group($ids7, 2, 'os_name');
+    $maxDay = max(1, ...array_map(fn($d) => count($d['ids'] ?? []), array_values($days)));
+    $fbAllCats = []; foreach ($fbAll as $x) $fbAllCats[$x['category']] = ($fbAllCats[$x['category']] ?? 0) + 1;
+    $bars = function (array $rows, int $total) { if (!$rows) { echo '<p class="muted">Noch keine Daten.</p>'; return; }
+        foreach ($rows as $k => $n) { $p = $total ? round($n * 100 / $total) : 0;
+            echo '<div class="hbar"><span class="l">' . tempy_h((string)$k) . '</span><span class="t"><i style="width:' . max(2, $p) . '%"></i></span><span class="n">' . $n . ' · ' . $p . ' %</span></div>'; } }; ?>
+  <section class="card">
+    <h2>Statistik <span class="muted small">anonym – nur zufällige Installations-IDs, keine IP-Adressen</span></h2>
+    <div class="kpis">
+      <div><span>Aktiv heute</span><b><?= $activeToday ?></b></div>
+      <div><span>Aktiv 7 Tage</span><b><?= count($ids7) ?></b></div>
+      <div><span>Aktiv 30 Tage</span><b><?= count($ids30) ?></b></div>
+      <div><span>Update-Prüfungen heute</span><b><?= $checksToday ?></b></div>
+      <div><span>Downloads 30 Tage</span><b><?= $dl30 ?></b></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Aktive Installationen pro Tag <span class="muted small">letzte 30 Tage</span></h2>
+    <div class="days">
+      <?php foreach ($days as $day => $d): $n = count($d['ids'] ?? []); ?>
+        <div class="day" title="<?= tempy_h(date('d.m.', strtotime($day))) ?>: <?= $n ?> aktiv, <?= (int)($d['checks'] ?? 0) ?> Prüfungen"><i style="height:<?= max(1, round($n * 100 / $maxDay)) ?>%"></i><span><?= date('j', strtotime($day)) ?></span></div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <div class="two">
+    <section class="card"><h2>Versionen in Benutzung <span class="muted small">7 Tage</span></h2><?php $bars($versions, count($ids7)); ?></section>
+    <section class="card"><h2>Windows <span class="muted small">7 Tage</span></h2><?php $bars($oses, count($ids7)); ?></section>
+  </div>
+  <div class="two">
+    <section class="card"><h2>Update-Kanal <span class="muted small">7 Tage</span></h2><?php $bars($channels, count($ids7)); ?></section>
+    <section class="card"><h2>Feedback <span class="muted small">insgesamt</span></h2><?php arsort($fbAllCats); $bars($fbAllCats, count($fbAll)); ?></section>
+  </div>
 
 <?php elseif ($tab === 'feedback'):
     $open = isset($_GET['fb']) ? fb_dir((string)$_GET['fb']) : null;
@@ -303,6 +344,18 @@ page_head('Verwaltung');
       <label>Wiederholen<input type="password" name="pw2" required minlength="10" autocomplete="new-password"></label>
       <div class="wide"><button class="btn primary">Speichern</button></div>
     </form>
+  </section>
+  <section class="card">
+    <h2>Automatisch veröffentlichen (GitHub Actions)</h2>
+    <?php $newKey = $_SESSION['newkey'] ?? null; unset($_SESSION['newkey']); $hasKey = is_file(tempy_data() . '/deploy.hash'); ?>
+    <?php if ($newKey): ?>
+      <div class="alert ok">Neuer Deploy-Schlüssel – <b>jetzt kopieren</b>, er wird nur einmal angezeigt:<br><code style="font-size:14px"><?= tempy_h($newKey) ?></code></div>
+      <p class="muted small">Trage ihn in GitHub unter <b>Settings → Secrets and variables → Actions</b> als Secret <code>TEMPY_DEPLOY_KEY</code> ein.</p>
+    <?php endif; ?>
+    <p class="muted">Mit einem Deploy-Schlüssel lädt GitHub Actions neue Versionen selbst hoch (<code>api.php</code>). Status: <b><?= $hasKey ? 'eingerichtet' : 'aus' ?></b></p>
+    <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf() ?>">
+      <button class="btn small" name="action" value="deploy-key"><?= $hasKey ? 'Neuen Schlüssel erzeugen (alter wird ungültig)' : 'Schlüssel erzeugen' ?></button>
+      <?php if ($hasKey): ?><button class="btn small danger" name="action" value="deploy-off">Ausschalten</button><?php endif; ?></form>
   </section>
   <section class="card">
     <h2>Server-Check</h2>
@@ -376,6 +429,14 @@ td{padding:10px 8px;border-top:1px solid var(--b);vertical-align:top}td.notes{co
 .shots{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.shots img{max-height:180px;max-width:100%;border-radius:10px;border:1px solid var(--b2)}
 pre{white-space:pre-wrap;background:var(--s2);padding:12px;border-radius:10px;font-size:13px}details{margin:10px 0}summary{cursor:pointer;color:var(--t2)}
 .row{display:flex;gap:8px;margin-top:14px}
+select{display:block;width:100%;margin-top:6px;padding:10px 12px;background:var(--s2);color:var(--t);border:1px solid var(--b2);border-radius:10px;font:inherit}
+.pill.beta{background:rgba(152,135,239,.22);color:#b9acff}
+.chan{display:grid;grid-template-columns:1fr 1fr;gap:18px}.chanbox{background:var(--s2);border-radius:14px;padding:14px 16px}.chanbox .kpis{margin:10px 0}@media(max-width:700px){.chan{grid-template-columns:1fr}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.two .card{margin-bottom:18px}@media(max-width:800px){.two{grid-template-columns:1fr}}
+.hbar{display:grid;grid-template-columns:120px 1fr 90px;align-items:center;gap:10px;margin:8px 0;font-size:14px}.hbar .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .t{background:var(--s3);height:10px;border-radius:5px;overflow:hidden}.hbar i{display:block;height:100%;background:linear-gradient(90deg,var(--al),var(--a));border-radius:5px}.hbar .n{color:var(--t2);text-align:right;font-size:13px}
+.days{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:6px}.day{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}
+.day i{display:block;width:100%;background:linear-gradient(180deg,var(--al),var(--a));border-radius:4px 4px 0 0;min-height:2px}.day span{font-size:10.5px;color:var(--t3);margin-top:4px}
 </style></head><body>
 <?php }
 function page_foot(): void { echo "</body></html>"; }

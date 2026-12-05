@@ -1,0 +1,114 @@
+<?php
+// Gemeinsame Funktionen für admin.php, api.php und check.php: Versionen, Kanäle, Statistik.
+declare(strict_types=1);
+require_once __DIR__ . '/config.php';
+
+const TEMPY_CHANNELS = ['stable' => 'Stabil', 'beta' => 'Beta'];
+
+function channel_file(string $ch): string { return __DIR__ . ($ch === 'beta' ? '/latest-beta.json' : '/latest.json'); }
+function releases_file(): string { return tempy_data() . '/releases.json'; }
+
+function releases(): array
+{
+    $f = releases_file();
+    $r = is_file($f) ? (array)json_decode((string)file_get_contents($f), true) : [];
+    foreach ($r as &$x) $x['channel'] = $x['channel'] ?? 'stable';
+    return $r;
+}
+function save_releases(array $r): void
+{
+    usort($r, fn($a, $b) => version_compare($b['version'], $a['version']));
+    tempy_write(releases_file(), json_encode(array_values($r), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+function latest(string $ch = 'stable'): ?array
+{
+    $f = channel_file($ch);
+    return is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+}
+function publish(array $rel, string $ch): void
+{
+    $j = ['version' => $rel['version'], 'url' => 'files/' . $rel['file'], 'sha256' => $rel['sha256'], 'size' => $rel['size'], 'date' => $rel['date'], 'notes' => $rel['notes'], 'channel' => $ch];
+    tempy_write(channel_file($ch), json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+/** Das passende Update für einen Kanal: Beta bekommt die neuere von Beta und Stabil. */
+function latest_for(string $ch): ?array
+{
+    $s = latest('stable');
+    if ($ch !== 'beta') return $s;
+    $b = latest('beta');
+    if (!$b) return $s; if (!$s) return $b;
+    return version_compare((string)$b['version'], (string)$s['version'], '>') ? $b : $s;
+}
+
+/**
+ * Speichert ein hochgeladenes Setup als neue Version. Gibt [ok, Meldung] zurück.
+ * $publishMode: 'auto' (nur wenn neuer), 'yes', 'no'
+ */
+function add_release(string $tmp, string $origName, string $ver, string $notes, string $ch, string $publishMode, bool $isUpload = true): array
+{
+    if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $ver)) return [false, 'Version bitte als Zahl wie 1.2.0 angeben.'];
+    if (!isset(TEMPY_CHANNELS[$ch])) $ch = 'stable';
+    if (filesize($tmp) > TEMPY_MAX_SETUP_MB * 1024 * 1024) return [false, 'Die Datei ist zu groß.'];
+    $fh = fopen($tmp, 'rb'); $magic = fread($fh, 2); fclose($fh);
+    if ($magic !== 'MZ' || !preg_match('/\.exe$/i', $origName)) return [false, 'Das ist keine Windows-Programmdatei (.exe).'];
+    $rels = releases();
+    foreach ($rels as $r) if ($r['version'] === $ver) return [false, "Version $ver gibt es schon. Lösche sie zuerst oder nimm eine höhere Nummer."];
+    $file = 'Tempy-Setup-' . $ver . '.exe';
+    if (!is_dir(TEMPY_FILES_DIR)) mkdir(TEMPY_FILES_DIR, 0755, true);
+    $dest = TEMPY_FILES_DIR . '/' . $file;
+    $moved = $isUpload ? move_uploaded_file($tmp, $dest) : rename($tmp, $dest);
+    if (!$moved) return [false, 'Speichern fehlgeschlagen – hat PHP Schreibrechte auf den Ordner files/?'];
+    $notes = trim(str_replace("\r\n", "\n", $notes));
+    $rel = ['version' => $ver, 'file' => $file, 'sha256' => hash_file('sha256', $dest), 'size' => filesize($dest), 'date' => date('Y-m-d'), 'notes' => $notes, 'channel' => $ch];
+    $rels[] = $rel; save_releases($rels);
+    $cur = latest($ch);
+    $do = $publishMode === 'yes' || ($publishMode === 'auto' && (!$cur || version_compare($ver, (string)($cur['version'] ?? '0'), '>')));
+    if ($do) { publish($rel, $ch); return [true, "Version $ver ist hochgeladen und im Kanal „" . TEMPY_CHANNELS[$ch] . "“ veröffentlicht."]; }
+    return [true, "Version $ver ist hochgeladen, aber nicht veröffentlicht."];
+}
+
+// ================= Statistik (anonym) =================
+// Pro Tag eine Datei: Anzahl Update-Prüfungen und je Installation (gehashte Zufalls-ID) Version, Kanal, Windows.
+function stats_day_file(string $day): string { return tempy_data('stats') . '/' . $day . '.json'; }
+
+function stats_record(string $id, string $ver, string $ch, string $os): void
+{
+    $f = stats_day_file(date('Y-m-d'));
+    $fp = fopen($f, 'c+'); if (!$fp) return;
+    flock($fp, LOCK_EX);
+    $d = json_decode((string)stream_get_contents($fp), true) ?: ['checks' => 0, 'ids' => [], 'downloads' => 0];
+    $d['checks'] = ($d['checks'] ?? 0) + 1;
+    if ($id !== '') $d['ids'][substr(hash('sha256', 'tempy|' . $id), 0, 16)] = [$ver, $ch, $os];
+    ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($d)); fflush($fp);
+    flock($fp, LOCK_UN); fclose($fp);
+    // Alte Tage nach einem Jahr wegräumen (selten prüfen)
+    if (random_int(1, 200) === 1) foreach (glob(tempy_data('stats') . '/*.json') ?: [] as $old) if (filemtime($old) < time() - 400 * 86400) @unlink($old);
+}
+function stats_count_download(): void
+{
+    $f = stats_day_file(date('Y-m-d'));
+    $fp = fopen($f, 'c+'); if (!$fp) return;
+    flock($fp, LOCK_EX);
+    $d = json_decode((string)stream_get_contents($fp), true) ?: ['checks' => 0, 'ids' => [], 'downloads' => 0];
+    $d['downloads'] = ($d['downloads'] ?? 0) + 1;
+    ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($d)); fflush($fp);
+    flock($fp, LOCK_UN); fclose($fp);
+}
+function stats_days(int $n): array
+{
+    $out = [];
+    for ($i = $n - 1; $i >= 0; $i--)
+    {
+        $day = date('Y-m-d', strtotime("-$i days"));
+        $f = stats_day_file($day);
+        $out[$day] = is_file($f) ? (json_decode((string)file_get_contents($f), true) ?: []) : [];
+    }
+    return $out;
+}
+/** Windows-Build in Klartext: 10.0.22000+ ist Windows 11. */
+function os_name(string $os): string
+{
+    if (!preg_match('/^(\d+)\.(\d+)\.(\d+)/', $os, $m)) return 'Unbekannt';
+    if ((int)$m[1] === 10) return (int)$m[3] >= 22000 ? 'Windows 11' : 'Windows 10';
+    return 'Windows ' . $m[1] . '.' . $m[2];
+}

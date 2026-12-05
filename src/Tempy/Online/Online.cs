@@ -73,7 +73,20 @@ namespace Tempy.Online
             }
             using (var c = Server.Http(TimeSpan.FromSeconds(20)))
             {
-                var resp = await c.GetAsync(Server.Url + "/latest.json?v=" + AppInfo.Version, ct);
+                var st = Settings.Current;
+                bool beta = st.UpdateChannel == 1;
+                string q = "?v=" + Uri.EscapeDataString(AppInfo.Version) + "&ch=" + (beta ? "beta" : "stable") + "&os=" + Uri.EscapeDataString(Environment.OSVersion.Version.ToString());
+                if (st.ShareStats && st.InstallId.Length == 32) q += "&id=" + st.InstallId; // zufällige ID, ohne Bezug zu Person oder Hardware
+                var resp = await c.GetAsync(Server.Url + "/check.php" + q, ct);
+                bool isJson = resp.Content.Headers.ContentType?.MediaType?.Contains("json") ?? false;
+                if (resp.StatusCode == HttpStatusCode.NotFound && !isJson || (int)resp.StatusCode >= 500)
+                {
+                    // Älterer Server ohne check.php: statische Datei
+                    resp.Dispose();
+                    resp = await c.GetAsync(Server.Url + (beta ? "/latest-beta.json" : "/latest.json") + "?v=" + AppInfo.Version, ct);
+                    if (beta && resp.StatusCode == HttpStatusCode.NotFound) { resp.Dispose(); resp = await c.GetAsync(Server.Url + "/latest.json?v=" + AppInfo.Version, ct); }
+                }
+                if (resp.StatusCode == HttpStatusCode.NotFound) throw new InvalidDataException("Auf dem Server ist noch keine Version veröffentlicht.");
                 resp.EnsureSuccessStatusCode();
                 var json = await resp.Content.ReadAsStringAsync();
                 var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);

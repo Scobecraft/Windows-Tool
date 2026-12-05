@@ -133,6 +133,9 @@ namespace Tempy.Core
         public DateTime LastUpdateCheck;
         public string LastVersion = "";
         public string FeedbackEmail = "";
+        public int UpdateChannel;            // 0 = Stabil, 1 = Beta
+        public bool ShareStats = true;       // anonyme Nutzungsstatistik
+        public string InstallId = "";
 
         public static void Load()
         {
@@ -166,6 +169,16 @@ namespace Tempy.Core
             s.LastUpdateCheck = i.GetDate("last_update_check");
             s.LastVersion = i.Get("last_version", "");
             s.FeedbackEmail = i.Get("feedback_email", "");
+            s.UpdateChannel = i.GetInt("update_channel", 0) == 1 ? 1 : 0;
+            s.ShareStats = i.GetBool("share_stats", true);
+            // Zufällige Installations-ID (eigene Datei, damit sie sofort dauerhaft ist)
+            try
+            {
+                var idf = Path.Combine(Paths.DataDir, "install-id");
+                s.InstallId = File.Exists(idf) ? File.ReadAllText(idf).Trim() : "";
+                if (!System.Text.RegularExpressions.Regex.IsMatch(s.InstallId, "^[0-9a-f]{32}$")) { s.InstallId = Guid.NewGuid().ToString("N"); File.WriteAllText(idf, s.InstallId); }
+            }
+            catch { s.InstallId = ""; }
             Current = s;
         }
 
@@ -195,6 +208,7 @@ namespace Tempy.Core
                 i.Set("overlay_items", OverlayItems); i.Set("overlay_hotkey", OverlayHotkey);
                 i.Set("last_version", AppInfo.Version);
                 i.Set("auto_update", AutoUpdateCheck); i.Set("last_update_check", LastUpdateCheck); i.Set("feedback_email", FeedbackEmail);
+                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats);
                 i.Save(Paths.SettingsFile);
             }
             catch (Exception ex) { Log.Write("Einstellungen nicht gespeichert: " + ex.Message); }

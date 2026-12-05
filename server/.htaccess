@@ -1,11 +1,20 @@
-# Keine Verzeichnisauflistung, Konfiguration nicht direkt abrufbar
+# Keine Verzeichnisauflistung, interne Dateien nicht direkt abrufbar
 Options -Indexes
-<Files "config.php">
+<FilesMatch "^(config|lib)\.php$">
   Require all denied
-</Files>
-<Files "latest.json">
-  Header set Cache-Control "no-cache"
-</Files>
+</FilesMatch>
+<IfModule mod_headers.c>
+  <FilesMatch "^latest(-beta)?\.json$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+# Bearer-Schlüssel für api.php an PHP weiterreichen
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+CGIPassAuth On
 # Setups als Download ausliefern
 <IfModule mod_mime.c>
   AddType application/octet-stream .exe
