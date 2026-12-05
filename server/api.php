@@ -9,7 +9,7 @@ header('Content-Type: application/json; charset=utf-8');
 function out(int $code, bool $ok, string $msg): void { http_response_code($code); echo json_encode(['ok' => $ok, 'message' => $msg], JSON_UNESCAPED_UNICODE); exit; }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out(405, false, 'Nur POST.');
-$hashFile = tempy_data() . '/deploy.hash';
+$hashFile = corenook_data() . '/deploy.hash';
 if (!is_file($hashFile)) out(403, false, 'Kein Deploy-Schlüssel eingerichtet (admin.php → Einstellungen).');
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
 if (!preg_match('/^Bearer\s+(\S+)$/', $auth, $m)) out(401, false, 'Schlüssel fehlt.');

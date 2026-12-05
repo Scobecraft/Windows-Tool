@@ -3,10 +3,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 
-const TEMPY_CHANNELS = ['stable' => 'Stabil', 'beta' => 'Beta'];
+const CORENOOK_CHANNELS = ['stable' => 'Stabil', 'beta' => 'Beta'];
 
 function channel_file(string $ch): string { return __DIR__ . ($ch === 'beta' ? '/latest-beta.json' : '/latest.json'); }
-function releases_file(): string { return tempy_data() . '/releases.json'; }
+function releases_file(): string { return corenook_data() . '/releases.json'; }
 
 function releases(): array
 {
@@ -18,7 +18,7 @@ function releases(): array
 function save_releases(array $r): void
 {
     usort($r, fn($a, $b) => version_compare($b['version'], $a['version']));
-    tempy_write(releases_file(), json_encode(array_values($r), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    corenook_write(releases_file(), json_encode(array_values($r), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 function latest(string $ch = 'stable'): ?array
 {
@@ -28,7 +28,7 @@ function latest(string $ch = 'stable'): ?array
 function publish(array $rel, string $ch): void
 {
     $j = ['version' => $rel['version'], 'url' => 'files/' . $rel['file'], 'sha256' => $rel['sha256'], 'size' => $rel['size'], 'date' => $rel['date'], 'notes' => $rel['notes'], 'channel' => $ch];
-    tempy_write(channel_file($ch), json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    corenook_write(channel_file($ch), json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 /** Das passende Update für einen Kanal: Beta bekommt die neuere von Beta und Stabil. */
 function latest_for(string $ch): ?array
@@ -40,11 +40,11 @@ function latest_for(string $ch): ?array
     return version_compare((string)$b['version'], (string)$s['version'], '>') ? $b : $s;
 }
 
-/** Ist die EXE ein Tempy-Setup? (Produktname „Tempy“ in den Versionsinfos) */
-function is_tempy_exe(string $path): bool
+/** Ist die EXE ein Corenook-Setup? (Produktname „Corenook“ in den Versionsinfos) */
+function is_corenook_exe(string $path): bool
 {
     $d = @file_get_contents($path);
-    return $d !== false && strpos($d, implode("\0", str_split('TempySetup')) . "\0") !== false;
+    return $d !== false && strpos($d, implode("\0", str_split('CorenookSetup')) . "\0") !== false;
 }
 
 /** Liest die Dateiversion (FileVersion) aus einer Windows-EXE, z. B. „1.1.1“. Leer, wenn keine gefunden. */
@@ -76,11 +76,11 @@ function exe_version(string $path): string
  */
 function add_release(string $tmp, string $origName, string $ver, string $notes, string $ch, string $publishMode, bool $isUpload = true): array
 {
-    if (!isset(TEMPY_CHANNELS[$ch])) $ch = 'stable';
-    if (filesize($tmp) > TEMPY_MAX_SETUP_MB * 1024 * 1024) return [false, 'Die Datei ist zu groß.'];
+    if (!isset(CORENOOK_CHANNELS[$ch])) $ch = 'stable';
+    if (filesize($tmp) > CORENOOK_MAX_SETUP_MB * 1024 * 1024) return [false, 'Die Datei ist zu groß.'];
     $fh = fopen($tmp, 'rb'); $magic = fread($fh, 2); fclose($fh);
     if ($magic !== 'MZ' || !preg_match('/\.exe$/i', $origName)) return [false, 'Das ist keine Windows-Programmdatei (.exe).'];
-    if (!is_tempy_exe($tmp)) return [false, 'Das ist kein Tempy-Setup. Bitte die Datei Tempy-Setup-x.y.z.exe aus dist/ hochladen.'];
+    if (!is_corenook_exe($tmp)) return [false, 'Das ist kein Corenook-Setup. Bitte die Datei Corenook-Setup-x.y.z.exe aus dist/ hochladen.'];
     // Versionsnummer aus der Datei lesen – verhindert Tippfehler beim Hochladen
     $fileVer = exe_version($tmp);
     if ($ver === '') $ver = $fileVer;
@@ -89,9 +89,9 @@ function add_release(string $tmp, string $origName, string $ver, string $notes, 
     if ($fileVer !== '' && version_compare($ver, $fileVer, '!=')) return [false, "Die Datei ist Version $fileVer, eingetragen ist aber $ver. Lass das Feld leer – dann übernimmt der Server die richtige Nummer."];
     $rels = releases();
     foreach ($rels as $r) if ($r['version'] === $ver) return [false, "Version $ver gibt es schon. Lösche sie zuerst oder nimm eine höhere Nummer."];
-    $file = 'Tempy-Setup-' . $ver . '.exe';
-    if (!is_dir(TEMPY_FILES_DIR)) mkdir(TEMPY_FILES_DIR, 0755, true);
-    $dest = TEMPY_FILES_DIR . '/' . $file;
+    $file = 'Corenook-Setup-' . $ver . '.exe';
+    if (!is_dir(CORENOOK_FILES_DIR)) mkdir(CORENOOK_FILES_DIR, 0755, true);
+    $dest = CORENOOK_FILES_DIR . '/' . $file;
     $moved = $isUpload ? move_uploaded_file($tmp, $dest) : rename($tmp, $dest);
     if (!$moved) return [false, 'Speichern fehlgeschlagen – hat PHP Schreibrechte auf den Ordner files/?'];
     $notes = trim(str_replace("\r\n", "\n", $notes));
@@ -99,13 +99,13 @@ function add_release(string $tmp, string $origName, string $ver, string $notes, 
     $rels[] = $rel; save_releases($rels);
     $cur = latest($ch);
     $do = $publishMode === 'yes' || ($publishMode === 'auto' && (!$cur || version_compare($ver, (string)($cur['version'] ?? '0'), '>')));
-    if ($do) { publish($rel, $ch); return [true, "Version $ver ist hochgeladen und im Kanal „" . TEMPY_CHANNELS[$ch] . "“ veröffentlicht."]; }
+    if ($do) { publish($rel, $ch); return [true, "Version $ver ist hochgeladen und im Kanal „" . CORENOOK_CHANNELS[$ch] . "“ veröffentlicht."]; }
     return [true, "Version $ver ist hochgeladen, aber nicht veröffentlicht."];
 }
 
 // ================= Statistik (anonym) =================
 // Pro Tag eine Datei: Anzahl Update-Prüfungen und je Installation (gehashte Zufalls-ID) Version, Kanal, Windows.
-function stats_day_file(string $day): string { return tempy_data('stats') . '/' . $day . '.json'; }
+function stats_day_file(string $day): string { return corenook_data('stats') . '/' . $day . '.json'; }
 
 function stats_record(string $id, string $ver, string $ch, string $os): void
 {
@@ -114,11 +114,11 @@ function stats_record(string $id, string $ver, string $ch, string $os): void
     flock($fp, LOCK_EX);
     $d = json_decode((string)stream_get_contents($fp), true) ?: ['checks' => 0, 'ids' => [], 'downloads' => 0];
     $d['checks'] = ($d['checks'] ?? 0) + 1;
-    if ($id !== '') $d['ids'][substr(hash('sha256', 'tempy|' . $id), 0, 16)] = [$ver, $ch, $os];
+    if ($id !== '') $d['ids'][substr(hash('sha256', 'corenook|' . $id), 0, 16)] = [$ver, $ch, $os];
     ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($d)); fflush($fp);
     flock($fp, LOCK_UN); fclose($fp);
     // Alte Tage nach einem Jahr wegräumen (selten prüfen)
-    if (random_int(1, 200) === 1) foreach (glob(tempy_data('stats') . '/*.json') ?: [] as $old) if (filemtime($old) < time() - 400 * 86400) @unlink($old);
+    if (random_int(1, 200) === 1) foreach (glob(corenook_data('stats') . '/*.json') ?: [] as $old) if (filemtime($old) < time() - 400 * 86400) @unlink($old);
 }
 function stats_count_download(): void
 {

@@ -1,7 +1,7 @@
 <?php
-// Nimmt Feedback aus Tempy entgegen (multipart/form-data).
-// Felder: category, subject, message, email, version, system, images[] (PNG/JPG)
-// Antwort: 200 + JSON bei Erfolg, sonst 4xx/5xx + kurzer deutscher Text (Tempy zeigt ihn an).
+// Nimmt Feedback aus Corenook entgegen (multipart/form-data).
+// Felder: category, subject, message, name, email, version, system, images[] (PNG/JPG)
+// Antwort: 200 + JSON bei Erfolg, sonst 4xx/5xx + kurzer deutscher Text (Corenook zeigt ihn an).
 declare(strict_types=1);
 require __DIR__ . '/config.php';
 
@@ -23,11 +23,11 @@ if (empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0)
 
 // ---- Begrenzung pro IP (einfach, dateibasiert) ----
 $ip = $_SERVER['REMOTE_ADDR'] ?? 'unbekannt';
-$rateFile = tempy_data('rate') . '/' . hash('sha256', $ip) . '.json';
+$rateFile = corenook_data('rate') . '/' . hash('sha256', $ip) . '.json';
 $now = time();
 $hits = [];
 if (is_file($rateFile)) $hits = array_values(array_filter((array)json_decode((string)file_get_contents($rateFile), true), fn($t) => is_int($t) && $t > $now - 3600));
-if (count($hits) >= TEMPY_FEEDBACK_PER_HOUR) fail(429, 'Du hast in der letzten Stunde schon viel Feedback geschickt. Bitte versuche es später noch einmal.');
+if (count($hits) >= CORENOOK_FEEDBACK_PER_HOUR) fail(429, 'Du hast in der letzten Stunde schon viel Feedback geschickt. Bitte versuche es später noch einmal.');
 
 // ---- Felder prüfen ----
 function field(string $k, int $max): string
@@ -41,8 +41,9 @@ $categories = ['Idee', 'Fehler', 'Lob', 'Frage', 'Absturz'];
 $category = field('category', 20);
 if (!in_array($category, $categories, true)) $category = 'Frage';
 $subject = field('subject', 200);
-$message = field('message', TEMPY_MAX_MESSAGE);
+$message = field('message', CORENOOK_MAX_MESSAGE);
 $email   = field('email', 200);
+$name    = field('name', 80);
 $version = preg_replace('/[^0-9A-Za-z.\-+]/', '', field('version', 30));
 $system  = field('system', 4000);
 
@@ -53,15 +54,15 @@ if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $email = '';
 $images = [];
 if (isset($_FILES['images']) && is_array($_FILES['images']['name'] ?? null)) {
     $n = count($_FILES['images']['name']);
-    if ($n > TEMPY_MAX_IMAGES) fail(400, 'Höchstens ' . TEMPY_MAX_IMAGES . ' Bilder pro Nachricht.');
+    if ($n > CORENOOK_MAX_IMAGES) fail(400, 'Höchstens ' . CORENOOK_MAX_IMAGES . ' Bilder pro Nachricht.');
     for ($i = 0; $i < $n; $i++) {
         $err = $_FILES['images']['error'][$i];
         if ($err === UPLOAD_ERR_NO_FILE) continue;
-        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) fail(413, 'Ein Bild ist zu groß (höchstens ' . TEMPY_MAX_IMAGE_MB . ' MB).');
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) fail(413, 'Ein Bild ist zu groß (höchstens ' . CORENOOK_MAX_IMAGE_MB . ' MB).');
         if ($err !== UPLOAD_ERR_OK) fail(400, 'Ein Bild konnte nicht hochgeladen werden.');
         $tmp = $_FILES['images']['tmp_name'][$i];
         if (!is_uploaded_file($tmp)) fail(400, 'Ungültiger Upload.');
-        if (filesize($tmp) > TEMPY_MAX_IMAGE_MB * 1024 * 1024) fail(413, 'Ein Bild ist zu groß (höchstens ' . TEMPY_MAX_IMAGE_MB . ' MB).');
+        if (filesize($tmp) > CORENOOK_MAX_IMAGE_MB * 1024 * 1024) fail(413, 'Ein Bild ist zu groß (höchstens ' . CORENOOK_MAX_IMAGE_MB . ' MB).');
         $info = @getimagesize($tmp);
         $ext = match ($info[2] ?? 0) { IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', default => '' };
         if ($ext === '') fail(415, 'Nur PNG- und JPG-Bilder sind erlaubt.');
@@ -71,7 +72,7 @@ if (isset($_FILES['images']) && is_array($_FILES['images']['name'] ?? null)) {
 
 // ---- Speichern ----
 $id = date('Ymd-His') . '-' . bin2hex(random_bytes(3));
-$dir = tempy_data('feedback') . '/' . $id;
+$dir = corenook_data('feedback') . '/' . $id;
 if (!mkdir($dir, 0750, true)) fail(500, 'Speichern auf dem Server fehlgeschlagen.');
 $saved = [];
 foreach ($images as $k => $img) {
@@ -81,18 +82,18 @@ foreach ($images as $k => $img) {
 }
 $meta = [
     'id' => $id, 'time' => date('c'), 'category' => $category, 'subject' => $subject, 'message' => $message,
-    'email' => $email, 'version' => $version, 'system' => $system, 'images' => $saved, 'read' => false,
+    'name' => $name, 'email' => $email, 'version' => $version, 'system' => $system, 'images' => $saved, 'read' => false,
     'ip_hash' => substr(hash('sha256', $ip), 0, 12), // keine IP im Klartext speichern
 ];
-if (!tempy_write($dir . '/meta.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)))
+if (!corenook_write($dir . '/meta.json', json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)))
     fail(500, 'Speichern auf dem Server fehlgeschlagen.');
 
 $hits[] = $now;
-tempy_write($rateFile, json_encode($hits));
+corenook_write($rateFile, json_encode($hits));
 
-if (TEMPY_NOTIFY_EMAIL !== '') {
-    @mail(TEMPY_NOTIFY_EMAIL, '=?UTF-8?B?' . base64_encode('Tempy-Feedback: ' . $category . ' – ' . ($subject ?: 'ohne Betreff')) . '?=',
-        $message . "\n\nVersion: " . $version . "\nBilder: " . count($saved) . "\nAnsehen: " . tempy_base_url() . '/admin.php?fb=' . $id,
+if (CORENOOK_NOTIFY_EMAIL !== '') {
+    @mail(CORENOOK_NOTIFY_EMAIL, '=?UTF-8?B?' . base64_encode('Corenook-Feedback: ' . $category . ' – ' . ($subject ?: 'ohne Betreff')) . '?=',
+        $message . "\n\nVon: " . ($name ?: 'ohne Namen') . ($email ? ' <' . $email . '>' : '') . "\nVersion: " . $version . "\nBilder: " . count($saved) . "\nAnsehen: " . corenook_base_url() . '/admin.php?fb=' . $id,
         "Content-Type: text/plain; charset=utf-8");
 }
 

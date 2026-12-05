@@ -1,18 +1,18 @@
 <?php
-// Tempy-Verwaltung: Updates veröffentlichen und Feedback lesen.
+// Corenook-Verwaltung: Updates veröffentlichen und Feedback lesen.
 declare(strict_types=1);
-require __DIR__ . '/lib.php';
+require __DIR__ . '/site.php';
 
 ini_set('session.use_strict_mode', '1');
-session_name('tempyadmin');
+session_name('corenookadmin');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')]);
 session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'");
 
-$hashFile = tempy_data() . '/admin.hash';
-$setupCodeFile = tempy_data() . '/setup-code.txt';
+$hashFile = corenook_data() . '/admin.hash';
+$setupCodeFile = corenook_data() . '/setup-code.txt';
 $msg = ''; $err = '';
 
 function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
@@ -22,13 +22,13 @@ function redirect(string $q = ''): void { header('Location: admin.php' . ($q !==
 function flash(string $m, bool $error = false): void { $_SESSION['flash'] = [$m, $error]; }
 
 // ---- Fehlversuche begrenzen ----
-function fails_file(): string { return tempy_data('rate') . '/login-' . hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '') . '.json'; }
+function fails_file(): string { return corenook_data('rate') . '/login-' . hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '') . '.json'; }
 function recent_fails(): array { $f = fails_file(); if (!is_file($f)) return []; return array_values(array_filter((array)json_decode((string)file_get_contents($f), true), fn($t) => is_int($t) && $t > time() - 900)); }
-function add_fail(): void { $a = recent_fails(); $a[] = time(); tempy_write(fails_file(), json_encode($a)); }
+function add_fail(): void { $a = recent_fails(); $a[] = time(); corenook_write(fails_file(), json_encode($a)); }
 
 // ---- Erster Start: Passwort festlegen (nur mit Einmal-Code aus data/setup-code.txt) ----
 if (!is_file($hashFile)) {
-    if (!is_file($setupCodeFile)) tempy_write($setupCodeFile, strtoupper(bin2hex(random_bytes(4))) . "\n");
+    if (!is_file($setupCodeFile)) corenook_write($setupCodeFile, strtoupper(bin2hex(random_bytes(4))) . "\n");
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && csrf_ok()) {
         $code = strtoupper(trim((string)($_POST['code'] ?? '')));
         $p1 = (string)($_POST['pw1'] ?? ''); $p2 = (string)($_POST['pw2'] ?? '');
@@ -37,7 +37,7 @@ if (!is_file($hashFile)) {
         elseif (mb_strlen($p1) < 10) $err = 'Das Passwort muss mindestens 10 Zeichen lang sein.';
         elseif ($p1 !== $p2) $err = 'Die beiden Passwörter sind nicht gleich.';
         else {
-            tempy_write($hashFile, password_hash($p1, PASSWORD_DEFAULT));
+            corenook_write($hashFile, password_hash($p1, PASSWORD_DEFAULT));
             @unlink($setupCodeFile);
             session_regenerate_id(true);
             $_SESSION['admin'] = true; $_SESSION['ua'] = $_SERVER['HTTP_USER_AGENT'] ?? '';
@@ -48,9 +48,9 @@ if (!is_file($hashFile)) {
     page_head('Einrichten');
     ?>
     <div class="login card">
-      <h1>Tempy-Server einrichten</h1>
+      <h1>Corenook-Server einrichten</h1>
       <p class="muted">Lege das Passwort für die Verwaltung fest. Zur Sicherheit brauchst du dafür den Einrichtungscode aus der Datei <code>data/setup-code.txt</code> auf deinem Webspace (per FTP oder Dateimanager öffnen).</p>
-      <?php if ($err): ?><div class="alert err"><?= tempy_h($err) ?></div><?php endif; ?>
+      <?php if ($err): ?><div class="alert err"><?= corenook_h($err) ?></div><?php endif; ?>
       <form method="post" autocomplete="off">
         <input type="hidden" name="csrf" value="<?= csrf() ?>">
         <label>Einrichtungscode<input name="code" required maxlength="20" autofocus></label>
@@ -78,8 +78,8 @@ if (!logged_in()) {
     page_head('Anmelden');
     ?>
     <div class="login card">
-      <h1>Tempy-Verwaltung</h1>
-      <?php if ($err): ?><div class="alert err"><?= tempy_h($err) ?></div><?php endif; ?>
+      <h1>Corenook-Verwaltung</h1>
+      <?php if ($err): ?><div class="alert err"><?= corenook_h($err) ?></div><?php endif; ?>
       <form method="post">
         <input type="hidden" name="csrf" value="<?= csrf() ?>">
         <label>Passwort<input type="password" name="pw" required autofocus autocomplete="current-password"></label>
@@ -94,11 +94,11 @@ if (!logged_in()) {
 function feedback_list(): array
 {
     $out = [];
-    foreach (glob(tempy_data('feedback') . '/*/meta.json') ?: [] as $f) { $m = json_decode((string)file_get_contents($f), true); if (is_array($m)) $out[] = $m; }
+    foreach (glob(corenook_data('feedback') . '/*/meta.json') ?: [] as $f) { $m = json_decode((string)file_get_contents($f), true); if (is_array($m)) $out[] = $m; }
     usort($out, fn($a, $b) => strcmp($b['id'], $a['id']));
     return $out;
 }
-function fb_dir(string $id): ?string { return preg_match('/^\d{8}-\d{6}-[0-9a-f]{6}$/', $id) ? tempy_data('feedback') . '/' . $id : null; }
+function fb_dir(string $id): ?string { return preg_match('/^\d{8}-\d{6}-[0-9a-f]{6}$/', $id) ? corenook_data('feedback') . '/' . $id : null; }
 
 // ---- Bild aus dem Feedback ausliefern ----
 if (isset($_GET['img'], $_GET['fb'])) {
@@ -132,35 +132,46 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ch = $a === 'publish-beta' ? 'beta' : 'stable';
             $rels[$idx]['channel'] = $ch === 'stable' ? 'stable' : $rels[$idx]['channel'];
             save_releases($rels); publish($rels[$idx], $ch);
-            flash("Version $ver ist jetzt die aktuelle im Kanal „" . TEMPY_CHANNELS[$ch] . "“.");
+            flash("Version $ver ist jetzt die aktuelle im Kanal „" . CORENOOK_CHANNELS[$ch] . "“.");
         } else {
-            foreach (array_keys(TEMPY_CHANNELS) as $ch) { $cur = latest($ch); if ($cur && $cur['version'] === $ver) { flash('Diese Version ist im Kanal „' . TEMPY_CHANNELS[$ch] . '“ veröffentlicht und kann nicht gelöscht werden. Veröffentliche dort zuerst eine andere.', true); redirect('tab=updates'); } }
-            @unlink(TEMPY_FILES_DIR . '/' . basename($rels[$idx]['file']));
+            foreach (array_keys(CORENOOK_CHANNELS) as $ch) { $cur = latest($ch); if ($cur && $cur['version'] === $ver) { flash('Diese Version ist im Kanal „' . CORENOOK_CHANNELS[$ch] . '“ veröffentlicht und kann nicht gelöscht werden. Veröffentliche dort zuerst eine andere.', true); redirect('tab=updates'); } }
+            @unlink(CORENOOK_FILES_DIR . '/' . basename($rels[$idx]['file']));
             array_splice($rels, $idx, 1); save_releases($rels); flash("Version $ver wurde gelöscht.");
         }
         redirect('tab=updates');
     }
     if ($a === 'beta-off') { @unlink(channel_file('beta')); flash('Beta-Kanal geleert – Beta-Nutzer bekommen jetzt wieder die stabile Version.'); redirect('tab=updates'); }
     if ($a === 'deploy-key') {
-        $key = 'tpy_' . bin2hex(random_bytes(24));
-        tempy_write(tempy_data() . '/deploy.hash', hash('sha256', $key));
+        $key = 'cnk_' . bin2hex(random_bytes(24));
+        corenook_write(corenook_data() . '/deploy.hash', hash('sha256', $key));
         $_SESSION['newkey'] = $key; redirect('tab=settings');
     }
-    if ($a === 'deploy-off') { @unlink(tempy_data() . '/deploy.hash'); flash('Deploy-Schlüssel gelöscht – automatisches Hochladen ist aus.'); redirect('tab=settings'); }
+    if ($a === 'deploy-off') { @unlink(corenook_data() . '/deploy.hash'); flash('Deploy-Schlüssel gelöscht – automatisches Hochladen ist aus.'); redirect('tab=settings'); }
     if ($a === 'fb-delete' || $a === 'fb-unread') {
         $d = fb_dir((string)($_POST['id'] ?? ''));
         if ($d && is_dir($d)) {
             if ($a === 'fb-delete') { foreach (glob("$d/*") ?: [] as $x) @unlink($x); @rmdir($d); flash('Feedback gelöscht.'); redirect('tab=feedback'); }
-            $m = json_decode((string)file_get_contents("$d/meta.json"), true); $m['read'] = false; tempy_write("$d/meta.json", json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            $m = json_decode((string)file_get_contents("$d/meta.json"), true); $m['read'] = false; corenook_write("$d/meta.json", json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             redirect('tab=feedback');
         }
         redirect('tab=feedback');
+    }
+    if ($a === 'site-save') {
+        $s = site_settings();
+        foreach (['name' => 120, 'street' => 120, 'zip_city' => 120, 'country' => 60, 'email' => 160, 'phone' => 60, 'vat_id' => 40, 'responsible' => 200, 'authority' => 300] as $k => $max)
+            $s[$k] = mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max);
+        foreach (['imprint_extra', 'privacy_extra', 'terms_extra'] as $k) $s[$k] = mb_substr(trim(str_replace("\r", '', (string)($_POST[$k] ?? ''))), 0, 8000);
+        $s['cloudflare'] = !empty($_POST['cloudflare']);
+        if ($s['email'] !== '' && !filter_var($s['email'], FILTER_VALIDATE_EMAIL)) { flash('Die E-Mail-Adresse sieht nicht richtig aus.', true); redirect('tab=settings#legal'); }
+        if (save_site_settings($s)) flash('Rechtliche Angaben gespeichert. Impressum, Datenschutzerklärung und Nutzungsbedingungen sind aktualisiert.');
+        else flash('Speichern fehlgeschlagen – ist der Ordner data/ beschreibbar?', true);
+        redirect('tab=settings#legal');
     }
     if ($a === 'password') {
         $old = (string)($_POST['old'] ?? ''); $p1 = (string)($_POST['pw1'] ?? ''); $p2 = (string)($_POST['pw2'] ?? '');
         if (!password_verify($old, trim((string)file_get_contents($hashFile)))) flash('Das bisherige Passwort stimmt nicht.', true);
         elseif (mb_strlen($p1) < 10 || $p1 !== $p2) flash('Neues Passwort: mindestens 10 Zeichen und zweimal gleich eingeben.', true);
-        else { tempy_write($hashFile, password_hash($p1, PASSWORD_DEFAULT)); flash('Passwort geändert.'); }
+        else { corenook_write($hashFile, password_hash($p1, PASSWORD_DEFAULT)); flash('Passwort geändert.'); }
         redirect('tab=settings');
     }
     redirect();
@@ -175,7 +186,7 @@ if (!empty($_SESSION['flash'])) { [$m, $e] = $_SESSION['flash']; unset($_SESSION
 page_head('Verwaltung');
 ?>
 <header class="top">
-  <div class="brand"><img src="tempy.png" alt=""> Tempy-Verwaltung</div>
+  <div class="brand"><img src="corenook.png" alt=""> Corenook-Verwaltung</div>
   <nav>
     <a href="?tab=updates" class="<?= $tab === 'updates' ? 'on' : '' ?>">Updates</a>
     <a href="?tab=stats" class="<?= $tab === 'stats' ? 'on' : '' ?>">Statistik</a>
@@ -185,8 +196,9 @@ page_head('Verwaltung');
   </nav>
 </header>
 <main>
-<?php if ($msg): ?><div class="alert ok"><?= tempy_h($msg) ?></div><?php endif; ?>
-<?php if ($err): ?><div class="alert err"><?= tempy_h($err) ?></div><?php endif; ?>
+<?php if ($tab !== 'settings' && site_missing(site_settings())): ?><div class="alert err">Impressum unvollständig – bitte unter <a href="?tab=settings#legal">Einstellungen → Rechtliches &amp; Kontakt</a> deine Kontaktdaten eintragen.</div><?php endif; ?>
+<?php if ($msg): ?><div class="alert ok"><?= corenook_h($msg) ?></div><?php endif; ?>
+<?php if ($err): ?><div class="alert err"><?= corenook_h($err) ?></div><?php endif; ?>
 
 <?php if ($tab === 'updates'):
     $cur = latest('stable'); $beta = latest('beta'); $rels = releases();
@@ -196,11 +208,11 @@ page_head('Verwaltung');
     <div class="chan">
     <?php foreach (['stable' => $cur, 'beta' => $beta] as $ch => $l): ?>
       <div class="chanbox">
-        <span class="pill <?= $ch === 'beta' ? 'beta' : 'ok' ?>"><?= TEMPY_CHANNELS[$ch] ?></span>
+        <span class="pill <?= $ch === 'beta' ? 'beta' : 'ok' ?>"><?= CORENOOK_CHANNELS[$ch] ?></span>
         <?php if ($l): ?>
           <div class="kpis">
-            <div><span>Version</span><b><?= tempy_h($l['version']) ?></b></div>
-            <div><span>Datum</span><b><?= tempy_h(date('d.m.Y', strtotime((string)$l['date']))) ?></b></div>
+            <div><span>Version</span><b><?= corenook_h($l['version']) ?></b></div>
+            <div><span>Datum</span><b><?= corenook_h(date('d.m.Y', strtotime((string)$l['date']))) ?></b></div>
             <div><span>Größe</span><b><?= number_format(((int)$l['size']) / 1048576, 1, ',', '.') ?> MB</b></div>
           </div>
           <?php if ($ch === 'beta'): ?>
@@ -212,7 +224,7 @@ page_head('Verwaltung');
       </div>
     <?php endforeach; ?>
     </div>
-    <p class="muted small">Tempy fragt <code><?= tempy_h(tempy_base_url()) ?>/check.php</code> ab. Wer in Tempy unter Einstellungen → Updates den Kanal „Beta“ wählt, bekommt die neuere von Beta und Stabil.</p>
+    <p class="muted small">Corenook fragt <code><?= corenook_h(corenook_base_url()) ?>/check.php</code> ab. Wer in Corenook unter Einstellungen → Updates den Kanal „Beta“ wählt, bekommt die neuere von Beta und Stabil.</p>
   </section>
 
   <section class="card">
@@ -220,12 +232,12 @@ page_head('Verwaltung');
     <form method="post" enctype="multipart/form-data" class="grid">
       <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="upload">
       <label>Versionsnummer <span class="muted small">(optional – wird aus der Datei gelesen)</span><input name="version" pattern="\d+\.\d+(\.\d+)?" placeholder="automatisch"></label>
-      <label>Setup-Datei (Tempy-Setup-x.y.z.exe aus dist/)<input type="file" name="setup" accept=".exe" required></label>
+      <label>Setup-Datei (Corenook-Setup-x.y.z.exe aus dist/)<input type="file" name="setup" accept=".exe" required></label>
       <label>Kanal<select name="channel"><option value="stable">Stabil – für alle</option><option value="beta">Beta – nur für Tester</option></select></label>
       <label class="check" style="margin-top:28px"><input type="checkbox" name="publish" value="1" checked> Sofort veröffentlichen</label>
-      <label class="wide">Was ist neu? <span class="muted">(eine Zeile pro Punkt – Tempy zeigt das vor dem Update und nach dem Neustart)</span>
+      <label class="wide">Was ist neu? <span class="muted">(eine Zeile pro Punkt – Corenook zeigt das vor dem Update und nach dem Neustart)</span>
         <textarea name="notes" rows="6" placeholder="- Neue Funktion …&#10;- Fehler behoben …"></textarea></label>
-      <div class="wide"><button class="btn primary">Hochladen</button> <span class="muted small">Max. <?= TEMPY_MAX_SETUP_MB ?> MB · PHP erlaubt <?= tempy_h(ini_get('upload_max_filesize')) ?></span></div>
+      <div class="wide"><button class="btn primary">Hochladen</button> <span class="muted small">Max. <?= CORENOOK_MAX_SETUP_MB ?> MB · PHP erlaubt <?= corenook_h(ini_get('upload_max_filesize')) ?></span></div>
     </form>
   </section>
 
@@ -236,18 +248,18 @@ page_head('Verwaltung');
       <tr><th>Version</th><th>Datum</th><th>Größe</th><th>Änderungen</th><th></th></tr>
       <?php foreach ($rels as $r): $isS = $cur && $cur['version'] === $r['version']; $isB = $beta && $beta['version'] === $r['version']; ?>
       <tr>
-        <td><b><?= tempy_h($r['version']) ?></b><br>
+        <td><b><?= corenook_h($r['version']) ?></b><br>
           <?php if ($isS): ?><span class="pill ok">aktuell stabil</span> <?php endif; ?><?php if ($isB): ?><span class="pill beta">aktuell Beta</span><?php endif; ?>
-          <?php if (!$isS && !$isB): ?><span class="muted small"><?= TEMPY_CHANNELS[$r['channel']] ?? 'Stabil' ?></span><?php endif; ?></td>
-        <td><?= tempy_h(date('d.m.Y', strtotime($r['date']))) ?></td>
+          <?php if (!$isS && !$isB): ?><span class="muted small"><?= CORENOOK_CHANNELS[$r['channel']] ?? 'Stabil' ?></span><?php endif; ?></td>
+        <td><?= corenook_h(date('d.m.Y', strtotime($r['date']))) ?></td>
         <td><?= number_format($r['size'] / 1048576, 1, ',', '.') ?> MB</td>
-        <td class="notes"><?= nl2br(tempy_h($r['notes'])) ?></td>
+        <td class="notes"><?= nl2br(corenook_h($r['notes'])) ?></td>
         <td class="actions">
           <a class="btn small" href="files/<?= rawurlencode($r['file']) ?>">Download</a>
-          <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="version" value="<?= tempy_h($r['version']) ?>">
+          <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="version" value="<?= corenook_h($r['version']) ?>">
             <?php if (!$isS): ?><button class="btn small" name="action" value="publish-stable"><?= $isB ? 'Für alle freigeben' : 'Als stabil veröffentlichen' ?></button><?php endif; ?>
             <?php if (!$isB && !$isS): ?><button class="btn small" name="action" value="publish-beta">Als Beta</button><?php endif; ?>
-            <?php if (!$isS && !$isB): ?><button class="btn small danger" name="action" value="delete-release" onclick="return confirm('Version <?= tempy_h($r['version']) ?> löschen?')">Löschen</button><?php endif; ?>
+            <?php if (!$isS && !$isB): ?><button class="btn small danger" name="action" value="delete-release" onclick="return confirm('Version <?= corenook_h($r['version']) ?> löschen?')">Löschen</button><?php endif; ?>
           </form>
         </td>
       </tr>
@@ -264,13 +276,13 @@ page_head('Verwaltung');
     $dl30 = array_sum(array_map(fn($d) => (int)($d['downloads'] ?? 0), $days));
     $group = function (array $ids, int $k, ?callable $fmt = null) { $o = []; foreach ($ids as $v) { $key = $fmt ? $fmt((string)($v[$k] ?? '')) : (string)($v[$k] ?? ''); if ($key === '') $key = 'Unbekannt'; $o[$key] = ($o[$key] ?? 0) + 1; } arsort($o); return $o; };
     $versions = $group($ids7, 0); uksort($versions, fn($a, $b) => version_compare($b, $a));
-    $channels = $group($ids7, 1, fn($c) => TEMPY_CHANNELS[$c] ?? 'Stabil');
+    $channels = $group($ids7, 1, fn($c) => CORENOOK_CHANNELS[$c] ?? 'Stabil');
     $oses = $group($ids7, 2, 'os_name');
     $maxDay = max(1, ...array_map(fn($d) => count($d['ids'] ?? []), array_values($days)));
     $fbAllCats = []; foreach ($fbAll as $x) $fbAllCats[$x['category']] = ($fbAllCats[$x['category']] ?? 0) + 1;
     $bars = function (array $rows, int $total) { if (!$rows) { echo '<p class="muted">Noch keine Daten.</p>'; return; }
         foreach ($rows as $k => $n) { $p = $total ? round($n * 100 / $total) : 0;
-            echo '<div class="hbar"><span class="l">' . tempy_h((string)$k) . '</span><span class="t"><i style="width:' . max(2, $p) . '%"></i></span><span class="n">' . $n . ' · ' . $p . ' %</span></div>'; } }; ?>
+            echo '<div class="hbar"><span class="l">' . corenook_h((string)$k) . '</span><span class="t"><i style="width:' . max(2, $p) . '%"></i></span><span class="n">' . $n . ' · ' . $p . ' %</span></div>'; } }; ?>
   <section class="card">
     <h2>Statistik <span class="muted small">anonym – nur zufällige Installations-IDs, keine IP-Adressen</span></h2>
     <div class="kpis">
@@ -285,7 +297,7 @@ page_head('Verwaltung');
     <h2>Aktive Installationen pro Tag <span class="muted small">letzte 30 Tage</span></h2>
     <div class="days">
       <?php foreach ($days as $day => $d): $n = count($d['ids'] ?? []); ?>
-        <div class="day" title="<?= tempy_h(date('d.m.', strtotime($day))) ?>: <?= $n ?> aktiv, <?= (int)($d['checks'] ?? 0) ?> Prüfungen"><i style="height:<?= max(1, round($n * 100 / $maxDay)) ?>%"></i><span><?= date('j', strtotime($day)) ?></span></div>
+        <div class="day" title="<?= corenook_h(date('d.m.', strtotime($day))) ?>: <?= $n ?> aktiv, <?= (int)($d['checks'] ?? 0) ?> Prüfungen"><i style="height:<?= max(1, round($n * 100 / $maxDay)) ?>%"></i><span><?= date('j', strtotime($day)) ?></span></div>
       <?php endforeach; ?>
     </div>
   </section>
@@ -303,18 +315,19 @@ page_head('Verwaltung');
     $cat = (string)($_GET['cat'] ?? '');
     if ($open && is_file("$open/meta.json")):
         $m = json_decode((string)file_get_contents("$open/meta.json"), true);
-        if (empty($m['read'])) { $m['read'] = true; tempy_write("$open/meta.json", json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); } ?>
+        if (empty($m['read'])) { $m['read'] = true; corenook_write("$open/meta.json", json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); } ?>
     <p><a href="?tab=feedback">‹ Zurück zur Liste</a></p>
     <section class="card">
-      <div class="fbhead"><span class="pill cat-<?= tempy_h(strtolower($m['category'])) ?>"><?= tempy_h($m['category']) ?></span>
-        <h2><?= tempy_h($m['subject'] ?: '(ohne Betreff)') ?></h2></div>
-      <p class="muted small"><?= tempy_h(date('d.m.Y H:i', strtotime($m['time']))) ?> · Tempy <?= tempy_h($m['version'] ?: '?') ?>
-        <?php if ($m['email']): ?> · <a href="mailto:<?= tempy_h($m['email']) ?>?subject=<?= rawurlencode('Re: ' . ($m['subject'] ?: 'Dein Tempy-Feedback')) ?>"><?= tempy_h($m['email']) ?></a><?php endif; ?></p>
-      <div class="message"><?= nl2br(tempy_h($m['message'])) ?></div>
+      <div class="fbhead"><span class="pill cat-<?= corenook_h(strtolower($m['category'])) ?>"><?= corenook_h($m['category']) ?></span>
+        <h2><?= corenook_h($m['subject'] ?: '(ohne Betreff)') ?></h2></div>
+      <p class="muted small"><?= corenook_h(date('d.m.Y H:i', strtotime($m['time']))) ?> · Corenook <?= corenook_h($m['version'] ?: '?') ?>
+        <?php if (!empty($m['name'])): ?> · <b><?= corenook_h($m['name']) ?></b><?php endif; ?>
+        <?php if ($m['email']): ?> · <a href="mailto:<?= corenook_h($m['email']) ?>?subject=<?= rawurlencode('Re: ' . ($m['subject'] ?: 'Dein Corenook-Feedback')) ?>"><?= corenook_h($m['email']) ?></a><?php endif; ?></p>
+      <div class="message"><?= nl2br(corenook_h($m['message'])) ?></div>
       <?php if ($m['images']): ?><div class="shots"><?php foreach ($m['images'] as $im): $u = '?fb=' . rawurlencode($m['id']) . '&img=' . rawurlencode($im['file']); ?>
-        <a href="<?= tempy_h($u) ?>" target="_blank" rel="noopener"><img src="<?= tempy_h($u) ?>" alt="Bild"></a><?php endforeach; ?></div><?php endif; ?>
-      <?php if ($m['system']): ?><details><summary>Systeminfos</summary><pre><?= tempy_h($m['system']) ?></pre></details><?php endif; ?>
-      <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="id" value="<?= tempy_h($m['id']) ?>">
+        <a href="<?= corenook_h($u) ?>" target="_blank" rel="noopener"><img src="<?= corenook_h($u) ?>" alt="Bild"></a><?php endforeach; ?></div><?php endif; ?>
+      <?php if ($m['system']): ?><details><summary>Systeminfos</summary><pre><?= corenook_h($m['system']) ?></pre></details><?php endif; ?>
+      <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="id" value="<?= corenook_h($m['id']) ?>">
         <button class="btn small" name="action" value="fb-unread">Als ungelesen markieren</button>
         <button class="btn small danger" name="action" value="fb-delete" onclick="return confirm('Dieses Feedback löschen?')">Löschen</button></form>
     </section>
@@ -326,15 +339,38 @@ page_head('Verwaltung');
       <?php if (!$list): ?><p class="muted">Noch kein Feedback.</p><?php endif; ?>
       <?php foreach ($list as $x): ?>
         <a class="fbrow <?= empty($x['read']) ? 'unread' : '' ?>" href="?tab=feedback&amp;fb=<?= rawurlencode($x['id']) ?>">
-          <span class="pill cat-<?= tempy_h(strtolower($x['category'])) ?>"><?= tempy_h($x['category']) ?></span>
-          <span class="t"><b><?= tempy_h($x['subject'] ?: '(ohne Betreff)') ?></b><span class="muted"><?= tempy_h(mb_substr($x['message'], 0, 140)) ?></span></span>
-          <span class="meta muted small"><?= count($x['images']) ? count($x['images']) . ' Bild' . (count($x['images']) > 1 ? 'er' : '') . ' · ' : '' ?><?= tempy_h(date('d.m. H:i', strtotime($x['time']))) ?></span>
+          <span class="pill cat-<?= corenook_h(strtolower($x['category'])) ?>"><?= corenook_h($x['category']) ?></span>
+          <span class="t"><b><?= corenook_h($x['subject'] ?: '(ohne Betreff)') ?></b><span class="muted"><?= corenook_h(mb_substr($x['message'], 0, 140)) ?></span></span>
+          <span class="meta muted small"><?= !empty($x['name']) ? corenook_h($x['name']) . ' · ' : '' ?><?= count($x['images']) ? count($x['images']) . ' Bild' . (count($x['images']) > 1 ? 'er' : '') . ' · ' : '' ?><?= corenook_h(date('d.m. H:i', strtotime($x['time']))) ?></span>
         </a>
       <?php endforeach; ?>
     </section>
   <?php endif; ?>
 
-<?php else: ?>
+<?php else: $site = site_settings(); $miss = site_missing($site); $v = fn($k) => corenook_h((string)$site[$k]); ?>
+  <section class="card" id="legal">
+    <h2>Rechtliches &amp; Kontakt</h2>
+    <p class="muted">Diese Angaben erscheinen im <a href="legal.php?p=impressum" target="_blank">Impressum</a>, in der <a href="legal.php?p=datenschutz" target="_blank">Datenschutzerklärung</a> und in den <a href="legal.php?p=nutzung" target="_blank">Nutzungsbedingungen</a> der <a href="index.php" target="_blank">Download-Seite</a>.
+      Die Texte sind eine sorgfältige Vorlage, ersetzen aber keine Rechtsberatung – lies sie einmal durch.</p>
+    <?php if ($miss): ?><div class="alert err">Für ein gültiges Impressum fehlt noch: <?= corenook_h(implode(', ', $miss)) ?>.</div><?php endif; ?>
+    <form method="post" class="grid">
+      <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="site-save">
+      <label>Name oder Firma<input name="name" value="<?= $v('name') ?>" placeholder="Max Mustermann" maxlength="120"></label>
+      <label>E-Mail<input type="email" name="email" value="<?= $v('email') ?>" placeholder="kontakt@beispiel.de" maxlength="160"></label>
+      <label>Straße und Hausnummer<input name="street" value="<?= $v('street') ?>" placeholder="Musterstraße 1" maxlength="120"></label>
+      <label>PLZ und Ort<input name="zip_city" value="<?= $v('zip_city') ?>" placeholder="12345 Musterstadt" maxlength="120"></label>
+      <label>Land<input name="country" value="<?= $v('country') ?>" maxlength="60"></label>
+      <label>Telefon <span class="muted small">(optional)</span><input name="phone" value="<?= $v('phone') ?>" maxlength="60"></label>
+      <label>Umsatzsteuer-ID <span class="muted small">(nur falls vorhanden)</span><input name="vat_id" value="<?= $v('vat_id') ?>" maxlength="40"></label>
+      <label>Inhaltlich verantwortlich <span class="muted small">(leer = Name oben)</span><input name="responsible" value="<?= $v('responsible') ?>" maxlength="200"></label>
+      <label class="wide">Zuständige Datenschutz-Aufsichtsbehörde <span class="muted small">(optional, z. B. die deines Bundeslandes)</span><input name="authority" value="<?= $v('authority') ?>" maxlength="300"></label>
+      <label class="check wide"><input type="checkbox" name="cloudflare" value="1" <?= $site['cloudflare'] ? 'checked' : '' ?>> Die Seite läuft über Cloudflare (Abschnitt in der Datenschutzerklärung anzeigen)</label>
+      <label class="wide">Zusätzlicher Text im Impressum <span class="muted small">(optional, Leerzeile = neuer Absatz)</span><textarea name="imprint_extra" rows="3"><?= $v('imprint_extra') ?></textarea></label>
+      <label class="wide">Zusätzlicher Text in der Datenschutzerklärung <span class="muted small">(optional)</span><textarea name="privacy_extra" rows="3"><?= $v('privacy_extra') ?></textarea></label>
+      <label class="wide">Zusätzliche Nutzungsbedingungen <span class="muted small">(optional)</span><textarea name="terms_extra" rows="3"><?= $v('terms_extra') ?></textarea></label>
+      <div class="wide"><button class="btn primary">Speichern</button> <?php if ($site['updated']): ?><span class="muted small">Zuletzt geändert am <?= corenook_h(date('d.m.Y', strtotime($site['updated']))) ?></span><?php endif; ?></div>
+    </form>
+  </section>
   <section class="card">
     <h2>Passwort ändern</h2>
     <form method="post" class="grid">
@@ -347,10 +383,10 @@ page_head('Verwaltung');
   </section>
   <section class="card">
     <h2>Automatisch veröffentlichen (GitHub Actions)</h2>
-    <?php $newKey = $_SESSION['newkey'] ?? null; unset($_SESSION['newkey']); $hasKey = is_file(tempy_data() . '/deploy.hash'); ?>
+    <?php $newKey = $_SESSION['newkey'] ?? null; unset($_SESSION['newkey']); $hasKey = is_file(corenook_data() . '/deploy.hash'); ?>
     <?php if ($newKey): ?>
-      <div class="alert ok">Neuer Deploy-Schlüssel – <b>jetzt kopieren</b>, er wird nur einmal angezeigt:<br><code style="font-size:14px"><?= tempy_h($newKey) ?></code></div>
-      <p class="muted small">Trage ihn in GitHub unter <b>Settings → Secrets and variables → Actions</b> als Secret <code>TEMPY_DEPLOY_KEY</code> ein.</p>
+      <div class="alert ok">Neuer Deploy-Schlüssel – <b>jetzt kopieren</b>, er wird nur einmal angezeigt:<br><code style="font-size:14px"><?= corenook_h($newKey) ?></code></div>
+      <p class="muted small">Trage ihn in GitHub unter <b>Settings → Secrets and variables → Actions</b> als Secret <code>CORENOOK_DEPLOY_KEY</code> ein.</p>
     <?php endif; ?>
     <p class="muted">Mit einem Deploy-Schlüssel lädt GitHub Actions neue Versionen selbst hoch (<code>api.php</code>). Status: <b><?= $hasKey ? 'eingerichtet' : 'aus' ?></b></p>
     <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -361,10 +397,10 @@ page_head('Verwaltung');
     <h2>Server-Check</h2>
     <table>
       <?php foreach (server_checks() as [$name, $ok, $hint]): ?>
-      <tr><td><?= $ok ? '✅' : '⚠️' ?> <?= tempy_h($name) ?></td><td class="muted"><?= tempy_h($hint) ?></td></tr>
+      <tr><td><?= $ok ? '✅' : '⚠️' ?> <?= corenook_h($name) ?></td><td class="muted"><?= corenook_h($hint) ?></td></tr>
       <?php endforeach; ?>
     </table>
-    <p class="muted small">In Tempy fest eingebaute Server-Adresse: <code>https://wintool.scobecraft.pro/tempy</code> · diese Seite gerade über: <code><?= tempy_h(tempy_base_url()) ?></code></p>
+    <p class="muted small">In Corenook fest eingebaute Server-Adresse: <code>https://wintool.scobecraft.pro/corenook</code> · diese Seite gerade über: <code><?= corenook_h(corenook_base_url()) ?></code></p>
   </section>
 <?php endif; ?>
 </main>
@@ -381,10 +417,10 @@ function server_checks(): array
         ['PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.0', '>='), 'Mindestens PHP 8.0'],
         ['HTTPS', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'),
             preg_match('/^(\d+\.\d+\.\d+\.\d+|localhost)(:\d+)?$/', (string)($_SERVER['HTTP_HOST'] ?? ''))
-                ? 'Du hast den Admin über die lokale Adresse geöffnet – das ist ok. Über https://wintool.scobecraft.pro/tempy/admin.php steht hier ein Haken.'
-                : 'Tempy lädt Updates nur verschlüsselt sicher – bitte HTTPS aktivieren'],
-        ['Ordner data/ beschreibbar', is_writable(TEMPY_DATA_DIR), 'Für Feedback und Einstellungen'],
-        ['Ordner files/ beschreibbar', is_dir(TEMPY_FILES_DIR) && is_writable(TEMPY_FILES_DIR), 'Für hochgeladene Setups'],
+                ? 'Du hast den Admin über die lokale Adresse geöffnet – das ist ok. Über https://wintool.scobecraft.pro/corenook/admin.php steht hier ein Haken.'
+                : 'Corenook lädt Updates nur verschlüsselt sicher – bitte HTTPS aktivieren'],
+        ['Ordner data/ beschreibbar', is_writable(CORENOOK_DATA_DIR), 'Für Feedback und Einstellungen'],
+        ['Ordner files/ beschreibbar', is_dir(CORENOOK_FILES_DIR) && is_writable(CORENOOK_FILES_DIR), 'Für hochgeladene Setups'],
         ['Upload-Grenze ' . ini_get('upload_max_filesize'), $up >= 20 << 20, 'Mindestens 20M für das Setup (siehe .user.ini)'],
         ['POST-Grenze ' . ini_get('post_max_size'), $post >= 45 << 20, 'Mindestens 45M (Feedback mit 5 Bildern)'],
         ['Erweiterung fileinfo/gd', function_exists('getimagesize'), 'Zum Prüfen der Feedback-Bilder'],
@@ -394,8 +430,8 @@ function server_checks(): array
 function page_head(string $title): void
 { ?><!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title><?= tempy_h($title) ?> · Tempy</title>
-<link rel="icon" href="tempy.png">
+<meta name="robots" content="noindex,nofollow"><title><?= corenook_h($title) ?> · Corenook</title>
+<link rel="icon" href="corenook.png">
 <style>
 :root{--bg:#0B111D;--s1:#131B2C;--s2:#182236;--s3:#1F2B43;--b:#212D45;--b2:#30405F;--t:#EAF1FB;--t2:#9DACC4;--t3:#6C7B95;--a:#2B8CF0;--al:#5CC4FF;--ad:#1B6FD8;--good:#0AAC23;--crit:#DC3C3D}
 @media (prefers-color-scheme:light){:root{--bg:#EEF4FB;--s1:#fff;--s2:#F4F8FD;--s3:#E5EEF9;--b:#DCE6F2;--b2:#C7D5E6;--t:#0F1B2D;--t2:#51627A;--t3:#8392A7}}

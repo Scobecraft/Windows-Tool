@@ -1,6 +1,6 @@
 # Keine Verzeichnisauflistung, interne Dateien nicht direkt abrufbar
 Options -Indexes
-<FilesMatch "^(config|lib)\.php$">
+<FilesMatch "^(config|lib|site)\.php$">
   Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>

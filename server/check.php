@@ -1,6 +1,6 @@
 <?php
-// Update-Prüfung für Tempy: liefert das passende Update für den Kanal und zählt anonym mit.
-// Parameter: v = Tempy-Version, ch = stable|beta, id = zufällige Installations-ID (optional), os = Windows-Version (optional)
+// Update-Prüfung für Corenook: liefert das passende Update für den Kanal und zählt anonym mit.
+// Parameter: v = Corenook-Version, ch = stable|beta, id = zufällige Installations-ID (optional), os = Windows-Version (optional)
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 header('Content-Type: application/json; charset=utf-8');

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>CorenookSetup</RootNamespace>
+    <AssemblyName>CorenookSetup</AssemblyName>
+    <ApplicationIcon>..\..\assets\corenook.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>2.0.0</Version>
+    <Product>Corenook Setup</Product>
+    <Company>Corenook</Company>
+    <Copyright>© 2026 Corenook</Copyright>
+    <Description>Corenook installieren</Description>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="Microsoft.CSharp" />
+    <Compile Include="..\Corenook\UI\Theme.cs" Link="Shared\Theme.cs" />
+    <Compile Include="..\Corenook\UI\Controls.cs" Link="Shared\Controls.cs" />
+    <Compile Include="..\Corenook\UI\Anim.cs" Link="Shared\Anim.cs" />
+    <EmbeddedResource Include="..\..\assets\corenook-256.png" LogicalName="corenook.png" />
+    <EmbeddedResource Include="..\..\assets\corenook.ico" LogicalName="corenook.ico" />
+    <EmbeddedResource Include="payload\payload.zip" LogicalName="payload.zip" Condition="Exists('payload\payload.zip')" />
+    <EmbeddedResource Include="payload\server.txt" LogicalName="server.txt" Condition="Exists('payload\server.txt')" />
+  </ItemGroup>
+</Project>

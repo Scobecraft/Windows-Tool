@@ -1,0 +1,45 @@
+## 2.0.0 (2026-12-05)
+- Neuer Name: Corenook – mit neuem Logo
+- Einstellungen, Langzeittests und Autostart werden beim Update automatisch übernommen
+- Start-Animation beim Öffnen
+- Setup: Bei der ersten Installation wählst du Hell/Dunkel und dein Farbschema
+- Feedback: Du kannst jetzt auch deinen Namen angeben
+- Neue Webseite mit allen Funktionen, Impressum und Datenschutzerklärung
+
+## 1.2.0 (2026-12-05)
+- Neues Design: ruhigere Farben, weichere Schatten und klarere Karten
+- Sanfte Animationen bei Schaltflächen, Schaltern, Häkchen, Auswahlfeldern und Fortschrittsbalken
+- Die Markierung in der Seitenleiste gleitet zur gewählten Seite
+- Seitenwechsel werden weich eingeblendet
+- Hell/Dunkel und Farbschema wechseln mit einer Überblendung
+- Fenster blenden beim Öffnen ein, der Hintergrund wird bei Dialogen abgedunkelt
+- Neu: Animationen lassen sich unter Einstellungen → Darstellung abschalten
+
+## 1.1.1 (2026-12-05)
+- Aufräumen: Bereiche mit möglichen Folgen sind mit „Vorsicht“ oder „Hinweis“ markiert
+- Aufräumen: Beim Darüberfahren erklärt ein „i“ genau, was gelöscht wird und was danach passieren kann
+- Aufräumen: Vor riskanten Bereichen (Shader-Cache, Papierkorb, Spotify) fragt Corenook nach
+- Behoben: Häkchen beim Aufräumen ließen sich nach dem ersten Suchlauf nicht anklicken
+- Behoben: Absätze und Aufzählungen in Hinweisfenstern wurden falsch umgebrochen
+
+## 1.1.0 (2026-12-05)
+- Neu: Laufwerke – Gesundheit und SMART-Werte von SSDs und Festplatten
+- Neu: Laufwerks-Benchmark mit sequenziellen und zufälligen Lese-/Schreibtests
+- Neu: Aufräumen – temporäre Dateien, Browser-Zwischenspeicher und Update-Reste löschen
+- Neu: Lüftertest – alle Lüfter 10 Sekunden auf volle Drehzahl
+- Berichte lassen sich als PDF speichern
+- Update-Kanäle Stabil und Beta, anonyme Nutzungsstatistik (abschaltbar)
+- Absturzberichte können beim nächsten Start an den Entwickler gesendet werden
+- Datenschutz: automatischer Wiederherstellungspunkt vor Änderungen, „Alles zurücksetzen“ verbessert
+
+## 1.0.0 (2026-12-05)
+- Live-Übersicht mit Temperaturen, Auslastung und Lüftern
+- Langzeittest im Hintergrund mit Zeitachse, Prozessen und Warnungen
+- Benchmark mit Kühlungsbewertung
+- PC-Info mit Akku, Komponenten, Preisen und Upgrade-Berater
+- Treiber-Updates, Autostart-Verwaltung und Datenschutz-Einstellungen
+- In-Game-Overlay, Dunkel- und Hellmodus, drei Ansichten
+- 8 Themes und frei wählbare Akzentfarbe
+- Windows-Key auslesen, Netzwerk-Scanner, Internet-Speedtest
+- Fehlerprotokoll: Windows-Fehler finden und verständlich erklären
+- Updates direkt in Corenook und Feedback mit Bildern

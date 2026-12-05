@@ -1,0 +1,5 @@
+# Frühere Programmversionen fragen noch unter dieser Adresse nach Updates.
+# Update-Prüfung, Feedback und Downloads intern an /corenook weiterreichen, alles andere umleiten.
+RewriteEngine On
+RewriteRule ^(check\.php|feedback\.php|latest(-beta)?\.json|files/.+)$ /corenook/$1 [L]
+RewriteRule ^(.*)$ /corenook/$1 [R=301,L]
