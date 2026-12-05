@@ -38,6 +38,7 @@ namespace Tempy
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => { Log.Write("Absturz: " + e.ExceptionObject); CrashReport.Save(e.ExceptionObject, true); };
 
                 Settings.Load();
+                Tempy.UI.Anim.Enabled = Settings.Current.Animations && Environment.GetEnvironmentVariable("TEMPY_NO_ANIM") != "1";
                 using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = Math.Max(1f, g.DpiX / 96f);
                 var scaleEnv = Environment.GetEnvironmentVariable("TEMPY_SCALE");
                 if (float.TryParse(scaleEnv, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sc)) Theme.Scale = sc;
@@ -61,7 +62,7 @@ namespace Tempy
                 if (demo && args.Contains("--seed")) Recorder.SeedDemo(App.Hub);
 
                 var form = new MainForm(tray);
-                App.Main = form;
+                App.Main = form; BorderlessForm.ScrimHost = form;
                 App.Hub.Start();
                 form.Shown += (o, e) =>
                 {

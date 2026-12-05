@@ -8,7 +8,7 @@
     <AssemblyName>TempySetup</AssemblyName>
     <ApplicationIcon>..\..\assets\tempy.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.1.1</Version>
+    <Version>1.2.0</Version>
     <Product>Tempy Setup</Product>
     <Company>Tempy</Company>
     <Copyright>© 2026 Tempy</Copyright>
@@ -29,6 +29,7 @@
     <Reference Include="Microsoft.CSharp" />
     <Compile Include="..\Tempy\UI\Theme.cs" Link="Shared\Theme.cs" />
     <Compile Include="..\Tempy\UI\Controls.cs" Link="Shared\Controls.cs" />
+    <Compile Include="..\Tempy\UI\Anim.cs" Link="Shared\Anim.cs" />
     <EmbeddedResource Include="..\..\assets\tempy-256.png" LogicalName="tempy.png" />
     <EmbeddedResource Include="..\..\assets\tempy.ico" LogicalName="tempy.ico" />
     <EmbeddedResource Include="payload\payload.zip" LogicalName="payload.zip" Condition="Exists('payload\payload.zip')" />

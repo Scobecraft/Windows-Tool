@@ -49,7 +49,7 @@ namespace Tempy.UI
         {
             var g = e.Graphics; Theme.Prepare(g);
             g.Clear((Parent as TControl)?.SurfaceColor ?? Theme.Bg);
-            Theme.Card(g, CardRect, S(18));
+            Theme.Card(g, CardRect, S(16));
             var r = CardRect; float p = S(Pad);
             if (!string.IsNullOrEmpty(Title))
             {

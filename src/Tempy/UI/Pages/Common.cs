@@ -145,8 +145,9 @@ namespace Tempy.UI.Pages
         public string Footer;
         public int ValueWidth = 150;
         int hoverRow = -1; bool hoverInfo;
+        Tween hoverA;
         readonly Dictionary<int, RectangleF> infoRects = new Dictionary<int, RectangleF>();
-        public ListCard(string title, string sub = null) : base(title, sub) { Pad = 18; }
+        public ListCard(string title, string sub = null) : base(title, sub) { Pad = 18; hoverA = new Tween(this, 0, 20); }
         public void SetRows(IEnumerable<ListRow> rows)
         {
             var newRows = rows.ToList();
@@ -196,7 +197,7 @@ namespace Tempy.UI.Pages
             for (int i = 0; i < Rows.Count; i++)
             {
                 var row = Rows[i]; float y = RowY(i), h = S(RowH);
-                if (row.Click != null && i == hoverRow) Theme.FillRound(g, new RectangleF(r.X + S(6), y + S(2), r.Width - S(12), h - S(4)), S(10), Theme.Surface2);
+                if ((row.Click != null || row.Info != null) && i == hoverRow && hoverA.Value > 0.01f) Theme.FillRound(g, new RectangleF(r.X + S(6), y + S(2), r.Width - S(12), h - S(4)), S(10), Theme.Alpha(Theme.Surface2, (int)(255 * hoverA.Value)));
                 float x = r.X + p;
                 if (row.Icon != null)
                 {
@@ -249,6 +250,7 @@ namespace Tempy.UI.Pages
             int h = HitRow(e.Location);
             bool onInfo = h >= 0 && Rows[h].Info != null && infoRects.TryGetValue(h, out var ir) && RectangleF.Inflate(ir, S(4), S(4)).Contains(e.Location);
             Cursor = h >= 0 && (Rows[h].Click != null || onInfo) ? Cursors.Hand : Cursors.Default;
+            if (h != hoverRow) { hoverA.Set(0); if (h >= 0) hoverA.To(1); }
             if (h != hoverRow || onInfo != hoverInfo) { hoverRow = h; hoverInfo = onInfo; if (h < 0 || Rows[h].Info == null) infoRects.Clear(); Invalidate(); }
         }
         protected override void OnMouseLeave(EventArgs e) { hoverRow = -1; hoverInfo = false; infoRects.Clear(); Invalidate(); base.OnMouseLeave(e); }

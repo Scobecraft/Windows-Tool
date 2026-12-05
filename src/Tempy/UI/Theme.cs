@@ -198,13 +198,21 @@ namespace Tempy.UI
         /// <summary>Karte: weiße Fläche, feiner Rand, weicher Schatten.</summary>
         public static void Card(Graphics g, RectangleF r, float radius)
         {
-            for (int i = 3; i >= 1; i--)
+            // Weicher, gestaffelter Schatten: wirkt ruhiger als ein harter Rand
+            for (int i = 4; i >= 1; i--)
             {
-                var sr = new RectangleF(r.X - i * 0.5f, r.Y + i * 1.2f, r.Width + i, r.Height + i * 0.6f);
-                FillRound(g, sr, radius + i, Color.FromArgb(Dark ? 22 : 7, ShadowTint));
+                var sr = new RectangleF(r.X - i * 0.45f, r.Y + i * 0.9f, r.Width + i * 0.9f, r.Height + i * 0.7f);
+                FillRound(g, sr, radius + i * 0.8f, Color.FromArgb(Dark ? 13 : 5, ShadowTint));
             }
             FillRound(g, r, radius, Surface);
             StrokeRound(g, r, radius, Border);
+            // Feine Lichtkante oben (nur im dunklen Modus sichtbar) – gibt den Karten Tiefe
+            if (Dark)
+                using (var pen = new Pen(Color.FromArgb(14, 255, 255, 255), 1f))
+                using (var p = Round(new RectangleF(r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2), radius - 1))
+                {
+                    var st = g.Save(); g.SetClip(new RectangleF(r.X, r.Y, r.Width, radius)); g.DrawPath(pen, p); g.Restore(st);
+                }
         }
 
         public static LinearGradientBrush AccentBrush(RectangleF r, float lighten = 0)

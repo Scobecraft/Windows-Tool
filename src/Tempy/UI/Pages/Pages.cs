@@ -435,6 +435,9 @@ namespace Tempy.UI.Pages
                 var acc = new AccentPicker(); acc.Picked += i => App.SetPalette(Theme.PaletteIndex, i);
                 look.Add(pal); look.Add(acc);
                 look.Add(new Row("Ansicht", "Einfach: nur das Wichtigste · Voll: alles · Profi: mit Rohdaten und Statistik", view, (int)S(260)));
+                var animT = new Toggle("Animationen", "Weiche Übergänge beim Seitenwechsel, bei Schaltern und Knöpfen", s.Animations);
+                animT.CheckedChanged += v => { s.Animations = v; Anim.Enabled = v; s.Save(); };
+                look.Add(animT);
 
                 // Overlay
                 var ovOn = new Toggle("Overlay einblenden", "Ein- und ausschalten auch mit Strg+Umschalt+T", s.OverlayEnabled);

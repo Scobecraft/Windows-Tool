@@ -12,7 +12,7 @@ namespace Tempy.Core
     public static class AppInfo
     {
         public const string Name = "Tempy";
-        public const string Version = "1.1.1";
+        public const string Version = "1.2.0";
         public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
     }
@@ -136,6 +136,7 @@ namespace Tempy.Core
         public string FeedbackEmail = "";
         public int UpdateChannel;            // 0 = Stabil, 1 = Beta
         public bool ShareStats = true;       // anonyme Nutzungsstatistik
+        public bool Animations = true;       // weiche Übergänge in der Oberfläche
         public bool PrivacyRestorePoint = true; // vor Datenschutz-Änderungen Wiederherstellungspunkt anlegen
         public string InstallId = "";
 
@@ -173,6 +174,7 @@ namespace Tempy.Core
             s.FeedbackEmail = i.Get("feedback_email", "");
             s.UpdateChannel = i.GetInt("update_channel", 0) == 1 ? 1 : 0;
             s.ShareStats = i.GetBool("share_stats", true);
+            s.Animations = i.GetBool("animations", true);
             s.PrivacyRestorePoint = i.GetBool("privacy_restore_point", true);
             // Zufällige Installations-ID (eigene Datei, damit sie sofort dauerhaft ist)
             try
@@ -211,7 +213,7 @@ namespace Tempy.Core
                 i.Set("overlay_items", OverlayItems); i.Set("overlay_hotkey", OverlayHotkey);
                 i.Set("last_version", AppInfo.Version);
                 i.Set("auto_update", AutoUpdateCheck); i.Set("last_update_check", LastUpdateCheck); i.Set("feedback_email", FeedbackEmail);
-                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("privacy_restore_point", PrivacyRestorePoint);
+                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("animations", Animations); i.Set("privacy_restore_point", PrivacyRestorePoint);
                 i.Save(Paths.SettingsFile);
             }
             catch (Exception ex) { Log.Write("Einstellungen nicht gespeichert: " + ex.Message); }

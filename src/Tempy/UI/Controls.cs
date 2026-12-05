@@ -13,9 +13,12 @@ namespace Tempy.UI
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             SetStyle(ControlStyles.Selectable, false);
+            HoverT = new Tween(this, 0, 16); PressT = new Tween(this, 0, 30);
         }
         protected static float S(float v) => v * Theme.Scale;
         protected bool Hover, Pressed;
+        /// <summary>Weich animierte Varianten von Hover/Pressed (0..1) für Farbübergänge.</summary>
+        protected readonly Tween HoverT, PressT;
         /// <summary>Feste Hintergrundfarbe statt der des Elternelements.</summary>
         public Color? BgOverride;
 
@@ -33,10 +36,10 @@ namespace Tempy.UI
         /// <summary>Zeichnet das Element in eine fremde Grafik (Export).</summary>
         public void PaintInto(Graphics g) => OnPaint(new PaintEventArgs(g, ClientRectangle));
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hover = true; Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover = false; Pressed = false; Invalidate(); }
-        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { Pressed = true; Invalidate(); } }
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Pressed = false; Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hover = true; HoverT.To(1); Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover = false; Pressed = false; HoverT.To(0); PressT.To(0); Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { Pressed = true; PressT.To(1); Invalidate(); } }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Pressed = false; PressT.To(0); Invalidate(); }
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
@@ -96,41 +99,47 @@ namespace Tempy.UI
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Color fg;
             float rad = S(Radius);
+            float h = Enabled ? HoverT.Value : 0, pr = Enabled ? PressT.Value : 0;
             switch (Kind)
             {
                 case ButtonKind.Primary:
                     if (Enabled)
                     {
-                        // weicher farbiger Schatten
-                        Theme.FillRound(g, new RectangleF(r.X + S(3), r.Y + S(4), r.Width - S(6), r.Height - S(2)), rad, Theme.Alpha(Theme.Accent, Hover ? 60 : 38));
-                        using (var b = Theme.AccentBrush(new RectangleF(r.X, r.Y, r.Width, r.Height - S(1)), Pressed ? -0.08f : Hover ? 0.08f : 0))
-                        using (var p = Theme.Round(new RectangleF(r.X, r.Y, r.Width, r.Height - S(1)), rad)) g.FillPath(b, p);
-
+                        // ruhiger Schatten, beim Drücken flacher
+                        Theme.FillRound(g, new RectangleF(r.X + S(2), r.Y + S(3) - S(1.5f) * pr, r.Width - S(4), r.Height - S(2)), rad, Theme.Alpha(Theme.ShadowTint, (int)((Theme.Dark ? 70 : 28) * (1 - pr * 0.6f))));
+                        var br = new RectangleF(r.X, r.Y + S(0.8f) * pr, r.Width, r.Height - S(1));
+                        using (var b = Theme.AccentBrush(br, 0.07f * h - 0.09f * pr))
+                        using (var p = Theme.Round(br, rad)) g.FillPath(b, p);
+                        // feine Lichtkante oben
+                        using (var pen = new Pen(Theme.Alpha(Color.White, (int)(38 + 20 * h)), S(1)))
+                        using (var p = Theme.Round(new RectangleF(br.X + S(0.5f), br.Y + S(0.5f), br.Width - S(1), br.Height - S(1)), rad)) { var clip = g.Clip; g.SetClip(new RectangleF(br.X, br.Y, br.Width, br.Height * 0.5f)); g.DrawPath(pen, p); g.Clip = clip; }
                     }
                     else Theme.FillRound(g, r, rad, Theme.Surface3);
                     fg = Enabled ? Color.White : Theme.Text3; break;
                 case ButtonKind.Secondary:
-                    Theme.FillRound(g, r, rad, Pressed ? Theme.Surface3 : Hover ? Theme.Surface2 : Theme.Surface);
-                    Theme.StrokeRound(g, r, rad, Hover ? Theme.BorderStrong : Theme.Border);
+                    Theme.FillRound(g, r, rad, Theme.Mix(Theme.Mix(Theme.Surface, Theme.Surface2, h), Theme.Surface3, pr * 0.8f));
+                    Theme.StrokeRound(g, r, rad, Theme.Mix(Theme.Border, Theme.BorderStrong, h));
                     fg = Enabled ? Theme.Text : Theme.Text3; break;
                 case ButtonKind.Danger:
-                    Theme.FillRound(g, r, rad, Pressed ? Theme.Mix(Theme.CriticalSoft, Theme.Critical, 0.15f) : Hover ? Theme.Mix(Theme.CriticalSoft, Theme.Critical, 0.07f) : Theme.CriticalSoft);
+                    Theme.FillRound(g, r, rad, Theme.Mix(Theme.CriticalSoft, Theme.Critical, 0.08f * h + 0.1f * pr));
+                    Theme.StrokeRound(g, r, rad, Theme.Alpha(Theme.Critical, (int)(40 + 50 * h)));
                     fg = Theme.CriticalText; break;
                 case ButtonKind.Ghost:
-                    if (Hover) Theme.FillRound(g, r, rad, Pressed ? Theme.Surface3 : Theme.Alpha(Theme.Surface3, 170));
-                    fg = Hover ? Theme.Text : Theme.Text2; break;
+                    if (h > 0.01f) Theme.FillRound(g, r, rad, Theme.Alpha(Theme.Surface3, (int)(170 * h + 60 * pr)));
+                    fg = Theme.Mix(Theme.Text2, Theme.Text, h); break;
                 default:
-                    fg = Hover ? Theme.AccentDark : Theme.AccentText; break;
+                    fg = Theme.Mix(Theme.AccentText, Theme.AccentDark, h); break;
             }
             var f = Theme.Font(FontSize, true);
             var ts = Theme.Measure(g, Text, f);
             float iconW = Icon != null ? S(18) + (string.IsNullOrEmpty(Text) ? 0 : S(8)) : 0;
             float total = iconW + ts.Width;
             float x = Kind == ButtonKind.Link ? S(2) : (Width - total) / 2;
-            if (Icon != null) Icon(g, new RectangleF(x, (Height - S(18)) / 2, S(18), S(18)), fg);
-            Theme.DrawText(g, Text, f, fg, new RectangleF(x + iconW, 0, ts.Width + S(4), Height - S(1)), StringAlignment.Near, StringAlignment.Center);
-            if (Kind == ButtonKind.Link && Hover)
-                using (var p = new Pen(Theme.Alpha(fg, 120), S(1))) g.DrawLine(p, x + iconW, Height / 2 + ts.Height / 2, x + iconW + ts.Width, Height / 2 + ts.Height / 2);
+            float dy = Kind == ButtonKind.Primary ? S(0.8f) * pr : 0;
+            if (Icon != null) Icon(g, new RectangleF(x, (Height - S(18)) / 2 + dy, S(18), S(18)), fg);
+            Theme.DrawText(g, Text, f, fg, new RectangleF(x + iconW, dy, ts.Width + S(4), Height - S(1)), StringAlignment.Near, StringAlignment.Center);
+            if (Kind == ButtonKind.Link && h > 0.01f)
+                using (var p = new Pen(Theme.Alpha(fg, (int)(120 * h)), S(1))) g.DrawLine(p, x + iconW, Height / 2 + ts.Height / 2, x + iconW + ts.Width * h, Height / 2 + ts.Height / 2);
         }
     }
 
@@ -143,7 +152,9 @@ namespace Tempy.UI
         public float FontSize = 13;
         int hoverIdx = -1;
         readonly List<RectangleF> rects = new List<RectangleF>();
-        public ChipGroup(params string[] items) { Items.AddRange(items); Cursor = Cursors.Hand; }
+        readonly Tween selT;   // gleitet zwischen den Einträgen
+        int shownSel = -1;
+        public ChipGroup(params string[] items) { Items.AddRange(items); Cursor = Cursors.Hand; selT = new Tween(this, 0, 16); }
 
         public int PreferredWidth()
         {
@@ -161,18 +172,23 @@ namespace Tempy.UI
             foreach (var it in Items) { var w = Theme.Measure(g, it, f).Width + S(28); widths.Add(w); total += w; }
             float avail = r.Width - S(8); float k = total > 0 ? avail / total : 1;
             float x = r.X + S(4);
+            for (int i = 0; i < Items.Count; i++) { rects.Add(new RectangleF(x, r.Y + S(4), widths[i] * k, r.Height - S(8))); x += widths[i] * k; }
+            if (Items.Count == 0) return;
+            // Auswahl wurde von außen geändert → Anzeiger dorthin gleiten lassen
+            if (shownSel != Selected) { if (shownSel < 0) selT.Set(Selected); else selT.To(Selected); shownSel = Selected; }
+            float sv = Math.Max(0, Math.Min(Items.Count - 1, selT.Value));
+            int a = (int)Math.Floor(sv), b2 = Math.Min(Items.Count - 1, a + 1); float t = sv - a;
+            var ra = rects[a]; var rb = rects[b2];
+            var ind = new RectangleF(Anim.Lerp(ra.X, rb.X, t), ra.Y, Anim.Lerp(ra.Width, rb.Width, t), ra.Height);
+            for (int i = 0; i < Items.Count; i++)
+                if (i == hoverIdx && i != Selected) Theme.FillRound(g, rects[i], S(8), Theme.Alpha(Theme.Surface, 110));
+            Theme.FillRound(g, new RectangleF(ind.X, ind.Y + S(1), ind.Width, ind.Height), S(8), Theme.Alpha(Theme.ShadowTint, Theme.Dark ? 40 : 16));
+            Theme.FillRound(g, ind, S(8), Theme.Surface);
             for (int i = 0; i < Items.Count; i++)
             {
-                var cr = new RectangleF(x, r.Y + S(4), widths[i] * k, r.Height - S(8));
-                rects.Add(cr);
-                if (i == Selected)
-                {
-                    Theme.FillRound(g, new RectangleF(cr.X, cr.Y + S(1), cr.Width, cr.Height), S(8), Color.FromArgb(14, 20, 60, 120));
-                    Theme.FillRound(g, cr, S(8), Theme.Surface);
-                }
-                else if (i == hoverIdx) Theme.FillRound(g, cr, S(8), Theme.Alpha(Theme.Surface, 120));
-                Theme.DrawText(g, Items[i], f, i == Selected ? Theme.AccentText : i == hoverIdx ? Theme.Text : Theme.Text2, cr, StringAlignment.Center);
-                x += cr.Width;
+                float near = Math.Max(0, 1 - Math.Abs(i - sv));   // 1 = Anzeiger liegt genau hier
+                var col = Theme.Mix(i == hoverIdx ? Theme.Text : Theme.Text2, Theme.AccentText, near);
+                Theme.DrawText(g, Items[i], f, col, rects[i], StringAlignment.Center);
             }
         }
         protected override void OnMouseMove(MouseEventArgs e)
@@ -196,24 +212,26 @@ namespace Tempy.UI
         public bool Checked;
         public string Title, Description;
         public event Action<bool> CheckedChanged;
-        float anim;
-        readonly Timer timer = new Timer { Interval = 15 };
+        readonly Tween anim;
         public Toggle(string title, string description = null, bool on = false)
         {
-            Title = title; Description = description; Checked = on; anim = on ? 1 : 0; Cursor = Cursors.Hand;
-            timer.Tick += (s, e) => { float t = Checked ? 1 : 0; anim += (t - anim) * 0.35f; if (Math.Abs(t - anim) < 0.02f) { anim = t; timer.Stop(); } Invalidate(); };
+            Title = title; Description = description; Checked = on; Cursor = Cursors.Hand;
+            anim = new Tween(this, on ? 1 : 0, 16);
         }
-        public void SetChecked(bool v) { Checked = v; anim = v ? 1 : 0; Invalidate(); }
+        public void SetChecked(bool v) { Checked = v; anim.To(v ? 1 : 0); Invalidate(); }
         protected override void Draw(Graphics g)
         {
             float tw = S(42), th = S(24);
             var tr = new RectangleF(Width - tw - S(1), (Height - th) / 2, tw, th);
-            var off = Theme.BorderStrong; var on = Theme.Accent;
-            var c = Color.FromArgb((int)(off.R + (on.R - off.R) * anim), (int)(off.G + (on.G - off.G) * anim), (int)(off.B + (on.B - off.B) * anim));
+            float a = anim.Value, hv = HoverT.Value;
+            var off = Theme.Mix(Theme.BorderStrong, Theme.Text3, 0.25f * hv); var on = Theme.Mix(Theme.Accent, Color.White, 0.06f * hv);
+            var c = Color.FromArgb((int)(off.R + (on.R - off.R) * a), (int)(off.G + (on.G - off.G) * a), (int)(off.B + (on.B - off.B) * a));
             Theme.FillRound(g, tr, th / 2, c);
-            float d = th - S(6); float kx = tr.X + S(3) + (tw - d - S(6)) * anim;
-            Theme.FillRound(g, new RectangleF(kx, tr.Y + S(4), d, d), d / 2, Color.FromArgb(30, 0, 30, 80));
-            Theme.FillRound(g, new RectangleF(kx, tr.Y + S(3), d, d), d / 2, Color.White);
+            // Knopf wird beim Umschalten kurz breiter (wie bei Windows 11)
+            float stretch = S(5) * (float)Math.Sin(Math.PI * a) + S(2) * PressT.Value;
+            float d = th - S(6); float kx = tr.X + S(3) + (tw - d - S(6) - stretch) * a;
+            Theme.FillRound(g, new RectangleF(kx, tr.Y + S(4), d + stretch, d), d / 2, Color.FromArgb(30, 0, 30, 80));
+            Theme.FillRound(g, new RectangleF(kx, tr.Y + S(3), d + stretch, d), d / 2, Color.White);
             float textW = Width - tw - S(16);
             if (string.IsNullOrEmpty(Description))
                 Theme.DrawText(g, Title, Theme.Font(14, true), Theme.Text, new RectangleF(0, 0, textW, Height));
@@ -226,9 +244,8 @@ namespace Tempy.UI
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            Checked = !Checked; timer.Start(); CheckedChanged?.Invoke(Checked);
+            Checked = !Checked; anim.To(Checked ? 1 : 0); CheckedChanged?.Invoke(Checked);
         }
-        protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
     }
 
     public class TCheck : TControl
@@ -236,21 +253,24 @@ namespace Tempy.UI
         public bool Checked;
         public string Description;
         public event Action<bool> CheckedChanged;
-        public TCheck(string text, bool on = true, string description = null) { Text = text; Checked = on; Description = description; Cursor = Cursors.Hand; }
+        readonly Tween anim;
+        bool shown;
+        public TCheck(string text, bool on = true, string description = null) { Text = text; Checked = on; Description = description; Cursor = Cursors.Hand; anim = new Tween(this, on ? 1 : 0, 20); shown = on; }
         protected override void Draw(Graphics g)
         {
-            float b = S(20);
+            if (shown != Checked) { shown = Checked; anim.To(Checked ? 1 : 0); }   // auch bei Änderung von außen animieren
+            float b = S(20), a = anim.Value;
             float top = string.IsNullOrEmpty(Description) ? (Height - b) / 2 : S(2);
             var br = new RectangleF(S(1), top, b, b);
-            if (Checked)
+            Theme.FillRound(g, br, S(6), Theme.Surface);
+            Theme.StrokeRound(g, br, S(6), Enabled ? Theme.Mix(Theme.BorderStrong, Theme.Accent, HoverT.Value) : Theme.Border, S(1.3f));
+            if (a > 0.01f)
             {
-                using (var bb = Theme.AccentBrush(br)) using (var p = Theme.Round(br, S(6))) g.FillPath(bb, p);
-                Icons.Check(g, br, Color.White, 2f);
-            }
-            else
-            {
-                Theme.FillRound(g, br, S(6), Theme.Surface);
-                Theme.StrokeRound(g, br, S(6), Hover ? Theme.Accent : Theme.BorderStrong, S(1.3f));
+                // Füllung wächst aus der Mitte, Haken erscheint
+                float sz = b * (0.55f + 0.45f * a);
+                var fr = new RectangleF(br.X + (b - sz) / 2, br.Y + (b - sz) / 2, sz, sz);
+                using (var bb = Theme.AccentBrush(fr)) using (var p = Theme.Round(fr, S(6) * sz / b)) { var st = g.Save(); if (a < 1) g.SetClip(p); g.FillPath(bb, p); g.Restore(st); }
+                if (a > 0.35f) Icons.Check(g, br, Theme.Alpha(Color.White, (int)(255 * Anim.Clamp((a - 0.35f) / 0.65f))), 2f);
             }
             float x = b + S(12);
             if (string.IsNullOrEmpty(Description))
@@ -261,7 +281,7 @@ namespace Tempy.UI
                 Theme.Wrap(g, Description, Theme.Font(12.5f), Theme.Text2, new RectangleF(x, S(24), Width - x, Height - S(24)));
             }
         }
-        protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); Checked = !Checked; Invalidate(); CheckedChanged?.Invoke(Checked); }
+        protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); Checked = !Checked; shown = Checked; anim.To(Checked ? 1 : 0); Invalidate(); CheckedChanged?.Invoke(Checked); }
     }
 
     public class TProgress : TControl
@@ -269,9 +289,18 @@ namespace Tempy.UI
         public float Value; // 0..1, < 0 = unbestimmt
         float shimmer;
         readonly Timer timer = new Timer { Interval = 30 };
-        public TProgress() { timer.Tick += (s, e) => { shimmer = (shimmer + 0.012f) % 1.6f; Invalidate(); }; timer.Start(); }
+        readonly Tween shown;   // Balken gleitet weich zum neuen Wert statt zu springen
+        public TProgress()
+        {
+            shown = new Tween(this, 0, 7);
+            // Glanz-Animation nur, solange der Balken sichtbar ist – spart Rechenzeit
+            timer.Tick += (s, e) => { if (!Visible || !IsHandleCreated) return; shimmer = (shimmer + 0.012f) % 1.6f; Invalidate(); };
+            timer.Start();
+        }
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); timer.Enabled = Visible; if (Visible) shown.Set(Math.Max(0, Value)); }
         protected override void Draw(Graphics g)
         {
+            if (Value >= 0 && Math.Abs(shown.Target - Value) > 0.0001f) { if (Value < shown.Value - 0.2f) shown.Set(Value); else shown.To(Value); }
             var r = new RectangleF(0, (Height - S(8)) / 2, Width, S(8));
             Theme.FillRound(g, r, r.Height / 2, Theme.Surface3);
             if (Value < 0)
@@ -281,8 +310,8 @@ namespace Tempy.UI
                 if (fr.Width > 1) using (var b = Theme.AccentBrush(fr)) using (var p = Theme.Round(fr, r.Height / 2)) g.FillPath(b, p);
                 return;
             }
-            float v = Math.Max(0, Math.Min(1, Value));
-            if (v <= 0) return;
+            float v = Math.Max(0, Math.Min(1, shown.Value));
+            if (v <= 0.001f) return;
             var vr = new RectangleF(r.X, r.Y, Math.Max(r.Height, r.Width * v), r.Height);
             using (var b = Theme.AccentBrush(vr)) using (var p = Theme.Round(vr, r.Height / 2)) g.FillPath(b, p);
             // leichter Glanz, der über den Balken läuft
@@ -433,6 +462,37 @@ namespace Tempy.UI
         }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Core.Native.TryRoundCorners(Handle); }
 
+        /// <summary>Fenster weich einblenden (nur Windows, nur wenn Animationen an sind).</summary>
+        public bool FadeIn = true;
+        /// <summary>Hauptfenster, das hinter modalen Dialogen abgedunkelt wird.</summary>
+        public static Form ScrimHost;
+        Scrim scrim;
+        protected override void OnFormClosed(FormClosedEventArgs e) { scrim?.Close(); scrim = null; base.OnFormClosed(e); }
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // Dialoge: Hauptfenster dahinter leicht abdunkeln, damit der Fokus klar ist
+            var host = ScrimHost;
+            if (Modal && Core.AppInfo.IsWindows && host != null && host != this && !host.IsDisposed && host.Visible && host.WindowState != FormWindowState.Minimized)
+                try { scrim = new Scrim(host); scrim.Show(host); } catch { scrim = null; }
+            if (!FadeIn || !Anim.Enabled || !Core.AppInfo.IsWindows) return;
+            try
+            {
+                Opacity = 0;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var t = new Timer { Interval = 15 };
+                t.Tick += (s, ev) =>
+                {
+                    double k = Math.Min(1, sw.Elapsed.TotalSeconds / 0.16);
+                    if (IsDisposed) { t.Dispose(); return; }
+                    Opacity = k >= 1 ? 1 : Anim.EaseOut((float)k);
+                    if (k >= 1) { t.Stop(); t.Dispose(); }
+                };
+                t.Start();
+            }
+            catch { Opacity = 1; }
+        }
+
         public void BeginDrag()
         {
             if (!Core.AppInfo.IsWindows) return;
@@ -474,6 +534,28 @@ namespace Tempy.UI
     }
 
     /// <summary>Hellblauer Bestätigungsdialog im Tempy-Stil.</summary>
+    /// <summary>Halbtransparente Abdunkelung über dem Hauptfenster, solange ein Dialog offen ist.</summary>
+    sealed class Scrim : Form
+    {
+        const double Target = 0.32;
+        public Scrim(Form over)
+        {
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+            BackColor = Color.Black; Opacity = Anim.Enabled ? 0 : Target;
+            Bounds = over.Bounds;
+            if (Anim.Enabled)
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var t = new Timer { Interval = 15 };
+                t.Tick += (s, e) => { if (IsDisposed) { t.Dispose(); return; } double k = Math.Min(1, sw.Elapsed.TotalSeconds / 0.18); Opacity = Target * Anim.EaseOut((float)k); if (k >= 1) { t.Stop(); t.Dispose(); } };
+                t.Start();
+            }
+        }
+        protected override bool ShowWithoutActivation => true;
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x08000000 | 0x80; return cp; } } // NOACTIVATE | TOOLWINDOW
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Core.Native.TryRoundCorners(Handle); }
+    }
+
     public class TDialog : BorderlessForm
     {
         public static DialogResult Ask(IWin32Window owner, string title, string text, string ok, string cancel, bool danger = false)

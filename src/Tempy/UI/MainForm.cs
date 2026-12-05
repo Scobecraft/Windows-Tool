@@ -34,12 +34,12 @@ namespace Tempy.UI
         public static void SetDark(bool dark)
         {
             Settings.Current.Dark = dark; Settings.Current.Save();
-            Theme.SetDark(dark);
+            PageTransition.CrossFade(Main, () => Theme.SetDark(dark));
         }
         public static void SetPalette(int palette, int accent)
         {
             Settings.Current.Palette = palette; Settings.Current.AccentColor = accent; Settings.Current.Save();
-            Theme.SetPalette(palette, accent);
+            PageTransition.CrossFade(Main, () => Theme.SetPalette(palette, accent));
         }
     }
 
@@ -137,6 +137,7 @@ namespace Tempy.UI
             var p = Get(n);
             CurrentNav = n;
             if (current == p) { side.Invalidate(); return; }
+            bool animate = current != null && Anim.Enabled && Visible && WindowState != FormWindowState.Minimized && intro == null;
             host.SuspendLayout();
             if (current != null) current.Visible = false;
             current = p; p.Visible = true; p.BringToFront();
@@ -144,6 +145,7 @@ namespace Tempy.UI
             host.ResumeLayout();
             p.OnShown(); p.OnData();
             title.Invalidate(); side.Invalidate();
+            if (animate) PageTransition.Run(host, p);
         }
 
         void OnThemeChanged()
@@ -315,6 +317,155 @@ namespace Tempy.UI
     }
 
     /// <summary>Schmale Titelleiste: Logo, Aufnahme-Anzeige, Hell/Dunkel und Fensterknöpfe.</summary>
+    /// <summary>
+    /// Seitenwechsel: Die neue Seite wird einmal als Bild aufgenommen und kurz eingeblendet (leicht von unten),
+    /// danach liegt die echte Seite frei. So bleibt die Animation flüssig, egal wie viele Elemente die Seite hat.
+    /// </summary>
+    sealed class PageTransition : Control
+    {
+        static PageTransition currentOverlay;
+        readonly Bitmap shot;
+        bool fadeOut;   // true: altes Bild wird über dem neuen ausgeblendet (Theme-Wechsel)
+
+        /// <summary>Theme-Wechsel weich überblenden: altes Aussehen aufnehmen, ändern, altes Bild ausblenden.</summary>
+        public static void CrossFade(Form form, Action change)
+        {
+            if (form == null || !Anim.Enabled || !form.Visible || form.WindowState == FormWindowState.Minimized || form.ClientSize.Width < 10) { change(); return; }
+            currentOverlay?.Finish();
+            Bitmap bmp = null;
+            try
+            {
+                bmp = new Bitmap(form.ClientSize.Width, form.ClientSize.Height);
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Theme.Bg);
+                    var all = new Rectangle(Point.Empty, form.ClientSize);
+                    for (int i = form.Controls.Count - 1; i >= 0; i--)
+                    {
+                        var c = form.Controls[i];
+                        if (c.Visible) Snap(c, g, c.Location, all);
+                    }
+                }
+            }
+            catch { bmp?.Dispose(); bmp = null; }
+            change();
+            if (bmp == null) return;
+            var o = new PageTransition(bmp) { Bounds = new Rectangle(Point.Empty, form.ClientSize), fadeOut = true };
+            form.Controls.Add(o); o.BringToFront();
+            currentOverlay = o;
+        }
+        readonly System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+        readonly Timer timer = new Timer { Interval = 15 };
+        const double Duration = 0.22;
+
+        public static void Run(Control host, Control page)
+        {
+            currentOverlay?.Finish();
+            if (page.Width < 10 || page.Height < 10) return;
+            Bitmap bmp;
+            try
+            {
+                page.PerformLayout();
+                bmp = new Bitmap(page.Width, page.Height);
+                using (var g = Graphics.FromImage(bmp)) { g.Clear(Theme.Bg); Snap(page, g, Point.Empty, new Rectangle(0, 0, page.Width, page.Height)); }
+            }
+            catch { return; }   // Aufnahme nicht möglich → ohne Animation
+            var o = new PageTransition(bmp) { Bounds = page.Bounds };
+            host.Controls.Add(o); o.BringToFront();
+            currentOverlay = o;
+        }
+
+        /// <summary>Zeichnet ein Steuerelement samt Kindern über die eigenen Zeichenroutinen (schneller und zuverlässiger als DrawToBitmap).</summary>
+        static void Snap(Control c, Graphics g, Point at, Rectangle clip)
+        {
+            var bounds = new Rectangle(at, c.Size);
+            var vis = Rectangle.Intersect(bounds, clip);
+            if (vis.Width <= 0 || vis.Height <= 0) return;
+            var st = g.Save();
+            g.SetClip(vis); g.TranslateTransform(at.X, at.Y);
+            if (c is TControl t) t.PaintInto(g);
+            else if (Core.AppInfo.IsWindows)
+                try { using (var b = new Bitmap(c.Width, c.Height)) { c.DrawToBitmap(b, new Rectangle(0, 0, c.Width, c.Height)); g.DrawImage(b, 0, 0); } } catch { }
+            g.Restore(st);
+            // Hinterstes Kind zuerst (Index 0 liegt vorne)
+            for (int i = c.Controls.Count - 1; i >= 0; i--)
+            {
+                var ch = c.Controls[i];
+                if (!ch.Visible) continue;
+                Snap(ch, g, new Point(at.X + ch.Left, at.Y + ch.Top), vis);
+            }
+        }
+
+        PageTransition(Bitmap bmp)
+        {
+            shot = bmp;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            timer.Tick += (s, e) => { if (sw.Elapsed.TotalSeconds >= (fadeOut ? Duration * 1.4 : Duration)) Finish(); else Invalidate(); };
+            timer.Start();
+        }
+        // Klicks gehen nicht verloren: Overlay verschwindet beim ersten Mauskontakt
+        protected override void OnMouseDown(MouseEventArgs e) { Finish(); }
+        protected override void OnMouseWheel(MouseEventArgs e) { Finish(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            float t = Anim.EaseOut((float)(sw.Elapsed.TotalSeconds / (fadeOut ? Duration * 1.4 : Duration)));
+            if (fadeOut)
+            {
+                // Overlay ist nicht durchsichtig: neues Aussehen aus dem Elternfenster darunter nachzeichnen ist zu teuer,
+                // daher wird das alte Bild über einer Aufnahme des neuen ausgeblendet.
+                if (newShot == null) newShot = Capture(Parent);
+                if (newShot != null) g.DrawImageUnscaled(newShot, 0, 0); else g.Clear(Theme.Bg);
+                t = 1 - t;
+            }
+            else g.Clear(Theme.Bg);
+            float dy = fadeOut ? 0 : (1 - t) * Theme.S(14);
+            using (var ia = new System.Drawing.Imaging.ImageAttributes())
+            {
+                var cm = new System.Drawing.Imaging.ColorMatrix { Matrix33 = t };
+                ia.SetColorMatrix(cm);
+                g.DrawImage(shot, new Rectangle(0, (int)dy, shot.Width, shot.Height), 0, 0, shot.Width, shot.Height, GraphicsUnit.Pixel, ia);
+            }
+        }
+
+        Bitmap newShot;
+        Bitmap Capture(Control host)
+        {
+            if (host == null) return null;
+            try
+            {
+                var b = new Bitmap(Width, Height);
+                using (var g = Graphics.FromImage(b))
+                {
+                    g.Clear(Theme.Bg);
+                    var all = new Rectangle(Point.Empty, Size);
+                    for (int i = host.Controls.Count - 1; i >= 0; i--)
+                    {
+                        var c = host.Controls[i];
+                        if (c != this && c.Visible) Snap(c, g, c.Location, all);
+                    }
+                }
+                return b;
+            }
+            catch { return null; }
+        }
+
+        void Finish()
+        {
+            if (IsDisposed) return;
+            timer.Stop();
+            if (currentOverlay == this) currentOverlay = null;
+            Parent?.Controls.Remove(this);
+            Dispose();
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { timer.Dispose(); shot.Dispose(); newShot?.Dispose(); }
+            base.Dispose(disposing);
+        }
+    }
+
     public class TitleBar : TControl
     {
         readonly MainForm form;
@@ -436,7 +587,14 @@ namespace Tempy.UI
         readonly List<(RectangleF r, Nav n)> rects = new List<(RectangleF, Nav)>();
         readonly List<RectangleF> viewRects = new List<RectangleF>();
         int hot = -1, hotView = -1;
-        public SideBar(MainForm f) { form = f; }
+        // Animierter Auswahl-Anzeiger (gleitet zum gewählten Eintrag) und Hover-Einblendung
+        readonly Tween selY, selH, hoverA, viewT;
+        bool selInit; int shownView = -1;
+        public SideBar(MainForm f)
+        {
+            form = f;
+            selY = new Tween(this, 0, 15); selH = new Tween(this, 0, 15); hoverA = new Tween(this, 0, 20); viewT = new Tween(this, 0, 16);
+        }
         public override Color SurfaceColor => Theme.Bg;
         static readonly string[] ViewNames = { "Einfach", "Voll", "Profi" };
 
@@ -451,8 +609,10 @@ namespace Tempy.UI
             // Ansicht unten
             float vh = S(36), vy = Height - S(18) - vh;
             float bottomStart = vy - S(30) - 2 * (ih + S(2)) - S(14);
-            foreach (var it in visible)
+            var layout = new List<(RectangleF r, int idx)>();
+            for (int k = 0; k < visible.Count; k++)
             {
+                var it = visible[k];
                 if (it.group == "" && y < bottomStart) y = bottomStart;
                 if (it.group != group && it.group != "")
                 {
@@ -461,31 +621,59 @@ namespace Tempy.UI
                 }
                 group = it.group;
                 var r = new RectangleF(x, y, w, ih);
-                rects.Add((r, it.nav));
-                bool sel = form.CurrentNav == it.nav && Enabled;
-                bool hv = hot == rects.Count - 1 && Enabled;
-                if (sel) { Theme.FillRound(g, r, S(11), Theme.Surface); Theme.StrokeRound(g, r, S(11), Theme.Border); using (var b = Theme.AccentBrush(new RectangleF(r.X, r.Y + S(10), S(3.5f), r.Height - S(20)))) using (var pth = Theme.Round(new RectangleF(r.X, r.Y + S(10), S(3.5f), r.Height - S(20)), S(1.7f))) g.FillPath(b, pth); }
-                else if (hv) Theme.FillRound(g, r, S(11), Theme.Alpha(Theme.Surface3, 150));
-                var col = !Enabled ? Theme.Text3 : sel ? Theme.AccentText : hv ? Theme.Text : Theme.Text2;
+                rects.Add((r, it.nav)); layout.Add((r, k));
+                y += ih + S(2);
+            }
+            // Hover-Hintergrund (eingeblendet)
+            if (hot >= 0 && hot < rects.Count && Enabled && rects[hot].n != form.CurrentNav && hoverA.Value > 0.01f)
+                Theme.FillRound(g, rects[hot].r, S(10), Theme.Alpha(Theme.Surface3, (int)(150 * hoverA.Value)));
+            // Auswahl-Anzeiger
+            int selIdx = rects.FindIndex(rr => rr.n == form.CurrentNav);
+            if (selIdx >= 0 && Enabled)
+            {
+                var target = rects[selIdx].r;
+                if (!selInit) { selY.Set(target.Y); selH.Set(target.Height); selInit = true; }
+                else { selY.To(target.Y); selH.To(target.Height); }
+                var sr = new RectangleF(x, selY.Value, w, selH.Value);
+                Theme.FillRound(g, new RectangleF(sr.X, sr.Y + S(1), sr.Width, sr.Height), S(10), Theme.Alpha(Theme.ShadowTint, Theme.Dark ? 34 : 12));
+                Theme.FillRound(g, sr, S(10), Theme.Surface); Theme.StrokeRound(g, sr, S(10), Theme.Border);
+                var bar = new RectangleF(sr.X + S(1), sr.Y + S(10), S(3.5f), sr.Height - S(20));
+                using (var b = Theme.AccentBrush(bar)) using (var pth = Theme.Round(bar, S(1.7f))) g.FillPath(b, pth);
+            }
+            foreach (var (r, k) in layout)
+            {
+                var it = visible[k];
+                int ri = layout.FindIndex(l => l.idx == k);
+                // Wie nah ist der gleitende Anzeiger an diesem Eintrag? (für weichen Farbwechsel)
+                float near = selIdx >= 0 && Enabled ? Math.Max(0, 1 - Math.Abs(selY.Value - r.Y) / Math.Max(1, ih)) : 0;
+                bool hv = hot == ri && Enabled;
+                var baseCol = !Enabled ? Theme.Text3 : hv ? Theme.Mix(Theme.Text2, Theme.Text, hoverA.Value) : Theme.Text2;
+                var col = Theme.Mix(baseCol, Theme.AccentText, near);
                 it.icon(g, new RectangleF(r.X + S(14), r.Y + (ih - S(19)) / 2, S(19), S(19)), col);
-                Theme.DrawText(g, it.name, Theme.Font(14, sel), col, new RectangleF(r.X + S(44), r.Y, r.Width - S(50), ih));
+                Theme.DrawText(g, it.name, Theme.Font(14, near > 0.5f), col, new RectangleF(r.X + S(44), r.Y, r.Width - S(50), ih));
                 // Statuspunkte
                 if (it.nav == Nav.LongTest && App.Recorder.Running || it.nav == Nav.Benchmark && App.Bench != null && App.Bench.Running)
                     using (var b = new SolidBrush(Theme.Critical)) g.FillEllipse(b, r.Right - S(20), r.Y + ih / 2 - S(4), S(8), S(8));
-                y += ih + S(2);
             }
             // Ansichtswahl
             Theme.DrawText(g, "ANSICHT", Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), vy - S(26), w, S(22)));
             var vr = new RectangleF(x, vy, w, vh);
             Theme.FillRound(g, vr, S(11), Theme.Surface3);
             float cw = (w - S(8)) / 3;
+            if (shownView != App.View) { if (shownView < 0) viewT.Set(App.View); else viewT.To(App.View); shownView = App.View; }
             for (int i = 0; i < 3; i++)
             {
                 var cr = new RectangleF(vr.X + S(4) + i * cw, vr.Y + S(4), cw, vh - S(8));
                 viewRects.Add(cr);
-                if (App.View == i) { Theme.FillRound(g, cr, S(8), Theme.Surface); }
-                else if (hotView == i) Theme.FillRound(g, cr, S(8), Theme.Alpha(Theme.Surface, 110));
-                Theme.DrawText(g, ViewNames[i], Theme.Font(12.5f, true), App.View == i ? Theme.AccentText : Theme.Text2, cr, StringAlignment.Center);
+                if (hotView == i && App.View != i) Theme.FillRound(g, cr, S(8), Theme.Alpha(Theme.Surface, 110));
+            }
+            var vind = new RectangleF(vr.X + S(4) + viewT.Value * cw, vr.Y + S(4), cw, vh - S(8));
+            Theme.FillRound(g, new RectangleF(vind.X, vind.Y + S(1), vind.Width, vind.Height), S(8), Theme.Alpha(Theme.ShadowTint, Theme.Dark ? 40 : 14));
+            Theme.FillRound(g, vind, S(8), Theme.Surface);
+            for (int i = 0; i < 3; i++)
+            {
+                float near = Math.Max(0, 1 - Math.Abs(i - viewT.Value));
+                Theme.DrawText(g, ViewNames[i], Theme.Font(12.5f, true), Theme.Mix(Theme.Text2, Theme.AccentText, near), viewRects[i], StringAlignment.Center);
             }
         }
         protected override void OnMouseMove(MouseEventArgs e)
@@ -493,9 +681,10 @@ namespace Tempy.UI
             base.OnMouseMove(e);
             int h = rects.FindIndex(r => r.r.Contains(e.Location)), hv = viewRects.FindIndex(r => r.Contains(e.Location));
             Cursor = (h >= 0 || hv >= 0) && Enabled ? Cursors.Hand : Cursors.Default;
-            if (h != hot || hv != hotView) { hot = h; hotView = hv; Invalidate(); }
+            if (h != hot) { hot = h; hoverA.Set(0); if (h >= 0) hoverA.To(1); }
+            if (hv != hotView) { hotView = hv; Invalidate(); }
         }
-        protected override void OnMouseLeave(EventArgs e) { hot = hotView = -1; base.OnMouseLeave(e); }
+        protected override void OnMouseLeave(EventArgs e) { hot = hotView = -1; hoverA.Set(0); base.OnMouseLeave(e); }
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);

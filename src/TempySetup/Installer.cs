@@ -22,7 +22,7 @@ namespace TempySetup
     /// <summary>Installation pro Benutzer nach %LOCALAPPDATA%\Programs\Tempy – ohne Adminrechte.</summary>
     public static class Installer
     {
-        public const string Version = "1.1.1";
+        public const string Version = "1.2.0";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tempy";
         public const string ExeName = "Tempy.exe";
         public const string UninstallerName = "Tempy-Deinstallation.exe";
