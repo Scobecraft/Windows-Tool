@@ -75,6 +75,8 @@ namespace Tempy.Sensors
         void Open();
         void Read(List<SensorReading> into);
         string Description { get; }
+        /// <summary>Alle steuerbaren Lüfter auf einen festen Wert (0–100 %) setzen, null = zurück auf Automatik. Gibt die Anzahl steuerbarer Lüfter zurück.</summary>
+        int SetFans(float? percent);
     }
 
     /// <summary>Echte Sensoren über LibreHardwareMonitorLib (nur Windows).</summary>
@@ -143,7 +145,28 @@ namespace Tempy.Sensors
                 });
             }
         }
-        public void Dispose() { try { pc?.Close(); } catch { } }
+        public int SetFans(float? percent)
+        {
+            int n = 0;
+            if (pc == null) return 0;
+            void Walk(LibreHardwareMonitor.Hardware.IHardware hw)
+            {
+                foreach (var s in hw.Sensors)
+                {
+                    if (s.SensorType != LibreHardwareMonitor.Hardware.SensorType.Control || s.Control == null) continue;
+                    try
+                    {
+                        if (percent.HasValue) s.Control.SetSoftware(percent.Value); else s.Control.SetDefault();
+                        n++;
+                    }
+                    catch (Exception ex) { Log.Write("Lüftersteuerung " + s.Name + ": " + ex.Message); }
+                }
+                foreach (var sub in hw.SubHardware) Walk(sub);
+            }
+            foreach (var hw in pc.Hardware) Walk(hw);
+            return n;
+        }
+        public void Dispose() { try { SetFans(null); } catch { } try { pc?.Close(); } catch { } }
     }
 
     /// <summary>Simulierte Werte für Vorschau/Entwicklung (Start mit --demo).</summary>
@@ -154,6 +177,8 @@ namespace Tempy.Sensors
         readonly Dictionary<string, (float min, float max)> mm = new Dictionary<string, (float, float)>();
         public string Description => "Demo (simuliert)";
         public void Open() { }
+        double boost, boostTarget;
+        public int SetFans(float? percent) { boostTarget = percent.HasValue ? percent.Value / 100.0 : 0; return 3; }
         public void Read(List<SensorReading> into)
         {
             t += 1;
@@ -190,11 +215,14 @@ namespace Tempy.Sensors
             Add(gpu, HwKind.Gpu, SKind.Load, "GPU Memory", 12 + gload * 50);
             Add(gpu, HwKind.Gpu, SKind.Clock, "GPU Core", 210 + gload * 2500);
             Add(gpu, HwKind.Gpu, SKind.Power, "GPU Package", 14 + gload * 180);
-            Add(gpu, HwKind.Gpu, SKind.Fan, "GPU Fan 1", gload > 0.3 ? 900 + gload * 900 : 0);
+            boost += (boostTarget - boost) * 0.45;
+            double Fan(double normal, double max) => normal + (max - normal) * boost;
+            Add(gpu, HwKind.Gpu, SKind.Fan, "GPU Fan 1", Fan(gload > 0.3 ? 900 + gload * 900 : 0, 3050));
             Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Temperature, "System", boardT);
             Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Temperature, "VRM MOS", boardT + 9 + load * 6);
-            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "CPU Fan", 650 + load * 900);
-            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "System Fan #1", 720);
+            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "CPU Fan", Fan(650 + load * 900, 2380));
+            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "System Fan #1", Fan(720, 1810));
+            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "System Fan #2", 0); // nicht angeschlossen
             Add(ssd, HwKind.Storage, SKind.Temperature, "Temperature", ssdT);
             Add(ssd, HwKind.Storage, SKind.Load, "Used Space", 61.4);
             Add("Generic Memory", HwKind.Memory, SKind.Load, "Memory", 38 + load * 12);
@@ -253,6 +281,16 @@ namespace Tempy.Sensors
             thread.Start();
         }
 
+        readonly System.Collections.Concurrent.ConcurrentQueue<Action> jobs = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        /// <summary>Lüfter auf festen Wert bzw. Automatik (null). Läuft im Sensor-Thread, liefert die Anzahl steuerbarer Lüfter.</summary>
+        public System.Threading.Tasks.Task<int> SetFansAsync(float? percent)
+        {
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<int>();
+            jobs.Enqueue(() => { try { tcs.TrySetResult(source.SetFans(percent)); } catch (Exception ex) { tcs.TrySetException(ex); } });
+            wake.Set();
+            return tcs.Task;
+        }
+
         public void ResetMinMax()
         {
             for (int i = 0; i < Metrics.Count; i++) { SessionMin[i] = float.NaN; SessionMax[i] = float.NaN; }
@@ -269,6 +307,7 @@ namespace Tempy.Sensors
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var list = new List<SensorReading>(256);
+                while (jobs.TryDequeue(out var job)) job();
                 try { if (Error == null) source.Read(list); }
                 catch (Exception ex) { Log.Write("Sensorfehler: " + ex.Message); }
                 if (resetRequested) { ownMinMax.Clear(); resetRequested = false; }

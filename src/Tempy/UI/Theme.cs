@@ -631,6 +631,21 @@ namespace Tempy.UI
             }
             using (var b = new SolidBrush(c)) g.FillEllipse(b, a.Right - a.Width * 0.2f, a.Y + a.Height * 0.68f, r.Width * 0.08f, r.Width * 0.08f);
         }
+        public static void Fan(Graphics g, RectangleF r, Color c)
+        {
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, rad = r.Width * 0.42f;
+            using (var p = P(c, W(r)))
+            {
+                g.DrawEllipse(p, cx - rad, cy - rad, rad * 2, rad * 2);
+                for (int i = 0; i < 3; i++)
+                {
+                    var st = g.Save();
+                    g.TranslateTransform(cx, cy); g.RotateTransform(i * 120);
+                    g.DrawBezier(p, 0, -r.Width * 0.06f, r.Width * 0.06f, -r.Width * 0.3f, r.Width * 0.26f, -r.Width * 0.26f, r.Width * 0.24f, -r.Width * 0.08f);
+                    g.Restore(st);
+                }
+            }
+        }
         public static void Broom(Graphics g, RectangleF r, Color c)
         {
             using (var p = P(c, W(r)))

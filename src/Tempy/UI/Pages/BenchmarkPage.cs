@@ -43,6 +43,10 @@ namespace Tempy.UI.Pages
             setupBody.Add(intro);
             foreach (var p in BenchmarkRunner.Plan(false).Where(p => p.Kind != PhaseKind.Cooldown)) checks[p.Kind] = new TCheck("", true);
             setupBody.Add(phasesSetup); setupBody.Add(safety);
+            var fanCard = new ActionCard { Heading = "Lüftertest", Icon = Icons.Fan, IconFilled = false };
+            fanCard.Text2 = "Stellt alle steuerbaren Lüfter 10 Sekunden lang auf 100 % und zeigt, ob jeder Lüfter hochdreht. Danach regelt wieder das System.";
+            fanCard.AddButton("Lüftertest starten", ButtonKind.Secondary, Icons.Play).Click += (s, e) => FanTestDialog.Run(App.Main);
+            setupBody.Add(fanCard);
             var startRow = new StartRow(start); setupBody.Add(startRow);
             mode.SelectedChanged += i => FillSetup();
             start.Click += (s, e) => Start();

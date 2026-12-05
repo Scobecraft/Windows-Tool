@@ -164,10 +164,12 @@ namespace Tempy.UI.Pages
     {
         readonly ChipGroup filter = new ChipGroup("Alle", "Temperaturen", "Auslastung", "Takt", "Lüfter", "Leistung");
         readonly TButton reset = new TButton("Min/Max zurücksetzen", ButtonKind.Secondary) { FontSize = 13 };
+        readonly TButton fanTest = new TButton("Lüftertest", ButtonKind.Secondary) { FontSize = 13, Icon = Icons.Fan };
         readonly SensorList list = new SensorList();
         public SensorsPage()
         {
-            Controls.AddRange(new Control[] { filter, reset, list });
+            Controls.AddRange(new Control[] { filter, reset, fanTest, list });
+            fanTest.Click += (s, e) => FanTestDialog.Run(App.Main);
             filter.SelectedChanged += i => { list.Filter = i; list.ScrollY = 0; list.Invalidate(); };
             reset.Click += (s, e) => App.Hub.ResetMinMax();
         }
@@ -178,6 +180,8 @@ namespace Tempy.UI.Pages
             filter.SetBounds(pad + (int)S(4), pad, filter.PreferredWidth(), (int)S(40));
             int rw = reset.PreferredWidth();
             reset.SetBounds(Width - pad - rw - (int)S(4), pad, rw, (int)S(40));
+            int fw = fanTest.PreferredWidth();
+            fanTest.SetBounds(reset.Left - (int)S(8) - fw, pad, fw, (int)S(40));
             list.SetBounds(pad, pad + (int)S(52), Width - 2 * pad, Height - 2 * pad - (int)S(52));
         }
         public override void OnData() { list.Invalidate(); }
