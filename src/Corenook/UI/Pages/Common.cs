@@ -285,9 +285,16 @@ namespace Corenook.UI.Pages
         {
             float h = S(Pad) * 2 + S(28) + Theme.WrapHeight(Text2, Theme.Font(13.5f), TextW(width)) + S(4);
             if (Progress.Visible) h += S(40);
-            if (Buttons.Any(b => b.Visible)) h += S(56);
+            if (Buttons.Any(b => b.Visible)) h += S(56) + (ButtonLines(TextW(width)) - 1) * S(50);
             if (Extra != null && Extra.Visible) h += S(ExtraHeight) + S(12);
             return (int)Math.Max(S(104), h + S(6));
+        }
+        /// <summary>Knöpfe brechen in eine neue Zeile um, wenn die Karte zu schmal ist.</summary>
+        int ButtonLines(float w)
+        {
+            int lines = 1; float bx = 0;
+            foreach (var b in Buttons) { if (!b.Visible) continue; float bw = b.PreferredWidth() + S(6); if (bx > 0 && bx + bw > w) { lines++; bx = 0; } bx += bw + S(10); }
+            return lines;
         }
         protected override void OnLayout(LayoutEventArgs e)
         {
@@ -297,7 +304,12 @@ namespace Corenook.UI.Pages
             if (Progress.Visible) { Progress.SetBounds((int)x, (int)y + (int)S(4), (int)w, (int)S(14)); y += S(40); }
             if (Extra != null && Extra.Visible) { Extra.SetBounds((int)x, (int)y, (int)w, (int)S(ExtraHeight)); y += S(ExtraHeight) + S(12); }
             float bx = x;
-            foreach (var b in Buttons) { if (!b.Visible) continue; int bw = b.PreferredWidth() + (int)S(6); b.SetBounds((int)bx, (int)y, bw, (int)S(40)); bx += bw + S(10); }
+            foreach (var b in Buttons)
+            {
+                if (!b.Visible) continue; int bw = b.PreferredWidth() + (int)S(6);
+                if (bx > x && bx + bw > x + w) { bx = x; y += S(50); }
+                b.SetBounds((int)bx, (int)y, bw, (int)S(40)); bx += bw + S(10);
+            }
         }
         protected override void Draw(Graphics g)
         {

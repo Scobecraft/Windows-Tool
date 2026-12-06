@@ -77,6 +77,10 @@ namespace Corenook.Sensors
         string Description { get; }
         /// <summary>Alle steuerbaren Lüfter auf einen festen Wert (0–100 %) setzen, null = zurück auf Automatik. Gibt die Anzahl steuerbarer Lüfter zurück.</summary>
         int SetFans(float? percent);
+        /// <summary>Alle steuerbaren Lüfterausgänge mit aktuellem Wert.</summary>
+        List<FanControlInfo> Controls(List<SensorReading> readings);
+        /// <summary>Einen Ausgang auf % setzen (null = Automatik). true bei Erfolg.</summary>
+        bool SetControl(string id, float? percent);
     }
 
     /// <summary>Echte Sensoren über LibreHardwareMonitorLib (nur Windows).</summary>
@@ -166,6 +170,45 @@ namespace Corenook.Sensors
             foreach (var hw in pc.Hardware) Walk(hw);
             return n;
         }
+        public List<FanControlInfo> Controls(List<SensorReading> readings)
+        {
+            var res = new List<FanControlInfo>();
+            if (pc == null) return res;
+            void Walk(LibreHardwareMonitor.Hardware.IHardware root, LibreHardwareMonitor.Hardware.IHardware hw)
+            {
+                foreach (var s in hw.Sensors)
+                {
+                    if (s.SensorType != LibreHardwareMonitor.Hardware.SensorType.Control || s.Control == null) continue;
+                    var t = root.HardwareType;
+                    bool gpu = t == LibreHardwareMonitor.Hardware.HardwareType.GpuNvidia || t == LibreHardwareMonitor.Hardware.HardwareType.GpuAmd || t == LibreHardwareMonitor.Hardware.HardwareType.GpuIntel;
+                    // Passenden Drehzahlsensor über die Nummer finden („Fan Control #2“ ↔ „Fan #2“)
+                    float rpm = float.NaN;
+                    var fan = hw.Sensors.FirstOrDefault(f => f.SensorType == LibreHardwareMonitor.Hardware.SensorType.Fan && f.Index == s.Index)
+                           ?? hw.Sensors.FirstOrDefault(f => f.SensorType == LibreHardwareMonitor.Hardware.SensorType.Fan && Num(f.Name) == Num(s.Name) && Num(s.Name) != null);
+                    if (fan?.Value != null) rpm = fan.Value.Value;
+                    string name = fan?.Name ?? s.Name.Replace(" Control", "");
+                    res.Add(new FanControlInfo { Id = s.Identifier.ToString(), Name = name, Hardware = root.Name, Gpu = gpu, Percent = s.Value ?? float.NaN, Rpm = rpm });
+                }
+                foreach (var sub in hw.SubHardware) Walk(root, sub);
+            }
+            foreach (var hw in pc.Hardware) Walk(hw, hw);
+            return res;
+        }
+        static string Num(string n) { var m = System.Text.RegularExpressions.Regex.Match(n ?? "", @"#?(\d+)\s*$"); return m.Success ? m.Groups[1].Value : null; }
+        public bool SetControl(string id, float? percent)
+        {
+            if (pc == null) return false;
+            LibreHardwareMonitor.Hardware.ISensor found = null;
+            void Walk(LibreHardwareMonitor.Hardware.IHardware hw)
+            {
+                foreach (var s in hw.Sensors) if (s.SensorType == LibreHardwareMonitor.Hardware.SensorType.Control && s.Identifier.ToString() == id) found = s;
+                foreach (var sub in hw.SubHardware) Walk(sub);
+            }
+            foreach (var hw in pc.Hardware) Walk(hw);
+            if (found?.Control == null) return false;
+            if (percent.HasValue) found.Control.SetSoftware(Math.Max(0, Math.Min(100, percent.Value))); else found.Control.SetDefault();
+            return true;
+        }
         public void Dispose() { try { SetFans(null); } catch { } try { pc?.Close(); } catch { } }
     }
 
@@ -178,7 +221,31 @@ namespace Corenook.Sensors
         public string Description => "Demo (simuliert)";
         public void Open() { }
         double boost, boostTarget;
-        public int SetFans(float? percent) { boostTarget = percent.HasValue ? percent.Value / 100.0 : 0; return 3; }
+        public int SetFans(float? percent) { boostTarget = percent.HasValue ? percent.Value / 100.0 : 0; lock (ctl) { ctl.Clear(); } return 3; }
+        readonly Dictionary<string, float> ctl = new Dictionary<string, float>();      // gesetzte Werte je Ausgang
+        readonly Dictionary<string, double> ctlNow = new Dictionary<string, double>();  // träge Drehzahl-Nachführung
+        static readonly (string id, string name, string hw, bool gpu)[] demoCtl =
+        {
+            ("demo/cpufan", "CPU Fan", "MSI MAG B650 TOMAHAWK WIFI", false),
+            ("demo/sys1", "System Fan #1", "MSI MAG B650 TOMAHAWK WIFI", false),
+            ("demo/gpu1", "GPU Fan 1", "NVIDIA GeForce RTX 4070", true),
+        };
+        readonly Dictionary<string, (float rpm, float pct)> lastFan = new Dictionary<string, (float, float)>();
+        public List<FanControlInfo> Controls(List<SensorReading> readings)
+        {
+            lock (lastFan) return demoCtl.Select(c => { lastFan.TryGetValue(c.id, out var v); return new FanControlInfo { Id = c.id, Name = c.name, Hardware = c.hw, Gpu = c.gpu, Rpm = v.rpm, Percent = v.pct }; }).ToList();
+        }
+        public bool SetControl(string id, float? percent) { lock (ctl) { if (percent.HasValue) ctl[id] = percent.Value; else ctl.Remove(id); } return true; }
+        double CtlFan(string id, double auto, double max, double min)
+        {
+            float set; bool has; lock (ctl) has = ctl.TryGetValue(id, out set);
+            double target = has ? (set <= 0 ? 0 : min + (max - min) * set / 100.0) : auto;
+            ctlNow.TryGetValue(id, out var cur); if (!ctlNow.ContainsKey(id)) cur = target;
+            cur += (target - cur) * 0.35; ctlNow[id] = cur;
+            float pct = has ? set : (float)Math.Max(0, Math.Min(100, (auto - min) / (max - min) * 100));
+            lock (lastFan) lastFan[id] = ((float)cur, pct);
+            return cur;
+        }
         public void Read(List<SensorReading> into)
         {
             t += 1;
@@ -217,11 +284,11 @@ namespace Corenook.Sensors
             Add(gpu, HwKind.Gpu, SKind.Power, "GPU Package", 14 + gload * 180);
             boost += (boostTarget - boost) * 0.45;
             double Fan(double normal, double max) => normal + (max - normal) * boost;
-            Add(gpu, HwKind.Gpu, SKind.Fan, "GPU Fan 1", Fan(gload > 0.3 ? 900 + gload * 900 : 0, 3050));
+            Add(gpu, HwKind.Gpu, SKind.Fan, "GPU Fan 1", CtlFan("demo/gpu1", Fan(gload > 0.3 ? 900 + gload * 900 : 0, 3050), 3050, 600));
             Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Temperature, "System", boardT);
             Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Temperature, "VRM MOS", boardT + 9 + load * 6);
-            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "CPU Fan", Fan(650 + load * 900, 2380));
-            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "System Fan #1", Fan(720, 1810));
+            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "CPU Fan", CtlFan("demo/cpufan", Fan(650 + load * 900, 2380), 2380, 400));
+            Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "System Fan #1", CtlFan("demo/sys1", Fan(720, 1810), 1810, 350));
             Add(board + " · Nuvoton NCT6687D", HwKind.Board, SKind.Fan, "System Fan #2", 0); // nicht angeschlossen
             Add(ssd, HwKind.Storage, SKind.Temperature, "Temperature", ssdT);
             Add(ssd, HwKind.Storage, SKind.Load, "Used Space", 61.4);
@@ -286,10 +353,25 @@ namespace Corenook.Sensors
         public System.Threading.Tasks.Task<int> SetFansAsync(float? percent)
         {
             var tcs = new System.Threading.Tasks.TaskCompletionSource<int>();
-            jobs.Enqueue(() => { try { tcs.TrySetResult(source.SetFans(percent)); } catch (Exception ex) { tcs.TrySetException(ex); } });
+            jobs.Enqueue(() =>
+            {
+                // Während ein fester Wert gilt (Lüftertest), pausiert die Lüfterkurve
+                Fans.Paused = percent.HasValue; Fans.Forget();
+                try { tcs.TrySetResult(source.SetFans(percent)); } catch (Exception ex) { tcs.TrySetException(ex); }
+            });
             wake.Set();
             return tcs.Task;
         }
+
+        /// <summary>Lüfterkurven-Regelung (null-Kurven = BIOS).</summary>
+        public readonly FanEngine Fans = new FanEngine();
+        /// <summary>Steuerbare Lüfterausgänge vom letzten Durchlauf.</summary>
+        public List<FanControlInfo> FanControls { get; private set; } = new List<FanControlInfo>();
+        /// <summary>Lüfterkurven setzen (null = Automatik/BIOS). Wirkt ab dem nächsten Messdurchlauf.</summary>
+        public void SetFanCurves(FanCurve cpu, FanCurve gpu) { Fans.CpuCurve = cpu; Fans.GpuCurve = gpu; Fans.LastError = null; wake.Set(); }
+        double lastFanStep;
+        /// <summary>Notfall (Absturz): Lüfter sofort zurück ans BIOS.</summary>
+        public void EmergencyRelease() { Fans.CpuCurve = null; Fans.GpuCurve = null; try { source.SetFans(null); } catch { } }
 
         public void ResetMinMax()
         {
@@ -303,6 +385,7 @@ namespace Corenook.Sensors
         {
             try { source.Open(); Log.Write("Sensorquelle geöffnet: " + source.Description); }
             catch (Exception ex) { Error = ex.Message; Log.Write("Sensoren konnten nicht geöffnet werden: " + ex); }
+            var sw0 = System.Diagnostics.Stopwatch.StartNew();
             while (running)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -320,7 +403,14 @@ namespace Corenook.Sensors
                 }
                 var row = Extract(list, out var names);
                 var now = DateTime.Now;
-                ui.Post(_ => Publish(now, list, row, names), null);
+                List<FanControlInfo> ctls = null;
+                if (Error == null)
+                {
+                    try { ctls = source.Controls(list); } catch (Exception ex) { Log.Write("Lüfterausgänge: " + ex.Message); }
+                    double secs = sw0.Elapsed.TotalSeconds; float dt = (float)Math.Min(3, Math.Max(0.2, secs - lastFanStep)); lastFanStep = secs;
+                    if (ctls != null) Fans.Step(source, ctls, row, dt);
+                }
+                ui.Post(_ => { if (ctls != null) FanControls = ctls; Publish(now, list, row, names); }, null);
                 int wait = Math.Max(200, Settings.Current.LiveIntervalMs - (int)sw.ElapsedMilliseconds);
                 wake.WaitOne(wait);
             }

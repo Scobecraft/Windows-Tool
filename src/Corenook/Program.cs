@@ -35,7 +35,7 @@ namespace Corenook
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += (s, e) => { Log.Write("Fehler: " + e.Exception); CrashReport.Save(e.Exception, false); };
-                AppDomain.CurrentDomain.UnhandledException += (s, e) => { Log.Write("Absturz: " + e.ExceptionObject); CrashReport.Save(e.ExceptionObject, true); };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => { App.Hub?.EmergencyRelease(); Log.Write("Absturz: " + e.ExceptionObject); CrashReport.Save(e.ExceptionObject, true); };
 
                 if (!demo) Legacy.MigrateData();
                 Settings.Load();
@@ -69,6 +69,12 @@ namespace Corenook
                 var pageArg = args.FirstOrDefault(x => x.StartsWith("--page="));
                 if (demo && pageArg != null && Enum.TryParse<Nav>(pageArg.Substring(7), true, out var startNav)) form.Shown += (o, e) => form.BeginInvoke(new Action(() => form.ShowPage(startNav)));
                 App.Hub.Start();
+                // Gespeicherte Lüfterkurve wieder aktivieren – nach einem Absturz zur Sicherheit nicht
+                if (Settings.Current.FanProfile > 0)
+                {
+                    if (CrashReport.Pending == null) Corenook.Sensors.FanSetup.Apply(App.Hub, (Corenook.Sensors.FanProfile)Settings.Current.FanProfile);
+                    else { Log.Write("Lüfterkurve nach Absturz nicht aktiviert"); Settings.Current.FanProfile = 0; }
+                }
                 form.Shown += (o, e) =>
                 {
                     Overlay.Apply();

@@ -832,6 +832,24 @@ namespace Corenook.UI
                 g.DrawLine(p, r.X + r.Width * 0.32f, r.Bottom - r.Height * 0.14f, r.X + r.Width * 0.68f, r.Bottom - r.Height * 0.14f);
             }
         }
+        public static void Camera(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var b = new RectangleF(r.X + r.Width * 0.1f, r.Y + r.Height * 0.28f, r.Width * 0.56f, r.Height * 0.44f);
+                using (var path = Theme.Round(b, r.Width * 0.08f)) g.DrawPath(p, path);
+                g.DrawLines(p, new[] { new PointF(b.Right + r.Width * 0.04f, r.Y + r.Height * 0.44f), new PointF(r.Right - r.Width * 0.1f, r.Y + r.Height * 0.32f), new PointF(r.Right - r.Width * 0.1f, r.Y + r.Height * 0.68f), new PointF(b.Right + r.Width * 0.04f, r.Y + r.Height * 0.56f) });
+            }
+        }
+        public static void Speaker(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                g.DrawPolygon(p, new[] { new PointF(r.X + r.Width * 0.14f, r.Y + r.Height * 0.38f), new PointF(r.X + r.Width * 0.3f, r.Y + r.Height * 0.38f), new PointF(r.X + r.Width * 0.5f, r.Y + r.Height * 0.2f), new PointF(r.X + r.Width * 0.5f, r.Y + r.Height * 0.8f), new PointF(r.X + r.Width * 0.3f, r.Y + r.Height * 0.62f), new PointF(r.X + r.Width * 0.14f, r.Y + r.Height * 0.62f) });
+                g.DrawArc(p, r.X + r.Width * 0.42f, r.Y + r.Height * 0.34f, r.Width * 0.24f, r.Height * 0.32f, -50, 100);
+                g.DrawArc(p, r.X + r.Width * 0.38f, r.Y + r.Height * 0.2f, r.Width * 0.44f, r.Height * 0.6f, -50, 100);
+            }
+        }
         public static void Keyboard(Graphics g, RectangleF r, Color c)
         {
             using (var p = P(c, W(r)))

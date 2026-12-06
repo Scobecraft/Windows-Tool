@@ -105,6 +105,8 @@ namespace Corenook.UI
             factories[Nav.Space] = () => new SpacePage();
             factories[Nav.Security] = () => new SecurityPage();
             factories[Nav.Repair] = () => new RepairPage();
+            factories[Nav.Fans] = () => new FansPage();
+            factories[Nav.Tests] = () => new TestsPage();
             Get(Nav.Overview); Get(Nav.LongTest); Get(Nav.History);
             ShowPage(Nav.Overview);
 
@@ -587,7 +589,7 @@ namespace Corenook.UI
         {
             (Nav.Overview, "Übersicht", Icons.Thermo, "Überwachen", 0),
             (Nav.Sensors, "Sensoren", Icons.Sensors, "Überwachen", 1),
-            (Nav.Fans, "Lüfter", Icons.Fan, "Überwachen", 2),
+            (Nav.Fans, "Lüfter", Icons.Fan, "Überwachen", 1),
             (Nav.LongTest, "Langzeittest", Icons.Clock, "Überwachen", 0),
             (Nav.Benchmark, "Benchmark", Icons.Speed, "Überwachen", 1),
             (Nav.History, "Verlauf", Icons.Chart, "Überwachen", 1),
