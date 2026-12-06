@@ -73,6 +73,15 @@ Prüfen: `curl -s "http://localhost/tempy/check.php?v=1.0.0"` muss die aktuelle 
 Die Datei `tools/alte-adresse.htaccess` reicht Update-Prüfung, Feedback und Downloads der alten Adresse intern an `/corenook` weiter und leitet Browser dorthin um. Feedback, Statistik, Passwort und hochgeladene Versionen ziehen mit `data/` und `files/` einfach mit um.
 Alte Installationen bekommen so das Update auf Corenook; das Setup übernimmt dabei Einstellungen und Langzeittests und entfernt die alte Installation.
 
+### Download-Seite unter der Hauptadresse
+Die Dateien bleiben in `/var/www/html/corenook`. Damit `https://wintool.scobecraft.pro/` die Download-Seite
+und `https://wintool.scobecraft.pro/admin` den Admin zeigt (Update-Prüfung und Downloads laufen weiter über `/corenook`):
+
+```bash
+curl -sL https://raw.githubusercontent.com/Scobecraft/Windows-Tool/main/tools/startseite.htaccess -o /var/www/html/.htaccess
+mv /var/www/html/index.html /var/www/html/index.html.bak
+```
+
 ## 2. Cloudflare-Tunnel
 
 Im Cloudflare-Dashboard beim Tunnel → **Veröffentlichte Anwendung hinzufügen** (ältere Oberfläche: Public Hostname → Add):
@@ -85,14 +94,14 @@ Im Cloudflare-Dashboard beim Tunnel → **Veröffentlichte Anwendung hinzufügen
 | Service-URL | `http://192.168.178.69:80` *(oder `http://localhost:80`, wenn cloudflared im selben Container läuft)* |
 
 Wichtig: Die Service-URL beginnt mit **`http://`** (nicht https – die Verschlüsselung macht Cloudflare) und enthält **keinen Pfad** wie `/corenook/admin.php`.
-Der Pfad kommt automatisch aus der Adresse: `https://wintool.scobecraft.pro/corenook/admin.php` → `http://192.168.178.69/corenook/admin.php`.
+Der Pfad kommt automatisch aus der Adresse: `https://wintool.scobecraft.pro/admin` → `http://192.168.178.69/admin`.
 
 HTTPS übernimmt Cloudflare. Der Server erkennt das über `X-Forwarded-Proto`; der Server-Check zeigt dann HTTPS ✓.
 Optional: `admin.php` mit **Cloudflare Access** (E-Mail-Code) zusätzlich schützen. Nicht `check.php`, `feedback.php`, `api.php` oder `files/` schützen – die braucht Corenook bzw. GitHub.
 
 ## 3. Passwort festlegen
 
-1. Öffne `https://wintool.scobecraft.pro/corenook/admin.php`. Beim ersten Aufruf entsteht die Datei `data/setup-code.txt`.
+1. Öffne `https://wintool.scobecraft.pro/admin`. Beim ersten Aufruf entsteht die Datei `data/setup-code.txt`.
 2. Code aus der Datei abschreiben (`cat /var/www/html/corenook/data/setup-code.txt`) und zusammen mit einem neuen Passwort (mindestens 10 Zeichen) eingeben.
 3. Unter **Einstellungen → Server-Check** prüfen: HTTPS, Schreibrechte, Upload-Grenze.
 

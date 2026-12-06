@@ -1,0 +1,13 @@
+# Gehört nach /var/www/html/.htaccess (Hauptordner des Webservers).
+# Die Dateien bleiben in /var/www/html/corenook – diese Regeln zeigen sie unter kürzeren Adressen:
+#   https://wintool.scobecraft.pro/        → Download-Seite
+#   https://wintool.scobecraft.pro/admin   → Admin-Bereich
+RewriteEngine On
+RewriteRule ^admin/$ /admin [R=301,L]
+RewriteRule ^admin$ corenook/admin.php [L]
+RewriteRule ^$ corenook/index.php [L]
+# Bilder, Logo und rechtliche Seiten der Download-Seite aus /corenook holen
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/corenook/$1 -f
+RewriteRule ^(.+)$ corenook/$1 [L]

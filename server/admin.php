@@ -18,7 +18,8 @@ $msg = ''; $err = '';
 function csrf(): string { if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16)); return $_SESSION['csrf']; }
 function csrf_ok(): bool { return isset($_POST['csrf']) && is_string($_POST['csrf']) && hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf']); }
 function logged_in(): bool { return !empty($_SESSION['admin']) && ($_SESSION['ua'] ?? '') === ($_SERVER['HTTP_USER_AGENT'] ?? ''); }
-function redirect(string $q = ''): void { header('Location: admin.php' . ($q !== '' ? '?' . $q : '')); exit; }
+// Zurück zur gerade benutzten Adresse (/admin oder /corenook/admin.php)
+function redirect(string $q = ''): void { $self = strtok((string)($_SERVER['REQUEST_URI'] ?? ''), '?'); if ($self === false || $self === '' || str_ends_with($self, '/')) $self = 'admin.php'; header('Location: ' . $self . ($q !== '' ? '?' . $q : '')); exit; }
 function flash(string $m, bool $error = false): void { $_SESSION['flash'] = [$m, $error]; }
 
 // ---- Fehlversuche begrenzen ----
@@ -417,7 +418,7 @@ function server_checks(): array
         ['PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.0', '>='), 'Mindestens PHP 8.0'],
         ['HTTPS', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'),
             preg_match('/^(\d+\.\d+\.\d+\.\d+|localhost)(:\d+)?$/', (string)($_SERVER['HTTP_HOST'] ?? ''))
-                ? 'Du hast den Admin über die lokale Adresse geöffnet – das ist ok. Über https://wintool.scobecraft.pro/corenook/admin.php steht hier ein Haken.'
+                ? 'Du hast den Admin über die lokale Adresse geöffnet – das ist ok. Über https://wintool.scobecraft.pro/admin steht hier ein Haken.'
                 : 'Corenook lädt Updates nur verschlüsselt sicher – bitte HTTPS aktivieren'],
         ['Ordner data/ beschreibbar', is_writable(CORENOOK_DATA_DIR), 'Für Feedback und Einstellungen'],
         ['Ordner files/ beschreibbar', is_dir(CORENOOK_FILES_DIR) && is_writable(CORENOOK_FILES_DIR), 'Für hochgeladene Setups'],
