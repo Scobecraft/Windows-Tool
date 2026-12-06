@@ -15,6 +15,7 @@ Corenook ist fest mit **https://wintool.scobecraft.pro/corenook** verbunden – 
 | `bench.php` | Nimmt Benchmark-Ergebnisse entgegen, wenn jemand in Corenook auf „Ergebnis hochladen“ klickt (und entfernt sie wieder). |
 | `benchmarks.php` | Öffentliche Rangliste der hochgeladenen Benchmarks (Link „Rangliste“ oben auf der Webseite). |
 | `api.php` | Automatisches Hochladen neuer Versionen (z. B. aus GitHub Actions) mit Deploy-Schlüssel. |
+| `sync.php` | Holt Server-Dateien und neue Versionen selbst von GitHub (per Cron oder Knopf im Admin). |
 | `admin.php` | Verwaltung: Updates, Statistik, Benchmarks, Feedback, Server-Auslastung live (CPU, RAM, Festplatte), Einstellungen. Passwortgeschützt. |
 | `index.php` | Öffentliche Webseite mit Funktionen, Screenshots und Download (`index.php?dl=1` lädt das aktuelle Setup und zählt mit). |
 | `legal.php` | Impressum, Datenschutzerklärung und Nutzungsbedingungen. Die Kontaktdaten trägst du in `admin.php` ein. |
@@ -71,7 +72,7 @@ systemctl restart apache2
 
 Prüfen: `curl -s "http://localhost/tempy/check.php?v=1.0.0"` muss die aktuelle Version als JSON liefern.
 
-**Spätere Server-Updates:** Die Zeile mit `curl … | tar xz` und dann `cp -r /root/Windows-Tool-main/server/. /var/www/html/corenook/` ausführen. `data/` und `files/` bleiben dabei erhalten.
+**Spätere Server-Updates:** Mit `sync.php` (Abschnitt 5, „Automatisch von GitHub“) passiert das von selbst. Ohne: die Zeile mit `curl … | tar xz` und dann `cp -r /root/Windows-Tool-main/server/. /var/www/html/corenook/` ausführen. `data/` und `files/` bleiben dabei erhalten.
 
 Die Datei `tools/alte-adresse.htaccess` reicht Update-Prüfung, Feedback und Downloads der alten Adresse intern an `/corenook` weiter und leitet Browser dorthin um. Feedback, Statistik, Passwort und hochgeladene Versionen ziehen mit `data/` und `files/` einfach mit um.
 Alte Installationen bekommen so das Update auf Corenook; das Setup übernimmt dabei Einstellungen und Langzeittests und entfernt die alte Installation.
@@ -114,6 +115,25 @@ Unter **Einstellungen → Rechtliches & Kontakt** trägst du Name, Anschrift und
 Die Texte beschreiben genau, was Server und Programm verarbeiten. Sie sind eine sorgfältige Vorlage, aber keine Rechtsberatung – lies sie einmal durch. Eigene Ergänzungen kannst du dort je Seite als zusätzlichen Text eintragen.
 
 ## 5. Ein Update veröffentlichen
+
+### Automatisch von GitHub (empfohlen – kein Hochladen mehr)
+
+Der Server holt sich alle 10 Minuten selbst von GitHub:
+- **Server-Dateien** aus `server/` (Branch `main`). Nie angefasst werden `config.php`, `data/`, `files/` und `latest*.json`. Jede Datei wird über ihre Git-Prüfsumme geprüft, und PHP-Dateien werden vorher auf Syntaxfehler getestet. Erst wenn alles passt, wird alles auf einmal ausgetauscht.
+- **Neue Versionen** aus dem neuesten GitHub-Release: `Corenook-Setup-x.y.z.exe` (Pre-release → Beta), dazu macOS, Linux und Windows ohne Installation.
+
+Einmalig einrichten (als root auf dem Server):
+```bash
+apt install -y php-curl php-zip
+cd /var/www/html/corenook && curl -sfLO https://raw.githubusercontent.com/Scobecraft/Windows-Tool/main/server/sync.php && chown www-data:www-data sync.php
+chown -R www-data:www-data /var/www/html/corenook
+sudo -u www-data php /var/www/html/corenook/sync.php
+echo '*/10 * * * * www-data php /var/www/html/corenook/sync.php -q' > /etc/cron.d/corenook
+```
+Der erste Aufruf holt sofort alles Neue. Danach läuft es von selbst. Status, Protokoll und den Knopf **Jetzt von GitHub holen** gibt es in `admin.php` unter Updates.
+Abschalten: `rm /etc/cron.d/corenook`. Bei einem eigenen Fork in `config.php` `const CORENOOK_GITHUB_REPO = 'name/repo';` eintragen.
+
+### Von Hand
 
 **Von Hand:** Version in `src/Corenook/Corenook.csproj` erhöhen, Neuerungen in `src/Corenook/changelog.txt` eintragen, `./build.sh` ausführen und in `admin.php` unter **Updates → Neue Version hochladen** die Datei aus `dist/` hochladen. Kanal wählen (Stabil oder Beta).
 

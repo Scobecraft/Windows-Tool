@@ -133,6 +133,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         [$ok, $m] = add_release($f['tmp_name'], (string)$f['name'], trim((string)($_POST['version'] ?? '')), (string)($_POST['notes'] ?? ''), (string)($_POST['channel'] ?? 'stable'), !empty($_POST['publish']) ? 'yes' : 'no');
         flash($m, !$ok); redirect('tab=updates');
     }
+    if ($a === 'sync') {
+        require_once __DIR__ . '/sync.php';
+        @set_time_limit(600);
+        [$ok, $ms] = sync_run(false);
+        flash($ms ? implode(' · ', $ms) : 'Alles aktuell – auf GitHub gibt es nichts Neues.', !$ok); redirect('tab=updates');
+    }
     if ($a === 'upload-platform') {
         $f = $_FILES['package'] ?? null; $pl = (string)($_POST['platform'] ?? '');
         if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) { flash('Bitte eine Paket-Datei auswählen (oder sie ist größer, als PHP erlaubt).', true); redirect('tab=updates'); }
@@ -254,6 +260,15 @@ page_head('Verwaltung');
     <p class="muted small">Corenook fragt <code><?= corenook_h(corenook_base_url()) ?>/check.php</code> ab. Wer in Corenook unter Einstellungen → Updates den Kanal „Beta“ wählt, bekommt die neuere von Beta und Stabil.</p>
   </section>
 
+  <?php $sy = is_file(corenook_data() . '/sync.json') ? (json_decode((string)file_get_contents(corenook_data() . '/sync.json'), true) ?: []) : []; ?>
+  <section class="card">
+    <h2>Automatisch von GitHub <span class="muted small">Server-Dateien und neue Versionen</span></h2>
+    <p class="muted">Der Server holt sich neue Server-Dateien und das neueste GitHub-Release selbst – Hochladen ist dann nicht mehr nötig.
+      Letzter Abgleich: <b><?= !empty($sy['last']) ? corenook_h(date('d.m.Y H:i', strtotime((string)$sy['last']))) . (empty($sy['ok']) ? ' ⚠️' : ' ✅') : 'noch nie' ?></b><?= !empty($sy['commit']) ? ' · Stand <code>' . corenook_h(substr((string)$sy['commit'], 0, 7)) . '</code>' : '' ?></p>
+    <?php if (empty($sy['last']) || strtotime((string)$sy['last']) < time() - 3600): ?><p class="muted small">Für den automatischen Abgleich alle 10 Minuten einmal auf dem Server ausführen (siehe README):<br><code>echo '*/10 * * * * www-data php <?= corenook_h(__DIR__) ?>/sync.php -q' | sudo tee /etc/cron.d/corenook</code></p><?php endif; ?>
+    <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf() ?>"><button class="btn small" name="action" value="sync">Jetzt von GitHub holen</button></form>
+    <?php if (!empty($sy['log'])): ?><table><?php foreach (array_slice($sy['log'], 0, 5) as $l): ?><tr><td class="muted small" style="white-space:nowrap"><?= corenook_h(date('d.m. H:i', strtotime((string)$l['t']))) ?></td><td class="small"><?= corenook_h((string)$l['m']) ?></td></tr><?php endforeach; ?></table><?php endif; ?>
+  </section>
   <section class="card">
     <h2>Neue Version hochladen</h2>
     <form method="post" enctype="multipart/form-data" class="grid">

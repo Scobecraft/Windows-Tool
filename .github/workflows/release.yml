@@ -66,7 +66,19 @@ jobs:
           python3 tools/changelog-notes.py "$VERSION" > notes.txt
           echo "Corenook $VERSION · Kanal $CHANNEL"; cat notes.txt
 
+      - name: Schon fertig veröffentlicht?
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Wurde das Release samt Setup schon von Hand angelegt, nichts neu bauen (der Server holt es sich per sync.php)
+          V="${{ steps.meta.outputs.version }}"
+          if curl -sf -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/releases/tags/${GITHUB_REF_NAME}" | grep -q "\"Corenook-Setup-$V.exe\""; then
+            echo "Release $GITHUB_REF_NAME hat schon ein Setup – übersprungen."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Bauen (und signieren)
+        if: steps.exists.outputs.skip != 'true'
         env:
           CORENOOK_VERSION: ${{ steps.meta.outputs.version }}
           CORENOOK_SIGN_PFX_BASE64: ${{ secrets.CORENOOK_SIGN_PFX_BASE64 }}
@@ -74,6 +86,7 @@ jobs:
         run: ./build.sh
 
       - name: Setup als Artefakt speichern
+        if: steps.exists.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Corenook-Setup-${{ steps.meta.outputs.version }}
@@ -82,7 +95,7 @@ jobs:
             dist/Corenook-${{ steps.meta.outputs.version }}-*
 
       - name: GitHub-Release anlegen
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && steps.exists.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: Corenook ${{ steps.meta.outputs.version }}${{ steps.meta.outputs.channel == 'beta' && ' (Beta)' || '' }}
@@ -93,6 +106,7 @@ jobs:
             dist/Corenook-${{ steps.meta.outputs.version }}-*
 
       - name: Auf dem Corenook-Server veröffentlichen
+        if: steps.exists.outputs.skip != 'true'
         env:
           DEPLOY_KEY: ${{ secrets.CORENOOK_DEPLOY_KEY }}
         run: |

@@ -1,10 +1,10 @@
 # Keine Verzeichnisauflistung, interne Dateien nicht direkt abrufbar
 Options -Indexes
-<FilesMatch "^(config|lib|site)\.php$">
+<FilesMatch "^(config|lib|site|sync)\.php$">
   Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>
-  <FilesMatch "^latest(-beta)?\.json$">
+  <FilesMatch "^latest(-[a-z]+)?\.json$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
