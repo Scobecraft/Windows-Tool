@@ -340,6 +340,9 @@ namespace Corenook.Online
                     ["os"] = OsName(), ["version"] = AppInfo.Version,
                 };
                 foreach (var k in Kinds) { var v = Value(ini, k); if (!float.IsNaN(v)) f[k.key] = v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); }
+                // Für die Detailansicht auf der Webseite: Höchstwerte während des Laufs (Temperaturen, Takt, Leistung)
+                foreach (var (fk, m) in new[] { ("t_cpu", Corenook.Sensors.Metric.CpuTemp), ("t_gpu", Corenook.Sensors.Metric.GpuTemp), ("clk_cpu", Corenook.Sensors.Metric.CpuClock), ("p_cpu", Corenook.Sensors.Metric.CpuPower), ("p_gpu", Corenook.Sensors.Metric.GpuPower) })
+                { var v = s.MaxOf(m); if (!float.IsNaN(v) && v > 0) f[fk] = v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
                 using (var c = Server.Http(TimeSpan.FromSeconds(30)))
                 {
                     var resp = await c.PostAsync(Server.Url + "/bench.php", new FormUrlEncodedContent(f), ct);

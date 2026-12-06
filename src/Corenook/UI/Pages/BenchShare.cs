@@ -53,7 +53,7 @@ namespace Corenook.UI.Pages
             {
                 Heading = "Mit anderen vergleichen";
                 Text2 = "Lade dein Ergebnis auf die Corenook-Webseite hoch und sieh, wo dein PC im Vergleich zu anderen steht. "
-                      + "Übertragen werden nur die Punkte, die Modelle von Prozessor und Grafikkarte, die Größe des Arbeitsspeichers und die Windows-Version. "
+                      + "Übertragen werden nur die Punkte, die Modelle von Prozessor und Grafikkarte, die Größe des Arbeitsspeichers, die Windows-Version sowie Höchsttemperatur, Takt und Leistung während des Tests. "
                       + "Ein Name ist freiwillig – ohne Namen erscheinst du als „Anonym“.";
                 upload.Text = busy ? "Wird hochgeladen …" : "Ergebnis hochladen"; upload.Icon = Icons.Download;
                 upload.Visible = true; remove.Visible = false;

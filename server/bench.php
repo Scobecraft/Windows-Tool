@@ -80,6 +80,10 @@ if (!$scores) bfail(400, 'Das Ergebnis enthält keine Werte.');
 if ($entry['cpu'] === '') bfail(400, 'Der Prozessor fehlt.');
 
 $entry['scores'] = $scores;
+// Höchstwerte während des Laufs (optional, für die Detailansicht)
+$extra = [];
+foreach (['t_cpu' => 150, 't_gpu' => 150, 'clk_cpu' => 10000, 'p_cpu' => 2000, 'p_gpu' => 2000] as $xk => $xmax) { $v = bnum($xk, $xmax); if ($v !== null) $extra[$xk] = round($v, 1); }
+if ($extra) $entry['extra'] = $extra;
 $entry['time'] = date('c');
 $entry['key'] = $keyHash;
 

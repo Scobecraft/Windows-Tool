@@ -46,75 +46,87 @@ function site_head(string $title, string $desc, bool $home = false): void
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?= corenook_h($title) ?></title>
 <meta name="description" content="<?= corenook_h($desc) ?>">
-<meta name="theme-color" content="#05070d">
+<meta name="theme-color" content="#f4f2ee">
 <link rel="icon" href="corenook.png">
 <script>document.documentElement.className='js'</script>
 <style>
+/* Corenook – helles „Datenblatt“-Design: Papier, Tinte, Messwerte in Monospace, Blau als Signalfarbe */
 :root{
-  --bg:#05070d; --bg2:#0a0e18; --card:#0f1522; --card2:#151d2e; --line:rgba(255,255,255,.08);
-  --text:#f2f5fa; --muted:#93a0b5; --blue:#2b8cf0; --cyan:#3fd0ff; --green:#31d17c; --red:#ff5a4e;
-  --grad:linear-gradient(135deg,#1f6fe5 0%,#3fc3ff 100%);
+  --bg:#f4f2ee; --bg2:#ebe8e2; --card:#ffffff; --card2:#fbfaf7; --line:rgba(18,20,24,.11); --line2:rgba(18,20,24,.2);
+  --text:#121418; --text2:#2e333b; --muted:#646a75; --ink:#121418; --ink2:#1c2027;
+  --blue:#1f63d6; --link:#1a5cc8; --cyan:#1f63d6; --green:#13915a; --red:#d6452f; --heat:#ff6a3d;
+  --grad:linear-gradient(90deg,#1f63d6,#3aa0ff);
+  --mono:ui-monospace,"JetBrains Mono","Cascadia Mono","SF Mono",Consolas,monospace;
+  --radius:14px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}img{display:block;max-width:100%}
-.wrap{width:min(1140px,100% - 40px);margin:0 auto}
+.wrap{width:min(1180px,100% - 40px);margin:0 auto}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 
-nav{position:fixed;inset:0 0 auto 0;z-index:30;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);background:rgba(5,7,13,.68);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;height:64px;gap:28px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.3px;text-decoration:none}
-.brand img{width:30px;height:30px;border-radius:8px}
-nav .links{display:flex;align-items:center;gap:26px;margin-left:auto;font-size:14.5px;color:var(--muted)}
+nav{position:sticky;top:0;z-index:30;background:rgba(244,242,238,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;height:62px;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:17px;letter-spacing:-.2px;text-decoration:none}
+.brand img{width:28px;height:28px;border-radius:7px}
+.brand small{font:500 11.5px var(--mono);color:var(--muted);border:1px solid var(--line2);border-radius:6px;padding:1px 6px;margin-left:2px}
+nav .links{display:flex;align-items:center;gap:24px;margin-left:auto;font-size:14.5px;color:var(--muted)}
 nav .links a{text-decoration:none;transition:color .2s}nav .links a:hover{color:var(--text)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:15px;color:#fff;background:var(--grad);padding:12px 26px;border-radius:999px;text-decoration:none;transition:transform .15s,box-shadow .25s,filter .2s;box-shadow:0 8px 30px rgba(43,140,240,.35)}
-.btn:hover{transform:translateY(-1px);filter:brightness(1.08);box-shadow:0 12px 36px rgba(43,140,240,.5)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--ink);cursor:pointer;font:inherit;font-weight:650;font-size:15px;color:#fff;background:var(--ink);padding:12px 22px;border-radius:10px;text-decoration:none;transition:transform .15s,background .2s,box-shadow .2s}
+.btn:hover{background:#000;box-shadow:0 8px 24px -10px rgba(18,20,24,.6);transform:translateY(-1px)}
 .btn:active{transform:scale(.98)}
-.btn.ghost{background:rgba(255,255,255,.07);box-shadow:none;border:1px solid var(--line)}
-.btn.small{padding:8px 18px;font-size:14px}
+.btn.blue{background:var(--blue);border-color:var(--blue)}.btn.blue:hover{background:#174fb0}
+.btn.ghost{background:transparent;color:var(--text);border-color:var(--line2)}
+.btn.ghost:hover{background:var(--card);box-shadow:none}
+.btn.small{padding:8px 16px;font-size:14px;border-radius:9px}
 nav .links a.btn{color:#fff}
 .btn svg{width:18px;height:18px}
 @media(max-width:760px){nav .links a:not(.btn){display:none}}
 
-section{padding:100px 0}
-.eyebrow{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:12px}
-h1{font-size:clamp(42px,7.2vw,80px);line-height:1.03;letter-spacing:-2.4px;font-weight:800}
-h1 span,h2 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-h2{font-size:clamp(30px,4.6vw,48px);line-height:1.1;letter-spacing:-1.4px;font-weight:800}
-.sub{color:var(--muted);max-width:640px;margin-top:16px;font-size:17.5px}
-.center{text-align:center}.center .sub{margin-inline:auto}
+section{padding:110px 0}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font:600 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--blue)}
+h1{font-size:clamp(44px,7vw,86px);line-height:.98;letter-spacing:-.045em;font-weight:800}
+h2{font-size:clamp(32px,4.4vw,54px);line-height:1.04;letter-spacing:-.035em;font-weight:800}
+h1 span,h2 span{color:var(--blue)}
+h1 em,h2 em{font-style:normal;color:var(--muted)}
+.sub{color:var(--muted);max-width:620px;margin-top:18px;font-size:18px}
+.center{text-align:center}.center .sub{margin-inline:auto}.center .eyebrow{justify-content:center}
+.mono{font-family:var(--mono)}
 
 /* Einblenden beim Scrollen */
-.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
 .js .reveal.in{opacity:1;transform:none}
-.reveal.d1{transition-delay:.08s}.reveal.d2{transition-delay:.16s}.reveal.d3{transition-delay:.24s}
+.reveal.d1{transition-delay:.07s}.reveal.d2{transition-delay:.14s}.reveal.d3{transition-delay:.21s}
 
-footer{border-top:1px solid var(--line);padding:40px 0 50px;color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line);padding:36px 0 46px;color:var(--muted);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px 30px;align-items:center}
 footer .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-left:auto}
 footer a{text-decoration:none}footer a:hover{color:var(--text)}
+footer .fb{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--text)}
+footer .fb img{width:22px;height:22px;border-radius:6px}
 
 /* Rechtliche Seiten */
-.legal{padding:130px 0 80px}
+.legal{padding:80px 0 80px}
 .legal .wrap{max-width:820px}
-.legal h1{font-size:clamp(34px,5vw,52px);letter-spacing:-1.5px;margin-bottom:10px}
-.legal .stand{color:var(--muted);font-size:14px;margin-bottom:34px}
-.legal h2{font-size:22px;letter-spacing:-.4px;margin:36px 0 10px;font-weight:700}
+.legal h1{font-size:clamp(34px,5vw,52px);margin-bottom:10px}
+.legal .stand{color:var(--muted);font:13.5px var(--mono);margin-bottom:34px}
+.legal h2{font-size:22px;letter-spacing:-.4px;margin:36px 0 10px;font-weight:750}
 .legal h3{font-size:17px;margin:22px 0 6px}
-.legal p,.legal li{color:#c6cfdc;font-size:16px}
+.legal p,.legal li{color:var(--text2);font-size:16px}
 .legal p+p{margin-top:10px}
 .legal ul{margin:8px 0 0 22px;display:grid;gap:6px}
-.legal .box{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:22px 26px;margin-top:12px}
-.legal .warn{border-color:rgba(255,179,64,.45);color:#ffd59a}
-.legal a{color:#8fd3ff}
+.legal .box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-top:12px}
+.legal .warn{border-color:rgba(214,138,0,.45);background:#fff8ea;color:#6b4a00}
+.legal a{color:var(--link)}
 </style></head><body>
 <nav><div class="wrap">
-  <a class="brand" href="<?= $home ? '#top' : 'index.php' ?>"><img src="corenook.png" alt="">Corenook</a>
+  <a class="brand" href="<?= $home ? '#top' : 'index.php' ?>"><img src="corenook.png" alt="">Corenook<?php $lv = latest('stable'); if ($lv && !empty($lv['version'])): ?><small><?= corenook_h($lv['version']) ?></small><?php endif; ?></a>
   <div class="links">
     <a href="<?= $base ?>#funktionen">Funktionen</a>
     <a href="<?= $base ?>#privat">Privatsphäre</a>
-    <a href="<?= $base ?>#start">Erste Schritte</a>
+    <a href="<?= $base ?>#start">So geht's</a>
     <a href="benchmarks.php">Rangliste</a>
     <a class="btn small" href="<?= $base ?>#download">Herunterladen</a>
   </div>
@@ -124,6 +136,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
 function site_foot(): void
 { ?>
 <footer><div class="wrap">
+  <span class="fb"><img src="corenook.png" alt="">Corenook</span>
   <span>Windows, macOS und Linux · kostenlos · Nutzung auf eigene Verantwortung</span>
   <div class="links">
     <a href="legal.php?p=impressum">Impressum</a>

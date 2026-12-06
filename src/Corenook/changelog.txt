@@ -5,6 +5,8 @@
 - Behoben: Die Sensoren-Liste zuckte, wenn man am Ende weiterscrollte
 - Behoben: Beim Benchmark-Hochladen flackerte der Bereich um das Namensfeld, wenn man mit der Maus darüberfuhr
 - „Werkzeuge“ hat in der Seitenleiste ein neues Symbol (Werkzeugkasten)
+- Benchmark-Vergleich: Ergebnisse anderer lassen sich jetzt anklicken und genau ansehen – Platz je Test, Hardware und Höchstwerte während des Tests; beim Hochladen werden dafür zusätzlich höchste Temperaturen, Takt und Leistung mitgeschickt
+- Neue Download-Webseite in hellem Design
 
 ## 2.4.0 (2026-12-06)
 - Neu: Corenook für macOS (Apple Silicon und Intel) und Linux – mit Sensoren, Auslastung, Akku, PC-Info, Laufwerken, Aufräumen, Netzwerk, Speedtest, Benchmark, Feedback und Updates im gleichen Design
