@@ -169,6 +169,27 @@ function sync_asset(array $a, callable $add): string
     finally { if (is_file($tmp)) @unlink($tmp); }
 }
 
+/** Fehlt bei einer veröffentlichten Version das Setup-ZIP (z. B. ohne php-zip hochgeladen), wird es nachgeholt. */
+function sync_ensure_zip(): array
+{
+    if (!class_exists('ZipArchive') || !function_exists('setup_zip')) return [];
+    $msgs = []; $rels = releases(); $changed = false;
+    foreach (array_keys(CORENOOK_CHANNELS) as $ch)
+    {
+        $cur = latest($ch);
+        if (!$cur || !empty($cur['zip'])) continue;
+        $i = array_search($cur['version'], array_column($rels, 'version'), true);
+        if ($i === false || !is_file(CORENOOK_FILES_DIR . '/' . $rels[$i]['file'])) continue;
+        $zip = setup_zip(CORENOOK_FILES_DIR . '/' . $rels[$i]['file'], (string)$rels[$i]['version']);
+        if ($zip === '') continue;
+        $rels[$i]['zip'] = $zip; $changed = true;
+        publish($rels[$i], $ch);
+        $msgs[] = "ZIP für Version {$cur['version']} erstellt";
+    }
+    if ($changed) save_releases($rels);
+    return $msgs;
+}
+
 /** Führt den Abgleich aus (mit Sperre gegen doppelte Läufe). Gibt [ok, Meldungen] zurück. */
 function sync_run(bool $lint = false): array
 {
@@ -179,7 +200,7 @@ function sync_run(bool $lint = false): array
     {
         try { $ch = sync_code($st, $lint); if ($ch) $msgs[] = 'Server-Dateien aktualisiert: ' . implode(', ', $ch); }
         catch (Throwable $e) { $ok = false; $msgs[] = 'Server-Dateien: ' . $e->getMessage(); }
-        try { $msgs = array_merge($msgs, sync_releases()); }
+        try { $msgs = array_merge($msgs, sync_releases(), sync_ensure_zip()); }
         catch (Throwable $e) { $ok = false; $msgs[] = 'Versionen: ' . $e->getMessage(); }
     }
     finally
