@@ -65,8 +65,9 @@ namespace Corenook.UI.Pages
             var col = float.IsNaN(Score) ? Theme.Text3 : v >= 85 ? Theme.Good : v >= 65 ? Theme.Warn : Theme.Critical;
             using (var pen = new Pen(Theme.Surface3, S(12)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round }) g.DrawArc(pen, RectangleF.Inflate(ring, -S(6), -S(6)), 135, 270);
             if (v > 0.5f) using (var pen = new Pen(col, S(12)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round }) g.DrawArc(pen, RectangleF.Inflate(ring, -S(6), -S(6)), 135, 270 * v / 100f);
-            Theme.DrawText(g, float.IsNaN(Score) ? "–" : ((int)Math.Round(v)).ToString(), Theme.Font(38, true), Theme.Text, new RectangleF(ring.X, ring.Y + S(36), ring.Width, S(54)), StringAlignment.Center);
-            Theme.DrawText(g, ScoreLabel, Theme.Font(12.5f, true), float.IsNaN(Score) ? Theme.Text3 : col, new RectangleF(ring.X, ring.Y + S(92), ring.Width, S(20)), StringAlignment.Center);
+            Theme.DrawText(g, float.IsNaN(Score) ? "–" : ((int)Math.Round(v)).ToString(), Theme.Font(38, true), Theme.Text, new RectangleF(ring.X, ring.Y + S(44), ring.Width, S(54)), StringAlignment.Center);
+            var lf = Theme.Font(12.5f, true); if (Theme.Measure(g, ScoreLabel ?? "", lf).Width > ring.Width - S(64)) lf = Theme.Font(10.5f, true);
+            Theme.DrawText(g, ScoreLabel, lf, float.IsNaN(Score) ? Theme.Text3 : col, new RectangleF(ring.X + S(10), ring.Y + S(108), ring.Width - S(20), S(20)), StringAlignment.Center);
             float x = r.X + TextX, w = r.Width - TextX - p;
             Theme.DrawText(g, Heading, Theme.Font(20, true), Theme.Text, new RectangleF(x, r.Y + p - S(2), w, S(34)));
             Theme.Paragraphs(g, Body, Theme.Font(13.5f), Theme.Text2, new RectangleF(x, r.Y + p + S(40), w, S(300)));

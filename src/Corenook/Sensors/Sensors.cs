@@ -343,6 +343,14 @@ namespace Corenook.Sensors
 
         public void Start()
         {
+            // Demo: Verlauf der letzten 10 Minuten vorbelegen, damit Diagramme nicht leer starten
+            if (IsDemo)
+                try
+                {
+                    var pre = new DemoSource(); var now0 = DateTime.Now;
+                    for (int i = 600; i > 0; i--) { var l = new List<SensorReading>(); pre.Read(l); var r = Extract(l, out _); Live.Add(now0.AddSeconds(-i), r); }
+                }
+                catch (Exception ex) { Log.Write("Demo-Verlauf: " + ex.Message); }
             running = true;
             thread = new Thread(Loop) { IsBackground = true, Name = "Corenook-Sensoren", Priority = ThreadPriority.BelowNormal };
             thread.Start();

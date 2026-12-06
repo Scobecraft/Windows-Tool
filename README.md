@@ -1,14 +1,22 @@
 # Corenook
 
-Corenook ist ein All-in-one-Werkzeug für Windows-PCs: Temperaturen, Benchmark, Laufwerke, Aufräumen, Treiber, Datenschutz und mehr – mit eigenem Installer, eigener Webseite und eigenem Update-Server. Die Oberfläche ist komplett auf Deutsch.
+Corenook ist ein All-in-one-Werkzeug für Windows-PCs: PC-Check, Temperaturen, Lüftersteuerung, Benchmark, Programme, Laufwerke, Aufräumen, Reparatur, Datenschutz und mehr – mit eigenem Installer, eigener Webseite und eigenem Update-Server. Die Oberfläche ist komplett auf Deutsch.
 
 ## Funktionen
 
+- **PC-Check:** Prüft in rund einer Minute Temperaturen, Laufwerke, Speicherplatz, Sicherheit, Windows-Updates, Autostart, Fehlerprotokoll, Treiber und veraltete Programme. Ergebnis: eine Note von 0 bis 100 und eine Liste mit Knöpfen zur Lösung.
 - **Live-Übersicht:** Temperaturen, Lüfter und Auslastung. Es gibt die Ansichten Einfach, Voll und Profi.
 - **Langzeittest:** Aufzeichnung im Hintergrund mit Diagrammen und einer Zeitachse. Sie zeigt Temperaturen, Lüfter, die Top-Prozesse und Warnungen.
 - **Benchmark:** Belastungstest mit einer Bewertung der Kühlung, dazu ein Lüftertest (alle Lüfter 10 Sekunden auf 100 %).
+- **Lüftersteuerung:** Profile Leise, Ausgewogen und Leistung, eigene Kurven in der Profi-Ansicht. Beim Beenden, bei einem Fehler oder ohne Temperaturwert übernimmt wieder das BIOS.
+- **Programme:** Aktualisieren über winget („Alle aktualisieren“), sauber deinstallieren mit Restesuche, Programme-Paket für neue PCs.
+- **Speicherplatz:** Kachel-Ansicht der größten Ordner, größte Dateien, doppelte Dateien.
 - **Laufwerke:** Gesundheit und SMART-Werte (ähnlich CrystalDiskInfo) und ein Laufwerks-Benchmark (ähnlich CrystalDiskMark).
 - **Aufräumen:** Temporäre Dateien, Browser-Zwischenspeicher, Update-Reste und Papierkorb.
+- **Sicherheit:** Virenschutz, Firewall, Benutzerkontensteuerung, Secure Boot, TPM, BitLocker, Remotedesktop und ausstehende Windows-Updates – mit Knopf zum Beheben.
+- **Reparatur:** SFC, DISM, Windows Update und Netzwerk zurücksetzen, DNS-Cache leeren, Store reparieren, Datenträgerprüfung. Dazu Wiederherstellungspunkte anlegen, ansehen und löschen.
+- **Hardware-Tests:** Monitor (Vollbild-Testbilder), Tastatur und Maus (inkl. Abfragerate), Lautsprecher und Mikrofon, Webcam, Arbeitsspeicher (Windows-Speicherdiagnose).
+- **Werkzeuge (Profi):** Prozess-Erklärer mit Signaturprüfung, „Datei in Benutzung“ (welches Programm sperrt eine Datei), Handy-Ansicht mit QR-Code.
 - **Berichte als PDF**
 - **In-Game-Overlay**
 - **PC-Info:**
@@ -18,10 +26,11 @@ Corenook ist ein All-in-one-Werkzeug für Windows-PCs: Temperaturen, Benchmark, 
   - Upgrade-Berater, optional mit KI über Ollama
 - **System:**
   - Treiber-Updates
-  - Autostart
+  - Autostart mit Startzeit-Analyse (Verlauf und Bremser)
   - Datenschutz-Einstellungen (76 Anpassungen, mit Wiederherstellungspunkt und „Alles zurücksetzen“)
   - IP-Scanner
   - Speedtest
+  - DNS-Test und -Umschalter, gespeicherte WLAN-Passwörter
   - Fehlerprotokoll mit Erklärungen
 - **Darstellung:** Dunkler und heller Modus, 8 Themes und 8 Akzentfarben.
 - **Updates und Feedback:** Updates über den eigenen Server (Kanäle Stabil und Beta), Feedback mit Bildern, Absturzberichte, anonyme Statistik, Änderungsprotokoll nach jedem Update.

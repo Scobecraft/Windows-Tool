@@ -26,34 +26,57 @@ function ico(string $n): string
         'user'   => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="m4 4 16 16"/>',
         'undo'   => '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
         'down'   => '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
+        'check'  => '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
+        'package'=> '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>',
+        'pie'    => '<path d="M12 3a9 9 0 1 0 9 9h-9V3Z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5Z"/>',
+        'lock'   => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+        'wrench' => '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2Z"/>',
+        'monitor'=> '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4"/><path d="M8 20h8"/>',
+        'phone'  => '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>',
+        'globe'  => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18Z"/>',
+        'rocket' => '<path d="M5 15c-1.5 1.5-2 4-2 6 2 0 4.5-.5 6-2"/><path d="M9 15 6 12c2-5 6-9 13-9 0 7-4 11-9 13l-1-1Z"/><circle cx="14.5" cy="9.5" r="1.5"/>',
     ];
     return '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
 
 $features = [
+    ['check', 'PC-Check', 'Ein Klick. Alles geprüft.', 'Corenook prüft in rund einer Minute Temperaturen, Laufwerke, Speicherplatz, Sicherheit, Updates, Autostart und Fehlerprotokoll – und sagt dir mit einer klaren Note, was zu tun ist.',
+        ['Note von 0 bis 100 mit verständlicher Bewertung', 'Das Wichtigste steht oben – mit direktem Knopf zur Lösung', 'Alles, was in Ordnung ist, siehst du ebenfalls']],
     ['overview', 'Live-Übersicht', 'Temperaturen, die du verstehst.', 'Prozessor, Grafikkarte, Mainboard und SSD auf einen Blick – mit klarer Bewertung statt kryptischer Sensornamen. Corenook warnt dich, bevor es zu heiß wird.',
         ['Echtzeit-Werte für alle wichtigen Bauteile', 'Warnung im Infobereich bei Überhitzung', 'In-Game-Overlay mit Temperaturen und Bildrate']],
     ['benchmark', 'Benchmark & Langzeittest', 'Weiß, ob deine Kühlung mithält.', 'Lastet Prozessor, Arbeitsspeicher und Grafikkarte gezielt aus oder zeichnet im Hintergrund auf, während du ganz normal spielst und arbeitest.',
         ['Punkte für jede Komponente und eine ehrliche Kühlungs-Bewertung', 'Bricht automatisch ab, wenn es zu heiß wird', 'Bericht mit Zeitachse – auch als PDF']],
+    ['programs', 'Programme', 'Aktuell halten, sauber entfernen.', 'Corenook findet veraltete Programme und aktualisiert sie mit einem Klick über den Windows-Paketmanager. Beim Deinstallieren sucht es zurückgebliebene Ordner und Registry-Einträge.',
+        ['„Alle aktualisieren“ ohne Webseiten-Suche', 'Restesuche nach dem Deinstallieren', 'Programme-Paket: neuen PC in einem Rutsch einrichten']],
     ['disks', 'Laufwerke', 'Bevor die SSD stirbt, weißt du es.', 'Gesundheit, Lebensdauer und SMART-Werte aller SSDs und Festplatten – verständlich erklärt. Dazu ein Geschwindigkeitstest für sequenzielles und zufälliges Lesen und Schreiben.',
         ['Zustand in Prozent und in Worten', 'Warnung bei ersetzten oder unsicheren Sektoren', 'Lese- und Schreibtest direkt eingebaut']],
+    ['space', 'Speicherplatz', 'Wo ist mein Speicher hin?', 'Die Speicherplatz-Analyse zeigt die größten Ordner als Kacheln – klicke dich hinein, bis du den Platzfresser gefunden hast. Dazu: die größten Dateien und doppelte Dateien.',
+        ['Kachel-Ansicht zum Hineinklicken', 'Größte Dateien mit Erklärung (z. B. Ruhezustand)', 'Doppelte Dateien finden']],
     ['cleanup', 'Aufräumen', 'Platz schaffen, ohne Risiko.', 'Temporäre Dateien, Browser-Zwischenspeicher und Update-Reste finden und löschen. Bei jedem Bereich erklärt Corenook, was genau passiert – und fragt nach, wenn es heikel wird.',
         ['Gefahrlose Bereiche sind vorausgewählt', 'Hinweise und Warnungen bei Spiel-Shadern, Papierkorb & Co.', 'Ein Klick auf „i“ erklärt jede Option']],
+    ['fans', 'Lüftersteuerung', 'Leise, wenn es geht. Kühl, wenn es muss.', 'Wähle Leise, Ausgewogen oder Leistung – oder zieh dir deine eigene Lüfterkurve. Beim Beenden oder bei einem Fehler übernimmt sofort wieder das BIOS.',
+        ['Profile für CPU-, Gehäuse- und Grafikkarten-Lüfter', 'Eigene Kurve per Maus (Profi-Ansicht)', 'Sicherheitsnetz: kurz vor der Warnschwelle immer 100 %']],
     ['privacy', 'Datenschutz', 'Windows, aber leiser.', 'KI-Funktionen, Telemetrie und Werbung mit offiziellen Windows-Richtlinien abschalten. Grün heißt empfohlen und ohne Nachteile.',
         ['Copilot, Recall und Werbung abschaltbar', 'Automatischer Wiederherstellungspunkt vor jeder Änderung', '„Alles zurücksetzen“ stellt den Originalzustand her']],
     ['network', 'Netzwerk', 'Was hängt eigentlich in deinem WLAN?', 'Ein Speedtest misst deine echte Internet-Geschwindigkeit. Der Netzwerk-Scanner zeigt jedes Gerät im Heimnetz mit Name, Hersteller und Diensten.',
         ['Download, Upload und Ping', 'Alle Geräte im Netz auf einen Blick', 'Freigaben, Drucker und Fernzugriff erkennen']],
 ];
 $more = [
+    ['lock', 'Sicherheits-Check', 'Virenschutz, Firewall, Updates, BitLocker und Fernzugriff – mit Knopf zum Beheben.'],
+    ['wrench', 'Reparatur-Assistent', 'Systemdateien prüfen, Windows Update und Netzwerk zurücksetzen – verständlich erklärt.'],
+    ['undo', 'Wiederherstellungspunkte', 'Punkte anlegen, ansehen und alte löschen – mit einem Klick zurück zum guten Stand.'],
+    ['monitor', 'Hardware-Tests', 'Monitor, Tastatur, Maus, Lautsprecher, Mikrofon, Webcam und Arbeitsspeicher prüfen.'],
+    ['rocket', 'Startzeit-Analyse', 'Wie schnell startet dein PC – und welche Programme bremsen ihn aus?'],
+    ['globe', 'DNS-Test & WLAN', 'Schnellsten DNS-Server finden und gespeicherte WLAN-Passwörter anzeigen.'],
+    ['phone', 'Handy-Ansicht', 'Temperaturen live aufs Handy – QR-Code scannen, fertig. Ideal beim Spielen.'],
+    ['wrench', 'Werkzeuge', 'Prozesse erklärt bekommen und herausfinden, welches Programm eine Datei sperrt.'],
     ['chip', 'PC-Info & Upgrade-Berater', 'Alle Komponenten, ihr heutiger Wert und welches Upgrade sich wirklich lohnt.'],
     ['refresh', 'Treiber-Updates', 'Neuere Treiber über Windows Update finden und gezielt installieren.'],
-    ['power', 'Autostart', 'Sehen, was beim Hochfahren mitstartet – und Bremsen abschalten.'],
     ['alert', 'Fehlerprotokoll', 'Windows-Fehler in einfachen Worten erklärt, mit Tipps zur Lösung.'],
-    ['fan', 'Lüftertest', 'Alle Lüfter zehn Sekunden auf volle Drehzahl – sofort sehen, ob jeder dreht.'],
     ['palette', 'Acht Designs', 'Hell oder dunkel, Eisblau bis Graphit – passend zu deinem Setup.'],
 ];
 $sizeMb = $has ? number_format(((int)$cur['size']) / 1048576, 1, ',', '.') : '';
-site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt Temperaturen, Benchmark, Laufwerke, Aufräumen, Treiber und Datenschutz für Windows in einem Programm. Kostenlos, ohne Konto, ohne Cloud.', true);
+site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, Temperaturen, Lüftersteuerung, Programme, Speicherplatz, Aufräumen, Reparatur und Datenschutz für Windows in einem Programm. Kostenlos, ohne Konto, ohne Cloud.', true);
 ?>
 <style>
 .hero{position:relative;padding:160px 0 40px;text-align:center;overflow-x:clip}
@@ -136,7 +159,7 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt Temperatur
 <header class="hero" id="top"><div class="wrap">
   <div class="pill reveal"><i></i> Kostenlos · für Windows 10 &amp; 11<?= $has ? ' · Version ' . corenook_h($cur['version']) : '' ?></div>
   <h1 class="reveal d1">Dein PC.<br><span>Alles im Blick.</span></h1>
-  <p class="lead reveal d2">Temperaturen, Leistung, Laufwerke, Aufräumen, Treiber und Datenschutz – in einem ruhigen, schnellen Programm. Ohne Konto, ohne Cloud, ohne Werbung.</p>
+  <p class="lead reveal d2">PC-Check, Temperaturen, Lüfter, Programme, Speicherplatz, Reparatur und Datenschutz – in einem ruhigen, schnellen Programm. Ohne Konto, ohne Cloud, ohne Werbung.</p>
   <div class="cta reveal d3">
     <a class="btn" href="#download"><?= ico('down') ?> Corenook herunterladen</a>
     <a class="btn ghost" href="#funktionen">Was kann es?</a>
@@ -145,7 +168,7 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt Temperatur
 </div></header>
 
 <div class="wrap facts">
-  <div class="fact reveal"><b>13</b><span>Werkzeuge in einem Programm</span></div>
+  <div class="fact reveal"><b>21</b><span>Bereiche in einem Programm</span></div>
   <div class="fact reveal d1"><b>0</b><span>Konten, Abos oder Werbung</span></div>
   <div class="fact reveal d2"><b>100 %</b><span>lokal auf deinem PC</span></div>
   <div class="fact reveal d3"><b>1 Klick</b><span>zurück zum Originalzustand</span></div>
@@ -155,9 +178,9 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt Temperatur
   <div class="center reveal">
     <div class="eyebrow">Funktionen</div>
     <h2>Ein Programm statt <span>zehn</span>.</h2>
-    <p class="sub">Schluss mit einem Tool für Temperaturen, einem für die SSD und einem dritten zum Aufräumen. Corenook macht alles – verständlich erklärt und ohne Fachchinesisch.</p>
+    <p class="sub">Schluss mit einem Tool für Temperaturen, einem für Updates und einem dritten zum Aufräumen. Corenook macht alles – verständlich erklärt und ohne Fachchinesisch.</p>
   </div>
-  <?php foreach ($features as $i => [$img, $tag, $title, $text, $bullets]): $icons = ['overview' => 'temp', 'benchmark' => 'bolt', 'disks' => 'disk', 'cleanup' => 'broom', 'privacy' => 'shield', 'network' => 'wifi']; ?>
+  <?php foreach ($features as $i => [$img, $tag, $title, $text, $bullets]): $icons = ['check' => 'check', 'overview' => 'temp', 'benchmark' => 'bolt', 'programs' => 'package', 'disks' => 'disk', 'space' => 'pie', 'cleanup' => 'broom', 'fans' => 'fan', 'privacy' => 'shield', 'network' => 'wifi']; ?>
   <div class="feature<?= $i % 2 ? ' flip' : '' ?>">
     <div class="text reveal">
       <div class="tag"><i><?= ico($icons[$img]) ?></i><?= corenook_h($tag) ?></div>

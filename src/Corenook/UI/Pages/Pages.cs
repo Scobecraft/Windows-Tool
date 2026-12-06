@@ -559,6 +559,7 @@ namespace Corenook.UI.Pages
         static readonly (string title, string text, Action<Graphics, RectangleF, Color> icon)[] Steps =
         {
             ("Willkommen bei Corenook", "Corenook bündelt alles, was dein PC braucht: Temperaturen und Lüfter live, Benchmarks, Laufwerke, Aufräumen, Treiber und Datenschutz – an einem Ort.", Icons.Thermo),
+            ("Ein Klick: PC-Check", "Der PC-Check prüft in einer Minute Temperaturen, Laufwerke, Speicherplatz, Sicherheit und Updates und sagt dir, was zu tun ist. Dazu: Programme aktualisieren, Reparatur-Assistent und Hardware-Tests.", Icons.Stethoscope),
             ("Langzeittest im Hintergrund", "Starte einen Test und nutze deinen PC ganz normal weiter. Corenook zeichnet alles auf und zeigt dir danach Diagramme, Spitzenwerte und eine klare Bewertung.", Icons.Chart),
             ("Leise und privat", "Corenook wartet im Infobereich der Taskleiste und warnt dich, wenn etwas zu heiß wird. Alle Messwerte bleiben auf deinem PC – kein Konto, keine Cloud.", Icons.Shield),
         };

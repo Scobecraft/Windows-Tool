@@ -24,7 +24,7 @@ Wird nach jedem Block aktualisiert – die nächste geplante Fortsetzung macht h
 | 13 | Tastatur-/Maustest | ✅ fertig (deutsche Tastatur, Maustasten, Rad, Abfragerate per Raw Input) |
 | 14 | Mikrofon/Lautsprecher/Webcam | ✅ fertig (Testton L/R, Mikrofonpegel; Webcam: Erkennung, Sperre, Kamera-App – Live-Bild in .NET 4.8 nicht zuverlässig) |
 | – | Seitenleiste neu gruppiert + scrollbar, neue Symbole | ✅ fertig |
-| – | Webseite + README ergänzen | offen |
+| – | Webseite + README ergänzen | ✅ fertig (neue Bereiche, neue Screenshots, Willkommensdialog) |
 
 ## B) Prüfung und Fehler
 - ✅ Behoben: Bei ausgeschalteten Animationen zeichnete sich die Seitenleiste endlos neu (hohe CPU-Last).
