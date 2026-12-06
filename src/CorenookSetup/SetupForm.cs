@@ -51,9 +51,13 @@ namespace CorenookSetup
             opt.Dir = Installer.InstalledDir() ?? Installer.DefaultDir;
             opt.DesktopShortcut = mode == Mode.Update ? Installer.HadDesktopShortcut : true;
             opt.InstallDriver = Installer.PayloadHasDriver && !Installer.DriverInstalled();
+            if (Program.DirArg != null) opt.Dir = Program.DirArg;
+            if (Program.NoDesktop) opt.DesktopShortcut = false;
+            if (Program.DriverArg) opt.InstallDriver = true;
             dirBox.Text = opt.Dir;
             desktop.Checked = opt.DesktopShortcut;
             driver.Checked = opt.InstallDriver;
+            startAfter.Checked = !Program.NoStart;
 
             // Erstinstallation ohne vorhandene Einstellungen: Design zuerst wählen lassen
             askLook = mode == Mode.Install && existingVersion == null && !silent
@@ -90,7 +94,7 @@ namespace CorenookSetup
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (mode == Mode.Update || silent && mode == Mode.Install) RunInstall();
+            if (mode == Mode.Update || (silent || Program.Auto) && mode == Mode.Install) RunInstall();
             else if (silent && mode == Mode.Uninstall) RunUninstall();
         }
 
@@ -144,7 +148,7 @@ namespace CorenookSetup
                     primary.Visible = secondary.Visible = true;
                     break;
                 case Screen.Error:
-                    primary.Text = "Erneut versuchen"; secondary.Text = "Schließen"; secondary.Kind = ButtonKind.Secondary;
+                    primary.Text = needsAdmin ? "Als Administrator versuchen" : "Erneut versuchen"; secondary.Text = "Schließen"; secondary.Kind = ButtonKind.Secondary;
                     primary.Visible = secondary.Visible = true;
                     break;
                 case Screen.UninstallAsk:
@@ -246,6 +250,7 @@ namespace CorenookSetup
                 case Screen.Look:
                     SaveLook(); RunInstall(); break;
                 case Screen.Error:
+                    if (needsAdmin && mode != Mode.Uninstall && RestartElevated()) return;
                     if (mode == Mode.Uninstall) { RunUninstall(); return; }
                     RunInstall(); break;
                 case Screen.Done:
@@ -297,6 +302,23 @@ namespace CorenookSetup
             catch (Exception ex) { Installer.Log("Design speichern: " + ex.Message); }
         }
 
+        bool needsAdmin;
+
+        /// <summary>Startet das Setup mit Administratorrechten neu und übernimmt die gewählten Optionen.</summary>
+        bool RestartElevated()
+        {
+            try
+            {
+                string args = (mode == Mode.Update ? "--update" : "--auto") + " \"--dir=" + opt.Dir.TrimEnd('\\') + "\""
+                    + (opt.DesktopShortcut ? "" : " --nodesktop") + (opt.StartAfter ? "" : " --nostart") + (opt.InstallDriver ? " --driver" : "");
+                Installer.Log("Neustart mit Administratorrechten: " + args);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, args) { UseShellExecute = true, Verb = "runas" });
+                Finish();
+                return true;
+            }
+            catch (Exception ex) { Installer.Log("Administrator-Neustart abgelehnt: " + ex.Message); return false; }
+        }
+
         // ---------------- Ablauf ----------------
         void RunInstall()
         {
@@ -324,6 +346,7 @@ namespace CorenookSetup
                 {
                     Installer.Log("Fehler: " + ex);
                     error = ex is InstallException ? ex.Message : "Unerwarteter Fehler: " + ex.Message;
+                    needsAdmin = ex is InstallException ie && ie.NeedsAdmin && !Installer.IsAdmin();
                     Ui(() => { if (silent) { Environment.ExitCode = 1; Finish(); } else Show(Screen.Error); });
                 }
             }) { IsBackground = true };

@@ -10,6 +10,10 @@ namespace CorenookSetup
 {
     static class Program
     {
+        /// <summary>Optionen, mit denen sich das Setup selbst mit Administratorrechten neu startet.</summary>
+        public static string DirArg;
+        public static bool Auto, NoDesktop, NoStart, DriverArg;
+
         /// <summary>
         /// CorenookSetup.exe            – Installation mit Oberfläche
         /// CorenookSetup.exe --update   – Update aus Corenook heraus: beendet Corenook, installiert, startet Corenook neu
@@ -19,9 +23,12 @@ namespace CorenookSetup
         [STAThread]
         static int Main(string[] args)
         {
+            foreach (var a in args)
+                if (a.StartsWith("--dir=", StringComparison.OrdinalIgnoreCase)) DirArg = a.Substring(6).Trim('"');
             bool Has(string a) => args.Any(x => x.Equals(a, StringComparison.OrdinalIgnoreCase) || x.Equals("/" + a.TrimStart('-'), StringComparison.OrdinalIgnoreCase));
             var mode = Has("--uninstall") ? Mode.Uninstall : Has("--update") ? Mode.Update : Mode.Install;
             bool silent = Has("--silent");
+            Auto = Has("--auto"); NoDesktop = Has("--nodesktop"); NoStart = Has("--nostart"); DriverArg = Has("--driver");
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

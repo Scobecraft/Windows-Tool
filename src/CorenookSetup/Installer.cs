@@ -23,7 +23,7 @@ namespace CorenookSetup
     /// <summary>Installation pro Benutzer nach %LOCALAPPDATA%\Programs\Corenook – ohne Adminrechte.</summary>
     public static class Installer
     {
-        public const string Version = "2.3.1";
+        public const string Version = "2.3.2";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Corenook";
         public const string ExeName = "Corenook.exe";
         public const string UninstallerName = "Corenook-Deinstallation.exe";
@@ -154,8 +154,39 @@ namespace CorenookSetup
                 try { p.Kill(); p.WaitForExit(5000); } catch { }
             }
             if (Running().Count > 0)
-                throw new InstallException("Corenook läuft noch und lässt sich nicht beenden. Bitte schließe Corenook (Rechtsklick auf das Symbol im Infobereich → Beenden) und versuche es erneut.");
+                throw new InstallException("Corenook läuft noch und lässt sich nicht beenden. Bitte schließe Corenook (Rechtsklick auf das Symbol im Infobereich → Beenden) und versuche es erneut.", !IsAdmin());
         }
+        public static bool IsAdmin()
+        {
+            if (!AppInfo.IsWindows) return false;
+            try { using (var id = System.Security.Principal.WindowsIdentity.GetCurrent()) return new System.Security.Principal.WindowsPrincipal(id).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }
+            catch { return false; }
+        }
+
+        /// <summary>Schreibt eine Datei auch dann, wenn die alte schreibgeschützt ist oder noch benutzt wird:
+        /// Schreibschutz entfernen, löschen – und wenn das nicht geht, die alte Datei umbenennen (geht auch bei laufenden Programmen).</summary>
+        static void WriteFile(string target, Func<Stream> open)
+        {
+            if (File.Exists(target))
+            {
+                try { var a = File.GetAttributes(target); if ((a & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)) != 0) File.SetAttributes(target, FileAttributes.Normal); } catch { }
+                try { File.Delete(target); }
+                catch (Exception ex)
+                {
+                    Log("Alte Datei " + Path.GetFileName(target) + " nicht löschbar (" + ex.Message + ") – wird umbenannt");
+                    var old = target + ".alt-" + DateTime.Now.Ticks;
+                    try { File.Move(target, old); } catch (Exception ex2) { Log("Umbenennen fehlgeschlagen: " + ex2.Message); }
+                }
+            }
+            using (var src = open()) using (var dst = File.Create(target)) src.CopyTo(dst);
+        }
+
+        /// <summary>Entfernt beiseitegeschobene Dateien früherer Installationen.</summary>
+        static void CleanupOld(string dir)
+        {
+            try { foreach (var f in Directory.GetFiles(dir, "*.alt-*", SearchOption.AllDirectories)) { try { File.SetAttributes(f, FileAttributes.Normal); File.Delete(f); } catch { } } } catch { }
+        }
+
         static List<Process> Running()
         {
             if (Demo) return new List<Process>();
@@ -173,8 +204,9 @@ namespace CorenookSetup
             CloseCorenook(s => progress(0.04f, s));
 
             Directory.CreateDirectory(dir);
+            CleanupOld(dir);
             Legacy.MigrateData();
-            if (!CanWrite(dir)) throw new InstallException("In den Ordner „" + dir + "“ kann nicht geschrieben werden. Wähle einen anderen Ordner in deinem Benutzerprofil.");
+            if (!CanWrite(dir)) throw new InstallException("In den Ordner „" + dir + "“ kann nicht geschrieben werden. Wähle einen anderen Ordner in deinem Benutzerprofil.", !IsAdmin());
 
             // Dateien entpacken
             using (var s = Resource("payload.zip"))
@@ -189,7 +221,7 @@ namespace CorenookSetup
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue; // nur innerhalb des Zielordners
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     progress(0.06f + 0.74f * done / total, (update ? "Aktualisiere " : "Kopiere ") + e.Name);
-                    Retry(() => { using (var src = e.Open()) using (var dst = File.Create(target)) src.CopyTo(dst); }, e.Name);
+                    Retry(() => WriteFile(target, e.Open), e.Name);
                     done += e.Length;
                 }
             }
@@ -258,7 +290,13 @@ namespace CorenookSetup
             {
                 try { a(); return; }
                 catch (IOException) when (i < 20) { Thread.Sleep(300); }
-                catch (UnauthorizedAccessException) when (i < 5) { Thread.Sleep(300); }
+                catch (UnauthorizedAccessException) when (i < 10) { Thread.Sleep(500); }
+                catch (UnauthorizedAccessException ex)
+                {
+                    bool admin = IsAdmin();
+                    throw new InstallException("„" + what + "“ konnte nicht geschrieben werden: " + ex.Message
+                        + (admin ? "\nVermutlich blockiert ein Virenscanner die Datei. Prüfe den Schutzverlauf von Windows-Sicherheit." : "\nDie alte Datei gehört dem Administrator oder ist gesperrt. Mit Administratorrechten klappt es."), !admin);
+                }
                 catch (Exception ex) { throw new InstallException("„" + what + "“ konnte nicht geschrieben werden: " + ex.Message); }
             }
         }
@@ -455,5 +493,10 @@ namespace CorenookSetup
         }
     }
 
-    public class InstallException : Exception { public InstallException(string m) : base(m) { } }
+    public class InstallException : Exception
+    {
+        /// <summary>Mit Administratorrechten würde es klappen (z. B. Corenook läuft als Admin oder Dateien gehören dem Admin).</summary>
+        public bool NeedsAdmin;
+        public InstallException(string m, bool needsAdmin = false) : base(m) { NeedsAdmin = needsAdmin; }
+    }
 }
