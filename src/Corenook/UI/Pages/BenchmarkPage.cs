@@ -20,7 +20,7 @@ namespace Corenook.UI.Pages
         readonly Dictionary<PhaseKind, TCheck> checks = new Dictionary<PhaseKind, TCheck>();
         readonly ActionCard intro = new ActionCard { Heading = "So funktioniert der Benchmark", Icon = Icons.Speed };
         readonly ListCard phasesSetup = new ListCard("Ablauf") { RowH = 64 };
-        readonly TextCard safety = new TextCard("Sicherheit", "Corenook überwacht die Temperaturen während des ganzen Tests. Wird der Prozessor oder die Grafikkarte 5 °C wärmer als deine Warnschwelle (" + Settings.Current.CpuWarn.ToString("0") + " / " + Settings.Current.GpuWarn.ToString("0") + " °C), bricht der Test sofort ab. Laptops sollten am Netzteil hängen. Speichere offene Arbeit vorher – der PC wird einige Minuten voll ausgelastet.");
+        readonly TextCard safety = new TextCard("Sicherheit", "Corenook überwacht die Temperaturen während des ganzen Tests. Wird Prozessor, Grafikkarte, Mainboard oder SSD 5 °C wärmer als deine Warnschwelle (" + Settings.Current.CpuWarn.ToString("0") + " / " + Settings.Current.GpuWarn.ToString("0") + " / " + Settings.Current.BoardWarn.ToString("0") + " / " + Settings.Current.DiskWarn.ToString("0") + " °C) oder bleibt " + HeatGuard.SoftSeconds + " Sekunden lang über der Warnschwelle, stoppt der Test automatisch. Laptops sollten am Netzteil hängen. Speichere offene Arbeit vorher – der PC wird einige Minuten voll ausgelastet.");
         readonly TButton start = new TButton("Benchmark starten") { FontSize = 15, Icon = Icons.Play, Radius = 12 };
         // Laufansicht
         readonly ActionCard now = new ActionCard { Heading = "", Icon = Icons.Speed };
@@ -60,7 +60,14 @@ namespace Corenook.UI.Pages
             runBody.Add(now); runBody.Add(live); runBody.Add(phasesRun);
 
             App.Bench.Changed += OnBenchChanged;
-            App.Bench.Finished += () => { showResult = true; result.Show(App.Bench.Session, ReportMode.Finished); Apply(); App.Main.History.Reload(); if (!App.Main.Visible) App.Main.Notify("Benchmark fertig", "Tippe hier, um das Ergebnis zu sehen.", Nav.Benchmark); };
+            App.Bench.Finished += () => { showResult = true; result.Show(App.Bench.Session, ReportMode.Finished); Apply(); App.Main.History.Reload(); if (!App.Main.Visible) App.Main.Notify("Benchmark fertig", "Tippe hier, um das Ergebnis zu sehen.", Nav.Benchmark);
+                var why = App.Bench.AbortReason;
+                if (why != null && why.StartsWith("Sicherheitsabbruch"))
+                {
+                    if (App.Main.Visible) App.Main.BeginInvoke(new Action(() => TDialog.Ask(App.Main, "Benchmark gestoppt", why.Substring("Sicherheitsabbruch: ".Length) + ".\n\nCorenook hat den Test zum Schutz deines PCs beendet. Prüfe Lüfter und Luftzufuhr (Laptop auf eine harte, freie Fläche, Netzteil anschließen) und lass den PC abkühlen. Die Warnschwellen kannst du unter Einstellungen → Warnungen ändern.", "Verstanden", null)));
+                    else App.Main.Notify("Benchmark gestoppt", why, Nav.Benchmark);
+                }
+            };
             result.NewTest += () => { showResult = false; Apply(); };
             tick.Tick += (s, e) => { if (App.Bench.Running && Visible) UpdateNow(); };
             tick.Start();

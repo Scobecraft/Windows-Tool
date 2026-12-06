@@ -43,7 +43,6 @@ namespace Corenook.Bench
         volatile bool stop, abort;
         Thread thread;
         readonly SynchronizationContext ui = SynchronizationContext.Current;
-        DateTime overSince = DateTime.MinValue;
 
         public static List<BenchPhase> Plan(bool thorough)
         {
@@ -67,6 +66,7 @@ namespace Corenook.Bench
             var en = new HashSet<PhaseKind>(enabled);
             Phases.AddRange(Plan(thorough).Where(p => en.Contains(p.Kind) || p.Kind == PhaseKind.Cooldown));
             stop = abort = false; AbortReason = null; Running = true;
+            guard.Reset(); App2.Hub.RawSampled -= Guard; App2.Hub.RawSampled += Guard;
             App2.Recorder.Start(0, 1, App2.Hub, "Benchmark");
             Session = App2.Recorder.Session;
             thread = new Thread(Run) { IsBackground = true, Name = "Corenook-Benchmark" };
@@ -76,15 +76,16 @@ namespace Corenook.Bench
 
         public void Cancel(string reason = "Abgebrochen") { AbortReason = reason; abort = true; stop = true; }
 
-        /// <summary>Wird bei jedem Messwert aufgerufen (UI-Thread): Sicherheitsabbruch bei Überhitzung.</summary>
-        public void OnSample(float[] row)
+        readonly HeatGuard guard = new HeatGuard();
+        /// <summary>Sicherheitsabbruch bei Überhitzung. Läuft im Sensor-Thread, damit er auch greift, wenn das Fenster während des Grafiktests hängt.</summary>
+        void Guard(DateTime t, float[] row)
         {
-            if (!Running) return;
-            bool hot = row[(int)Metric.CpuTemp] >= Settings.Current.CpuWarn + 5 || row[(int)Metric.GpuTemp] >= Settings.Current.GpuWarn + 5;
-            if (!hot) { overSince = DateTime.MinValue; return; }
-            if (overSince == DateTime.MinValue) overSince = DateTime.Now;
-            if ((DateTime.Now - overSince).TotalSeconds >= 5) Cancel("Sicherheitsabbruch: zu heiß");
+            if (!Running || abort) return;
+            var why = guard.Check(row, t);
+            if (why != null) { Log.Write("Benchmark: " + why); Cancel(why); }
         }
+        /// <summary>Grafik-Phase läuft (Fenster soll dann sparsam zeichnen).</summary>
+        public bool GpuBusy => Running && Current != null && (Current.Kind == PhaseKind.Gpu || Current.Kind == PhaseKind.Combined);
 
         void Post(Action a) { if (ui != null) ui.Post(_ => a(), null); else a(); }
 
@@ -115,6 +116,7 @@ namespace Corenook.Bench
         void Finish()
         {
             Current = null; Running = false;
+            App2.Hub.RawSampled -= Guard;
             App2.Recorder.Stop(AbortReason ?? "Abgeschlossen");
             SaveResult();
             Changed?.Invoke(); Finished?.Invoke();
@@ -327,5 +329,41 @@ namespace Corenook.Bench
     {
         public static SensorHub Hub;
         public static Recorder Recorder;
+    }
+
+    /// <summary>
+    /// Hitzeschutz für Benchmarks: stoppt, wenn Prozessor, Grafikkarte, Mainboard oder SSD
+    /// 5 s lang mehr als 5 °C über der Warnschwelle liegen, oder 45 s am Stück über der Warnschwelle.
+    /// </summary>
+    public class HeatGuard
+    {
+        public const int HardSeconds = 5, SoftSeconds = 45;
+        readonly DateTime[] over = new DateTime[4], hard = new DateTime[4];
+        public HeatGuard() { Reset(); }
+        public void Reset() { for (int i = 0; i < 4; i++) over[i] = hard[i] = DateTime.MinValue; }
+        static float Warn(Metric m) => m switch
+        {
+            Metric.CpuTemp => Settings.Current.CpuWarn, Metric.GpuTemp => Settings.Current.GpuWarn,
+            Metric.BoardTemp => Settings.Current.BoardWarn, _ => Settings.Current.DiskWarn
+        };
+        static string Name(Metric m) => m switch { Metric.CpuTemp => "Prozessor", Metric.GpuTemp => "Grafikkarte", Metric.BoardTemp => "Mainboard", _ => "SSD" };
+        /// <summary>Gibt den Abbruchgrund zurück oder null, solange alles im grünen Bereich ist.</summary>
+        public string Check(float[] row, DateTime? at = null)
+        {
+            var now = at ?? DateTime.Now;
+            for (int i = 0; i < 4; i++)
+            {
+                var m = Metrics.Temps[i]; float v = row[(int)m], w = Warn(m);
+                if (float.IsNaN(v) || v <= 0) { over[i] = hard[i] = DateTime.MinValue; continue; }
+                if (v >= w + 5) { if (hard[i] == DateTime.MinValue) hard[i] = now; } else hard[i] = DateTime.MinValue;
+                if (v >= w) { if (over[i] == DateTime.MinValue) over[i] = now; } else over[i] = DateTime.MinValue;
+                string t = v.ToString("0", AppInfo.De) + " °C";
+                if (hard[i] != DateTime.MinValue && (now - hard[i]).TotalSeconds >= HardSeconds)
+                    return "Sicherheitsabbruch: " + Name(m) + " zu heiß (" + t + ")";
+                if (over[i] != DateTime.MinValue && (now - over[i]).TotalSeconds >= SoftSeconds)
+                    return "Sicherheitsabbruch: " + Name(m) + " zu lange zu warm (" + t + ", " + SoftSeconds + " s lang über " + w.ToString("0", AppInfo.De) + " °C)";
+            }
+            return null;
+        }
     }
 }

@@ -1,3 +1,11 @@
+## 2.4.1 (2026-12-06)
+- Benchmark und Laufwerkstest stoppen automatisch, wenn Prozessor, Grafikkarte, Mainboard oder SSD zu heiß werden (5 °C über der Warnschwelle) oder zu lange zu warm bleiben (45 Sekunden über der Warnschwelle) – mit Hinweis, was zu tun ist
+- Neu: eigener Eintrag „Updates“ in der Seitenleiste – nach Updates suchen, installieren und alle Neuerungen nachlesen; „Neu“ zeigt an, wenn ein Update bereitliegt
+- Behoben: Im Benchmark fehlten während des Grafiktests manchmal Messwerte im Temperaturverlauf – jetzt zählt der Zeitpunkt der Messung, und das Fenster zeichnet im Grafiktest sparsamer
+- Behoben: Die Sensoren-Liste zuckte, wenn man am Ende weiterscrollte
+- Behoben: Beim Benchmark-Hochladen flackerte der Bereich um das Namensfeld, wenn man mit der Maus darüberfuhr
+- „Werkzeuge“ hat in der Seitenleiste ein neues Symbol (Werkzeugkasten)
+
 ## 2.4.0 (2026-12-06)
 - Neu: Corenook für macOS (Apple Silicon und Intel) und Linux – mit Sensoren, Auslastung, Akku, PC-Info, Laufwerken, Aufräumen, Netzwerk, Speedtest, Benchmark, Feedback und Updates im gleichen Design
 - SSD-Temperatur: weitere Messwege (NVMe-Gesundheitswerte über Adapter und Laufwerk, Zuverlässigkeitswerte der Windows-Speicherverwaltung) für Laptops wie das Galaxy Book 4 Edge; der Name der SSD wird jetzt immer angezeigt, auch wenn keine Temperatur lesbar ist

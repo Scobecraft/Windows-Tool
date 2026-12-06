@@ -332,6 +332,10 @@ namespace Corenook.Sensors
     public sealed class SensorHub : IDisposable
     {
         public event Action Updated;
+        /// <summary>Jeder neue Messwert direkt im Sensor-Thread (Zeitpunkt der Messung, Werte) – läuft auch, wenn das Fenster hängt.</summary>
+        public event Action<DateTime, float[]> RawSampled;
+        /// <summary>Zeitpunkt der Messung des aktuellen Werts (nicht der Verarbeitung).</summary>
+        public DateTime LastTime { get; private set; }
         public readonly LiveBuffer Live = new LiveBuffer(3600);
         public List<SensorReading> Readings { get; private set; } = new List<SensorReading>();
         public float[] Current { get; private set; } = Metrics.NewRow();
@@ -440,6 +444,7 @@ namespace Corenook.Sensors
                     double secs = sw0.Elapsed.TotalSeconds; float dt = (float)Math.Min(3, Math.Max(0.2, secs - lastFanStep)); lastFanStep = secs;
                     if (ctls != null) Fans.Step(source, ctls, row, dt);
                 }
+                try { RawSampled?.Invoke(now, row); } catch (Exception ex) { Log.Write("Messwert-Auswertung: " + ex.Message); }
                 ui.Post(_ => { if (ctls != null) FanControls = ctls; Publish(now, list, row, names); }, null);
                 int wait = Math.Max(200, Settings.Current.LiveIntervalMs - (int)sw.ElapsedMilliseconds);
                 wake.WaitOne(wait);
@@ -448,7 +453,7 @@ namespace Corenook.Sensors
 
         void Publish(DateTime t, List<SensorReading> list, float[] row, string[] names)
         {
-            Readings = list; Current = row;
+            Readings = list; Current = row; LastTime = t;
             CpuName = names[0]; GpuName = names[1]; BoardName = names[2]; DiskName = names[3];
             for (int i = 0; i < Metrics.Count; i++)
             {

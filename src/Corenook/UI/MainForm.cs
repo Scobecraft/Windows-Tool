@@ -11,7 +11,7 @@ using Corenook.UI.Pages;
 
 namespace Corenook.UI
 {
-    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools, Optimize, Battery }
+    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools, Optimize, Battery, Updates }
 
     public static class App
     {
@@ -101,6 +101,7 @@ namespace Corenook.UI
             factories[Nav.Autostart] = () => new AutostartPage();
             factories[Nav.Privacy] = () => new PrivacyPage();
             factories[Nav.Feedback] = () => new FeedbackPage();
+            factories[Nav.Updates] = () => new UpdatesPage();
             factories[Nav.Settings] = () => new SettingsPage();
             factories[Nav.Check] = () => new CheckPage();
             factories[Nav.Programs] = () => new ProgramsPage();
@@ -123,6 +124,7 @@ namespace Corenook.UI
             App.Recorder.Changed += () => { title.Invalidate(); side.Invalidate(); tray.UpdateMenu(); LongTest.OnRecorderChanged(); Overview.OnData(); };
             App.Detector.Detected += OnAnomaly;
             App.Bench.Changed += () => { side.Invalidate(); title.Invalidate(); };
+            UpdateCheck.Changed += () => { if (IsHandleCreated) BeginInvoke(new Action(side.Invalidate)); };
             Theme.Changed += OnThemeChanged;
             App.ViewModeChanged += () =>
             {
@@ -197,13 +199,16 @@ namespace Corenook.UI
             using (var d = new ChangelogDialog(entries)) d.ShowDialog(this);
         }
 
+        DateTime lastPageDraw;
         void OnData()
         {
-            var now = DateTime.Now;
+            // Zeitpunkt der Messung verwenden: Hängt das Fenster kurz (z. B. im Grafiktest), gehen keine Messwerte verloren
+            var now = App.Hub.LastTime == default(DateTime) ? DateTime.Now : App.Hub.LastTime;
             App.Recorder.OnSample(now, App.Hub.Current, App.Hub);
-            App.Bench.OnSample(App.Hub.Current);
             App.Detector.Feed(now, App.Hub.Current, App.Hub.Readings, App.Procs.Latest);
-            if (Visible && WindowState != FormWindowState.Minimized) current?.OnData();
+            // Während des Grafiktests seltener neu zeichnen – die Grafikkarte ist dann voll ausgelastet
+            bool drawNow = !App.Bench.GpuBusy || (DateTime.Now - lastPageDraw).TotalSeconds >= 2;
+            if (drawNow && Visible && WindowState != FormWindowState.Minimized) { current?.OnData(); lastPageDraw = DateTime.Now; }
             tray.UpdateIcon();
             Overlay.Tick();
             if (App.Recorder.Running) title.Invalidate();
@@ -627,15 +632,16 @@ namespace Corenook.UI
             (Nav.Disks, "Laufwerke", Icons.Disk, "System", 0),
             (Nav.Network, "Netzwerk", Icons.Network, "System", 1),
             (Nav.Tests, "Hardware-Tests", Icons.Monitor, "System", 1),
-            (Nav.Tools, "Werkzeuge", Icons.Wrench, "System", 1),
+            (Nav.Tools, "Werkzeuge", Icons.Toolbox, "System", 1),
             (Nav.Feedback, "Feedback", Icons.Chat, "", 0),
+            (Nav.Updates, "Updates", Icons.Refresh, "", 0),
             (Nav.Settings, "Einstellungen", Icons.Gear, "", 0),
         };
         /// <summary>Ist die Seite in der aktuellen Ansicht sichtbar?</summary>
         public static bool IsShown(Nav n) { foreach (var i in Items) if (i.nav == n) return App.View >= i.view; return true; }
         float scroll, contentH, listTop, listBottom, bottomY; Nav shownNav = (Nav)(-1);
         RectangleF topClip, bottomClip;
-        readonly HashSet<Nav> bottomNavs = new HashSet<Nav> { Nav.Feedback, Nav.Settings };
+        readonly HashSet<Nav> bottomNavs = new HashSet<Nav> { Nav.Feedback, Nav.Updates, Nav.Settings };
         void ClipFor(Graphics g, RectangleF r, Nav n) => g.SetClip(bottomNavs.Contains(n) ? bottomClip : topClip);
         protected override bool HandlesWheel => true;
         protected override void OnMouseWheel(MouseEventArgs e) { scroll -= e.Delta * 0.4f; Invalidate(); }
@@ -743,6 +749,8 @@ namespace Corenook.UI
                 // Statuspunkte
                 if (it.nav == Nav.LongTest && App.Recorder.Running || it.nav == Nav.Benchmark && App.Bench != null && App.Bench.Running)
                     using (var b = new SolidBrush(Theme.Critical)) g.FillEllipse(b, r.Right - S(20), r.Y + r.Height / 2 - S(4), S(8), S(8));
+                if (it.nav == Nav.Updates && UpdateCheck.Available != null)
+                    Badge.Draw(g, "Neu", Theme.Accent, r.Right - S(10), r.Y + r.Height / 2, true, 10.5f);
             }
             g.SetClip(topClip);
             if (maxScroll > 0 && scroll < maxScroll - 1)

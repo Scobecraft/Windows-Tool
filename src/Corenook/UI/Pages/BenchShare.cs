@@ -13,7 +13,7 @@ namespace Corenook.UI.Pages
     {
         TestSession s; bool busy; string error = "";
         readonly TTextBox name = new TTextBox { Placeholder = "Name (optional, z. B. dein Spitzname)" };
-        readonly Panel extra = new Panel();
+        readonly TControl extra = new TControl();   // selbst gezeichnet: übernimmt die Kartenfarbe (ein durchsichtiges Panel flackerte beim Darüberfahren)
         readonly Label hint = new Label { AutoSize = false };
         readonly TButton upload, board, remove;
 
@@ -21,7 +21,6 @@ namespace Corenook.UI.Pages
         {
             Heading = "Mit anderen vergleichen"; Icon = Icons.Globe;
             name.Box.MaxLength = 30;
-            extra.BackColor = System.Drawing.Color.Transparent;
             extra.Controls.Add(name);
             extra.Resize += (o, e) => name.SetBounds(0, 0, Math.Min(extra.Width, (int)S(380)), extra.Height);
             SetExtra(extra, 44);

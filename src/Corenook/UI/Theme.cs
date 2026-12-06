@@ -871,6 +871,23 @@ namespace Corenook.UI
                 g.DrawLine(p, cx, m + r.Height * 0.18f, cx, b);
             }
         }
+        /// <summary>Werkzeugkasten: Kasten mit Griff, Deckelkante und Verschluss.</summary>
+        public static void Toolbox(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                float k = r.Width;
+                var box = new RectangleF(r.X + k * 0.1f, r.Y + k * 0.32f, k * 0.8f, k * 0.54f);
+                using (var path = Theme.Round(box, k * 0.1f)) g.DrawPath(p, path);
+                // Griff
+                g.DrawLines(p, new[] { new PointF(r.X + k * 0.36f, box.Y), new PointF(r.X + k * 0.36f, r.Y + k * 0.16f), new PointF(r.X + k * 0.64f, r.Y + k * 0.16f), new PointF(r.X + k * 0.64f, box.Y) });
+                // Deckelkante mit Verschluss in der Mitte
+                float ly = box.Y + box.Height * 0.42f;
+                g.DrawLine(p, box.X, ly, r.X + k * 0.42f, ly);
+                g.DrawLine(p, r.X + k * 0.58f, ly, box.Right, ly);
+                g.DrawRectangle(p, r.X + k * 0.42f, ly - k * 0.05f, k * 0.16f, k * 0.12f);
+            }
+        }
         public static void Wrench(Graphics g, RectangleF r, Color c)
         {
             using (var p = P(c, W(r) * 1.1f))

@@ -191,10 +191,17 @@ namespace Corenook.UI.Pages
         {
             public int Filter;
             public int ScrollY;
-            int contentH;
+            int contentH, maxScroll;
             bool drag; int dragY, dragScroll;
             protected override bool HandlesWheel => true;
             public SensorList() { Pad = 8; }
+            /// <summary>Setzt die Scrollposition – nie über das Ende hinaus (sonst springt die Liste kurz nach oben/unten).</summary>
+            void ScrollTo(int v)
+            {
+                v = Math.Max(0, Math.Min(maxScroll, v));
+                if (v == ScrollY) return;
+                ScrollY = v; Invalidate();
+            }
             static int Order(HwKind k) => k switch { HwKind.Cpu => 0, HwKind.Gpu => 1, HwKind.Board => 2, HwKind.Memory => 3, HwKind.Storage => 4, _ => 5 };
             bool Pass(SensorReading r) => !(!App.Advanced && r.Kind == SKind.Voltage) && Filter switch
             {
@@ -279,14 +286,10 @@ namespace Corenook.UI.Pages
                     float ty = view.Y + (view.Height - th) * ScrollY / (contentH - view.Height);
                     Theme.FillRound(g, new RectangleF(CardRect.Right - S(9), ty + S(2), S(4), th - S(4)), S(2), Theme.Alpha(Theme.Text3, 110));
                 }
-                int max = Math.Max(0, contentH - (int)view.Height);
-                if (ScrollY > max) { ScrollY = max; Invalidate(); }
+                maxScroll = Math.Max(0, contentH - (int)view.Height);
+                if (ScrollY > maxScroll) { ScrollY = maxScroll; Invalidate(); }   // z. B. nach Filterwechsel oder Fenster vergrößert
             }
-            protected override void OnMouseWheel(MouseEventArgs e)
-            {
-                ScrollY = Math.Max(0, ScrollY - e.Delta / 2);
-                Invalidate();
-            }
+            protected override void OnMouseWheel(MouseEventArgs e) { ScrollTo(ScrollY - e.Delta / 2); }
             protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); Focus(); if (e.X > Width - S(24)) { drag = true; dragY = e.Y; dragScroll = ScrollY; Capture = true; } }
             protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); drag = false; Capture = false; }
             protected override void OnMouseMove(MouseEventArgs e)
@@ -295,8 +298,7 @@ namespace Corenook.UI.Pages
                 if (!drag) return;
                 var c = Content; float vh = c.Height - S(41);
                 float th = Math.Max(S(40), vh * vh / Math.Max(1, contentH));
-                ScrollY = Math.Max(0, dragScroll + (int)((e.Y - dragY) * (contentH - vh) / Math.Max(1, vh - th)));
-                Invalidate();
+                ScrollTo(dragScroll + (int)((e.Y - dragY) * (contentH - vh) / Math.Max(1, vh - th)));
             }
             protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Focus(); }
         }

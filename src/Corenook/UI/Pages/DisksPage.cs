@@ -208,6 +208,9 @@ namespace Corenook.UI.Pages
                 long bytes = size.Selected == 0 ? 256L << 20 : size.Selected == 1 ? 1L << 30 : 4L << 30;
                 double secs = dur.Selected == 0 ? 2.5 : 5;
                 running = true; error = null; res = new DiskBenchResult(); cts = new CancellationTokenSource();
+                var guard = new HeatGuard(); string hot = null; var myCts = cts;
+                Action<DateTime, float[]> watch = (t, row) => { if (hot == null && (hot = guard.Check(row, t)) != null) { Log.Write("Laufwerkstest: " + hot); try { myCts.Cancel(); } catch (ObjectDisposedException) { } } };
+                App.Hub.RawSampled += watch;
                 go.Text = "Abbrechen"; go.Kind = ButtonKind.Secondary; go.Icon = Icons.Stop; size.Enabled = dur.Enabled = false; PerformLayout(); Invalidate();
                 try
                 {
@@ -220,8 +223,9 @@ namespace Corenook.UI.Pages
                     })), cts.Token);
                     Done?.Invoke();
                 }
-                catch (OperationCanceledException) { error = "Abgebrochen – die Testdatei wurde gelöscht."; }
+                catch (OperationCanceledException) { error = hot != null ? hot + " – der Test wurde gestoppt, die Testdatei gelöscht." : "Abgebrochen – die Testdatei wurde gelöscht."; }
                 catch (Exception ex) { Log.Write("Laufwerkstest: " + ex); error = ex.Message; }
+                finally { App.Hub.RawSampled -= watch; }
                 running = false; active = -1; status = null;
                 go.Text = "Erneut testen"; go.Kind = ButtonKind.Primary; go.Icon = Icons.Refresh; size.Enabled = dur.Enabled = true; PerformLayout(); Invalidate();
             }
