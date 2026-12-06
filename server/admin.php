@@ -265,7 +265,7 @@ page_head('Verwaltung');
     <h2>Automatisch von GitHub <span class="muted small">Server-Dateien und neue Versionen</span></h2>
     <p class="muted">Der Server holt sich neue Server-Dateien und das neueste GitHub-Release selbst – Hochladen ist dann nicht mehr nötig.
       Letzter Abgleich: <b><?= !empty($sy['last']) ? corenook_h(date('d.m.Y H:i', strtotime((string)$sy['last']))) . (empty($sy['ok']) ? ' ⚠️' : ' ✅') : 'noch nie' ?></b><?= !empty($sy['commit']) ? ' · Stand <code>' . corenook_h(substr((string)$sy['commit'], 0, 7)) . '</code>' : '' ?></p>
-    <?php if (empty($sy['last']) || strtotime((string)$sy['last']) < time() - 3600): ?><p class="muted small">Für den automatischen Abgleich alle 10 Minuten einmal auf dem Server ausführen (siehe README):<br><code>echo '*/10 * * * * www-data php <?= corenook_h(__DIR__) ?>/sync.php -q' | sudo tee /etc/cron.d/corenook</code></p><?php endif; ?>
+    <?php if (empty($sy['last']) || strtotime((string)$sy['last']) < time() - 3600): ?><p class="muted small">Für den automatischen Abgleich alle 10 Minuten einmal auf dem Server ausführen (siehe README):<br><code>echo '*/10 * * * * www-data php <?= corenook_h(__DIR__) ?>/sync.php -q' > /etc/cron.d/corenook  (als root)</code></p><?php endif; ?>
     <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf() ?>"><button class="btn small" name="action" value="sync">Jetzt von GitHub holen</button></form>
     <?php if (!empty($sy['log'])): ?><table><?php foreach (array_slice($sy['log'], 0, 5) as $l): ?><tr><td class="muted small" style="white-space:nowrap"><?= corenook_h(date('d.m. H:i', strtotime((string)$l['t']))) ?></td><td class="small"><?= corenook_h((string)$l['m']) ?></td></tr><?php endforeach; ?></table><?php endif; ?>
   </section>

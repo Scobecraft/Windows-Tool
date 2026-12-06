@@ -124,10 +124,10 @@ Der Server holt sich alle 10 Minuten selbst von GitHub:
 
 Einmalig einrichten (als root auf dem Server):
 ```bash
-apt install -y php-curl php-zip
+apt install -y php-curl php-zip cron && systemctl restart apache2
 cd /var/www/html/corenook && curl -sfLO https://raw.githubusercontent.com/Scobecraft/Windows-Tool/main/server/sync.php && chown www-data:www-data sync.php
 chown -R www-data:www-data /var/www/html/corenook
-sudo -u www-data php /var/www/html/corenook/sync.php
+runuser -u www-data -- php /var/www/html/corenook/sync.php
 echo '*/10 * * * * www-data php /var/www/html/corenook/sync.php -q' > /etc/cron.d/corenook
 ```
 Der erste Aufruf holt sofort alles Neue. Danach läuft es von selbst. Status, Protokoll und den Knopf **Jetzt von GitHub holen** gibt es in `admin.php` unter Updates.
