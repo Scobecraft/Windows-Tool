@@ -11,7 +11,7 @@ using Corenook.UI.Pages;
 
 namespace Corenook.UI
 {
-    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools }
+    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools, Optimize }
 
     public static class App
     {
@@ -109,6 +109,7 @@ namespace Corenook.UI
             factories[Nav.Fans] = () => new FansPage();
             factories[Nav.Tests] = () => new TestsPage();
             factories[Nav.Tools] = () => new ToolsPage();
+            factories[Nav.Optimize] = () => new OptimizePage();
             Get(Nav.Overview); Get(Nav.LongTest); Get(Nav.History);
             ShowPage(Nav.Overview);
 
@@ -607,6 +608,7 @@ namespace Corenook.UI
             (Nav.Programs, "Programme", Icons.Package, "Pflege", 0),
             (Nav.Drivers, "Treiber", Icons.Download, "Pflege", 0),
             (Nav.Autostart, "Autostart", Icons.Power, "Pflege", 1),
+            (Nav.Optimize, "Optimieren", Icons.Rocket, "Pflege", 0),
             (Nav.Security, "Sicherheit", Icons.Lock, "Schutz & Reparatur", 0),
             (Nav.Privacy, "Datenschutz", Icons.Shield, "Schutz & Reparatur", 0),
             (Nav.Repair, "Reparatur", Icons.Restore, "Schutz & Reparatur", 1),
