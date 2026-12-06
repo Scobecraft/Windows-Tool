@@ -547,9 +547,10 @@ namespace Corenook.UI.Pages
         readonly ActionCard scan = new ActionCard { Heading = "Netzwerk scannen", Icon = Icons.Sensors };
         readonly ListCard list = new ListCard("Gefundene Geräte") { RowH = 64, ValueWidth = 150, Visible = false };
         readonly TButton start, stop;
-        readonly ChipGroup iface;
+        ChipGroup iface;
         readonly TCheck ports = new TCheck("Dienste prüfen (Web, Freigaben, Remotedesktop, Drucker …)", true);
-        List<SystemTools.NetInterface> nets;
+        readonly TCheck hideVirtual = new TCheck("Virtuelle Adapter ausblenden (VMware, VirtualBox, Hyper-V, VPN …)", Settings.Current.NetHideVirtual);
+        List<SystemTools.NetInterface> nets, allNets;
         readonly List<SystemTools.NetDevice> devices = new List<SystemTools.NetDevice>();
         System.Threading.CancellationTokenSource cts;
 
@@ -561,20 +562,39 @@ namespace Corenook.UI.Pages
         {
             Body.Add(speed); Body.Add(speedHist);
             speed.Done += FillHist; FillHist();
-            nets = SystemTools.NetScan.Interfaces();
-            iface = new ChipGroup(nets.Count == 0 ? new[] { "Kein Netzwerk" } : nets.Select(n => n.Name).Take(4).ToArray());
-            scan.Text2 = nets.Count == 0 ? "Kein aktives Netzwerk gefunden." : Describe(nets[0]);
+            allNets = SystemTools.NetScan.Interfaces();
             start = scan.AddButton("Scan starten", ButtonKind.Primary, Icons.Refresh);
             stop = scan.AddButton("Abbrechen", ButtonKind.Secondary); stop.Visible = false;
-            var extra = new HRow(); extra.MinCellWidth = 10;
-            scan.SetExtra(ports, 26);
-            if (nets.Count > 1) { Body.SetTopBar(iface); iface.SelectedChanged += i => { scan.Text2 = Describe(nets[i]); scan.Refresh2(); }; }
+            bool anyVirtual = allNets.Any(n => n.Virtual);
+            if (anyVirtual) scan.SetExtra(new CheckStack(ports, hideVirtual), 60); else scan.SetExtra(ports, 26);
+            hideVirtual.CheckedChanged += on => { Settings.Current.NetHideVirtual = on; Settings.Current.Save(); BuildIfaces(); Relayout(); };
+            BuildIfaces();
             Body.Add(scan); Body.Add(list);
             dns = new DnsSection(Relayout); wifi = new WifiSection(Relayout);
             Body.Add(dns.Head); Body.Add(dns.List); Body.Add(wifi.Head); Body.Add(wifi.List);
             start.Click += (s, e) => Scan();
             stop.Click += (s, e) => cts?.Cancel();
+        }
+
+        /// <summary>Adapter-Auswahl neu aufbauen (virtuelle Adapter je nach Einstellung ausblenden).</summary>
+        void BuildIfaces()
+        {
+            nets = allNets.Where(n => !n.Virtual || !hideVirtual.Checked).ToList();
+            if (nets.Count == 0 && allNets.Count > 0) nets = allNets.ToList();   // nur virtuelle vorhanden: trotzdem anzeigen
+            if (iface != null) { Body.Controls.Remove(iface); iface.Dispose(); iface = null; Body.TopBar = null; }
+            iface = new ChipGroup(nets.Count == 0 ? new[] { "Kein Netzwerk" } : nets.Select(n => n.Name.Length > 34 ? n.Name.Substring(0, 33) + "…" : n.Name).Take(5).ToArray());
+            if (nets.Count > 1) { Body.SetTopBar(iface); iface.SelectedChanged += i => { if (i < nets.Count) { scan.Text2 = Describe(nets[i]); scan.Refresh2(); } }; }
+            scan.Text2 = nets.Count == 0 ? "Kein aktives Netzwerk gefunden." : Describe(nets[0]);
+            scan.Refresh2();
             start.Enabled = nets.Count > 0;
+        }
+
+        /// <summary>Zwei Häkchen untereinander.</summary>
+        class CheckStack : TControl
+        {
+            readonly TCheck a, b;
+            public CheckStack(TCheck a, TCheck b) { this.a = a; this.b = b; Controls.Add(a); Controls.Add(b); }
+            protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); int h = (int)S(26); a.SetBounds(0, 0, Width, h); b.SetBounds(0, h + (int)S(6), Width, h); }
         }
 
         void FillHist()
@@ -744,18 +764,18 @@ namespace Corenook.UI.Pages
         readonly TTextBox search = new TTextBox { Placeholder = "Suchen (z. B. Treiber, 41, Kernel-Power) …" };
         List<SystemTools.LogGroup> groups = new List<SystemTools.LogGroup>();
         SystemTools.LogGroup selected;
-        bool busy, loaded;
+        bool busy, loaded, again;
 
         public LogsPage() : base("Fehlerprotokoll", "Findet Fehler in den Windows-Ereignisprotokollen und erklärt, was zu tun ist")
         {
-            range.Selected = 1; level.Selected = 0;
+            range.Selected = Settings.Current.LogsRange; level.Selected = 0;
             summary.Text2 = "Corenook liest die Protokolle „System“ und „Anwendung“, fasst gleiche Meldungen zusammen und sortiert nach Wichtigkeit. Bekannte Fehler werden in einfachen Worten erklärt – mit Tipps zur Lösung.";
             var row = new HRow(); row.MinCellWidth = 10;
             var controls = new FilterRow(range, level, search);
             summary.SetExtra(controls, 42);
             var scan = summary.AddButton("Protokolle durchsuchen", ButtonKind.Primary, Icons.Refresh);
             scan.Click += (s, e) => Load();
-            range.SelectedChanged += i => { if (loaded) Load(); };
+            range.SelectedChanged += i => { Settings.Current.LogsRange = i; Settings.Current.Save(); if (loaded) Load(); };
             level.SelectedChanged += i => { if (loaded) Load(); };
             search.Box.TextChanged += (s, e) => Fill();
             web = detail.AddButton("Im Internet suchen", ButtonKind.Secondary, Icons.External);
@@ -783,8 +803,8 @@ namespace Corenook.UI.Pages
 
         async void Load()
         {
-            if (busy) return;
-            busy = true; loaded = true; selected = null; detail.Visible = false;
+            if (busy) { again = true; return; }   // Auswahl während des Lesens geändert: danach erneut lesen
+            busy = true; again = false; loaded = true; selected = null; detail.Visible = false;
             summary.Progress.Visible = true; summary.Progress.Value = -1; summary.ProgressText = "Protokolle werden gelesen …"; summary.Refresh2();
             int days = range.Selected == 0 ? 1 : range.Selected == 1 ? 7 : 30; bool warn = level.Selected == 1;
             try
@@ -795,11 +815,13 @@ namespace Corenook.UI.Pages
                 summary.Heading = groups.Count == 0 ? "Keine Fehler gefunden" : crit > 0 ? crit + (crit == 1 ? " ernster Vorfall" : " ernste Vorfälle") + " · " + groups.Count + " verschiedene Meldungen" : groups.Count + " verschiedene Meldungen, nichts Ernstes";
                 summary.Icon = crit > 0 ? (Action<Graphics, RectangleF, Color>)Icons.Warning : Icons.Ok;
                 summary.IconColor = crit > 0 ? Theme.Critical : Color.Empty;
-                summary.Text2 = groups.Count == 0 ? "In diesem Zeitraum hat Windows keine Fehler protokolliert." :
+                string period = days == 1 ? "in den letzten 24 Stunden" : "in den letzten " + days + " Tagen";
+                summary.Text2 = groups.Count == 0 ? "Windows hat " + period + " keine Fehler protokolliert." : "Zeitraum: " + period + ". " +
                     known + " davon kennt Corenook und erklärt sie. Viele Meldungen (z. B. DCOM 10016) sind normal und kein Grund zur Sorge – wichtig sind die oben einsortierten." + (!Native.IsAdmin() && !SystemTools.EventLogs.Demo ? "\nOhne Administratorrechte fehlen eventuell einige Einträge." : "");
             }
             catch (Exception ex) { summary.Heading = "Protokolle nicht lesbar"; summary.Text2 = ex.Message; }
             busy = false; summary.Progress.Visible = false; summary.ProgressText = null;
+            if (again && !IsDisposed) { Load(); return; }
             Fill();
         }
 

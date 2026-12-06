@@ -25,6 +25,8 @@ namespace Corenook.SystemTools
         public string Name; public IPAddress Address, Mask, Gateway;
         public string Range => First + " – " + Last;
         public IPAddress First, Last; public int HostCount;
+        /// <summary>Virtueller Adapter (VMware, VirtualBox, Hyper-V, WSL, Docker, VPN …).</summary>
+        public bool Virtual;
     }
 
     /// <summary>Findet Geräte im lokalen Netzwerk (Ping + ARP + Namensauflösung + gängige Dienste).</summary>
@@ -41,6 +43,8 @@ namespace Corenook.SystemTools
             if (Demo || !AppInfo.IsWindows)
             {
                 list.Add(Make("WLAN (Demo)", IPAddress.Parse("192.168.178.23"), IPAddress.Parse("255.255.255.0"), IPAddress.Parse("192.168.178.1")));
+                var v1 = Make("VMware Network Adapter VMnet1", IPAddress.Parse("192.168.80.1"), IPAddress.Parse("255.255.255.0"), null); v1.Virtual = true; list.Add(v1);
+                var v8 = Make("VMware Network Adapter VMnet8", IPAddress.Parse("192.168.133.1"), IPAddress.Parse("255.255.255.0"), null); v8.Virtual = true; list.Add(v8);
                 return list;
             }
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -52,10 +56,31 @@ namespace Corenook.SystemTools
                 {
                     if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
                     var b = ua.Address.GetAddressBytes(); if (b[0] == 169 && b[1] == 254) continue;
-                    list.Add(Make(ni.Name, ua.Address, ua.IPv4Mask, gw));
+                    var item = Make(ni.Name, ua.Address, ua.IPv4Mask, gw);
+                    item.Virtual = IsVirtual(ni);
+                    list.Add(item);
                 }
             }
-            return list.OrderBy(i => i.Gateway == null ? 1 : 0).ToList();
+            return list.OrderBy(i => i.Virtual ? 1 : 0).ThenBy(i => i.Gateway == null ? 1 : 0).ToList();
+        }
+
+        static readonly string[] VirtualWords = { "virtual", "vmware", "vmnet", "virtualbox", "hyper-v", "vethernet", "wsl", "docker", "tap-", "tap ", "wintun", "wireguard", "openvpn", "tailscale", "zerotier", "hamachi", "npcap", "loopback", "bluetooth", "vpn" };
+        /// <summary>Erkennt virtuelle Adapter am Namen, an der Beschreibung oder an bekannten MAC-Herstellern (VMware, VirtualBox, Hyper-V).</summary>
+        public static bool IsVirtual(NetworkInterface ni)
+        {
+            var t = (ni.Name + " " + ni.Description).ToLowerInvariant();
+            if (VirtualWords.Any(w => t.Contains(w))) return true;
+            try
+            {
+                var mac = ni.GetPhysicalAddress().GetAddressBytes();
+                if (mac.Length >= 3)
+                {
+                    var p = mac[0].ToString("X2") + mac[1].ToString("X2") + mac[2].ToString("X2");
+                    if (p == "005056" || p == "000C29" || p == "000569" || p == "001C14" || p == "0A0027" || p == "080027" || p == "00155D") return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         static uint U(IPAddress a) { var b = a.GetAddressBytes(); return (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]); }

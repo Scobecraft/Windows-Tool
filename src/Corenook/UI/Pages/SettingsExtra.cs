@@ -21,16 +21,33 @@ namespace Corenook.UI.Pages
         static bool scheduled;
         static System.Windows.Forms.Timer timer;
 
+        static string promptedVersion;   // pro Programmstart nur einmal je Version nachfragen
+        static bool pendingPopup;
+
+        /// <summary>Prüft kurz nach dem Start auf Updates (danach alle 6 Stunden) und zeigt bei einer neuen Version ein Fenster.</summary>
         public static void Schedule()
         {
             if (scheduled) return; scheduled = true;
-            timer = new System.Windows.Forms.Timer { Interval = 20000 };
+            timer = new System.Windows.Forms.Timer { Interval = Environment.GetEnvironmentVariable("CORENOOK_UPDATE_DELAY") == "0" ? 500 : 4000 };
             timer.Tick += (s, e) =>
             {
-                timer.Interval = 3 * 3600 * 1000;
-                if (Settings.Current.AutoUpdateCheck && (Server.Configured || Server.DemoServer) && (DateTime.Now - Settings.Current.LastUpdateCheck).TotalHours > 20) Check(true);
+                timer.Interval = 6 * 3600 * 1000;
+                if (Settings.Current.AutoUpdateCheck && (Server.Configured || Server.DemoServer)) Check(true);
             };
             timer.Start();
+            // Fenster erst zeigen, wenn Corenook sichtbar ist und gerade kein anderer Dialog offen ist
+            var poll = new System.Windows.Forms.Timer { Interval = 2500 };
+            poll.Tick += (s, e) => { if (pendingPopup) TryPopup(); };
+            poll.Start();
+        }
+
+        static void TryPopup()
+        {
+            var f = App.Main;
+            if (Available == null || f == null || f.IsDisposed) { pendingPopup = false; return; }
+            if (Busy || !f.Visible || f.WindowState == FormWindowState.Minimized || f.OwnedForms.Any(o => o.Visible) || Form.ActiveForm is TDialog || App.Bench.Running) return;
+            pendingPopup = false; promptedVersion = Available.Version;
+            using (var d = new UpdateDialog(Available)) d.ShowDialog(f);
         }
 
         public static async void Check(bool silent)
@@ -45,7 +62,13 @@ namespace Corenook.UI.Pages
                 if (info.IsNewer)
                 {
                     Available = info; Status = "Version " + info.Version + " ist verfügbar.";
-                    if (silent) App.Main?.Notify("Corenook " + info.Version + " ist da", "Tippe hier, um das Update zu installieren.", Nav.Settings);
+                    if (silent && promptedVersion != info.Version)
+                    {
+                        pendingPopup = true;
+                        var f = App.Main;
+                        if (f == null || !f.Visible || f.WindowState == FormWindowState.Minimized) f?.Notify("Corenook " + info.Version + " ist da", "Öffne Corenook, um das Update zu installieren.", Nav.Settings);
+                        else f.BeginInvoke(new Action(TryPopup));   // erst nach dem Ende der Prüfung (sonst ist Busy noch gesetzt)
+                    }
                 }
                 else { Available = null; Status = "Corenook ist auf dem neuesten Stand (" + AppInfo.Version + ")."; }
             }
@@ -68,6 +91,90 @@ namespace Corenook.UI.Pages
             }
             catch (Exception ex) { Log.Write("Update: " + ex); Status = "Update fehlgeschlagen: " + ex.Message; }
             finally { Busy = false; Progress = -1; Changed?.Invoke(); }
+        }
+    }
+
+    /// <summary>Fenster „Neue Version verfügbar“ mit Neuerungen, Download-Fortschritt und Installation.</summary>
+    public class UpdateDialog : BorderlessForm
+    {
+        readonly UpdateInfo info;
+        readonly TButton install = new TButton("Jetzt aktualisieren") { Icon = Icons.Download };
+        readonly TButton later = new TButton("Später", ButtonKind.Secondary);
+        readonly TProgress bar = new TProgress { Visible = false };
+        readonly List<string> items;
+        readonly Action changed;
+        static float S(float v) => Theme.S(v);
+
+        public UpdateDialog(UpdateInfo i)
+        {
+            info = i; Resizable = false; ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent; BackColor = Theme.Surface;
+            items = (i.Notes ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim().TrimStart('-', '*', '•').Trim()).Where(l => l.Length > 0).ToList();
+            float listH = items.Take(10).Sum(t => Theme.WrapHeight(t, Theme.Font(13.5f), S(430)) + S(8));
+            if (items.Count > 10) listH += S(26);
+            ClientSize = new Size((int)S(540), (int)Math.Min(S(700), S(214) + (items.Count > 0 ? S(34) + listH : 0) + S(90)));
+            Controls.Add(install); Controls.Add(later); Controls.Add(bar);
+            int bw = install.PreferredWidth() + (int)S(28), lw = later.PreferredWidth() + (int)S(28), by = ClientSize.Height - (int)S(66);
+            install.SetBounds(ClientSize.Width - (int)S(28) - bw, by, bw, (int)S(42));
+            later.SetBounds(install.Left - (int)S(10) - lw, by, lw, (int)S(42));
+            bar.SetBounds((int)S(28), by - (int)S(26), ClientSize.Width - (int)S(56), (int)S(12));
+            install.Click += (s, e) => { UpdateCheck.Install(); };
+            later.Click += (s, e) => Close();
+            MouseDown += (s, e) => BeginDrag();
+            changed = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(Sync)); };
+            UpdateCheck.Changed += changed;
+            KeyPreview = true;
+        }
+        protected override void OnFormClosed(FormClosedEventArgs e) { UpdateCheck.Changed -= changed; base.OnFormClosed(e); }
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !UpdateCheck.Busy) Close(); base.OnKeyDown(e); }
+
+        void Sync()
+        {
+            bool busy = UpdateCheck.Busy;
+            install.Enabled = !busy; later.Enabled = !busy;
+            install.Text = busy ? "Wird geladen …" : UpdateCheck.Status.StartsWith("Update fehlgeschlagen") || UpdateCheck.Status.StartsWith("Das Setup") ? "Erneut versuchen" : "Jetzt aktualisieren";
+            bar.Visible = UpdateCheck.Progress >= 0; bar.Value = (float)Math.Max(0, UpdateCheck.Progress);
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; Theme.Prepare(g); g.Clear(Theme.Surface);
+            float p = S(28), w = ClientSize.Width - 2 * p;
+            var ir = new RectangleF(p, p, S(52), S(52));
+            g.DrawImage(Theme.Logo, ir);
+            Theme.DrawText(g, "Neue Version verfügbar", Theme.Font(20, true), Theme.Text, new RectangleF(ir.Right + S(14), p - S(2), w, S(30)));
+            Theme.DrawText(g, "Corenook " + info.Version + "  ·  installiert ist " + AppInfo.Version, Theme.Font(13.5f), Theme.Text2, new RectangleF(ir.Right + S(14), p + S(30), w, S(22)));
+            float y = ir.Bottom + S(20);
+            string meta = (info.Size > 0 ? (info.Size / 1e6).ToString("0.0", AppInfo.De) + " MB" : "") +
+                          (DateTime.TryParse(info.Date, out var dt) ? (info.Size > 0 ? " · " : "") + "veröffentlicht am " + dt.ToString("d. MMMM yyyy", AppInfo.De) : "");
+            const string keep = "Deine Einstellungen und Aufzeichnungen bleiben erhalten. Corenook lädt das Setup, installiert es und startet danach neu.";
+            var mr = new RectangleF(p, y, w, Theme.WrapHeight(keep, Theme.Font(12.5f), w - S(28)) + S(22));
+            Theme.FillRound(g, mr, S(12), Theme.Surface2);
+            Theme.Wrap(g, keep, Theme.Font(12.5f), Theme.Text2, new RectangleF(mr.X + S(14), mr.Y + S(11), mr.Width - S(28), mr.Height));
+            y = mr.Bottom + S(18);
+            if (meta.Length > 0) { Theme.DrawText(g, meta, Theme.Font(12.5f), Theme.Text3, new RectangleF(p, y - S(10), w, S(18)), StringAlignment.Far); }
+            if (items.Count > 0)
+            {
+                Theme.DrawText(g, "Das ist neu", Theme.Font(14, true), Theme.Text, new RectangleF(p, y, w, S(22))); y += S(32);
+                float limit = (bar.Visible ? bar.Top : install.Top) - S(30);
+                int shown = 0;
+                foreach (var it in items.Take(10))
+                {
+                    float h = Theme.WrapHeight(it, Theme.Font(13.5f), w - S(22));
+                    if (y + h > limit) break;
+                    using (var b = Theme.AccentBrush(new RectangleF(p, y + S(6), S(8), S(8)))) g.FillEllipse(b, p + S(2), y + S(6), S(7), S(7));
+                    y += Theme.Wrap(g, it, Theme.Font(13.5f), Theme.Text, new RectangleF(p + S(20), y, w - S(22), S(200))) + S(8);
+                    shown++;
+                }
+                if (shown < items.Count) Theme.DrawText(g, "… und " + (items.Count - shown) + " weitere Neuerungen", Theme.Font(12.5f), Theme.Text3, new RectangleF(p + S(20), y, w, S(20)));
+            }
+            var st = UpdateCheck.Status ?? "";
+            if (UpdateCheck.Busy || st.StartsWith("Update fehlgeschlagen") || st.StartsWith("Demo") || st.StartsWith("Das Setup") || st.StartsWith("Setup"))
+            {
+                bool err = st.StartsWith("Update fehlgeschlagen") || st.StartsWith("Das Setup");
+                Theme.Wrap(g, st, Theme.Font(12.5f), err ? Theme.CriticalText : Theme.Text2, new RectangleF(p, install.Top - S(bar.Visible ? 60 : 34), w, S(34)));
+            }
+            using (var pen = new Pen(Theme.BorderStrong)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         }
     }
 

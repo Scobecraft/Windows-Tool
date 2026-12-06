@@ -68,8 +68,11 @@ namespace Corenook.Online
             if (Server.DemoServer)
             {
                 await Task.Delay(1200, ct);
-                return new UpdateInfo { Version = "1.1.0", Date = DateTime.Today.ToString("yyyy-MM-dd"), Size = 34_500_000, Url = "demo", Sha256 = "",
-                    Notes = "- Neue Treiber-Seite: Treiber-Updates suchen und installieren\n- Autostart verwalten\n- Overlay zeigt jetzt auch die Bildrate des Benchmarks\n- Fehlerbehebungen und schnellere Sensorabfrage" };
+                // Demo: nur mit CORENOOK_DEMO_UPDATE=1 eine neuere Version vortäuschen (sonst ist alles aktuell)
+                var cur = System.Version.Parse(Norm(AppInfo.Version));
+                bool offer = Environment.GetEnvironmentVariable("CORENOOK_DEMO_UPDATE") == "1";
+                return new UpdateInfo { Version = offer ? cur.Major + "." + (cur.Minor + 1) + ".0" : AppInfo.Version, Date = DateTime.Today.ToString("yyyy-MM-dd"), Size = 5_400_000, Url = "demo", Sha256 = "",
+                    Notes = "- Neu: Echtheitstest für USB-Sticks und SD-Karten\n- Virtuelle Netzwerkadapter lassen sich ausblenden\n- Corenook sucht beim Start automatisch nach Updates\n- Fehlerbehebungen" };
             }
             using (var c = Server.Http(TimeSpan.FromSeconds(20)))
             {

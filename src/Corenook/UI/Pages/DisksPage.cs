@@ -14,18 +14,20 @@ namespace Corenook.UI.Pages
     /// <summary>Laufwerke: Gesundheit (wie CrystalDiskInfo) und Geschwindigkeit (wie CrystalDiskMark).</summary>
     public class DisksPage : StackPage
     {
-        readonly ChipGroup mode = new ChipGroup("Gesundheit", "Geschwindigkeit");
+        readonly ChipGroup mode = new ChipGroup("Gesundheit", "Geschwindigkeit", "Echtheitstest");
         ChipGroup diskChips;
         List<DiskInfo> disks = new List<DiskInfo>();
         readonly HealthCard health = new HealthCard();
         readonly TextCard verdict = new TextCard("Einschätzung", "");
         readonly ListCard attrs = new ListCard("SMART-Werte", "Die Rohdaten, die das Laufwerk über sich selbst meldet") { RowH = 50, ValueWidth = 190 };
         readonly BenchCard bench = new BenchCard();
+        readonly FakeCard fake = new FakeCard { Visible = false };
+        bool fakeLoaded;
         readonly ListCard hist = new ListCard("Frühere Messungen") { RowH = 54, ValueWidth = 520 };
         readonly TextCard loading = new TextCard("Laufwerke werden gelesen …", "Einen Moment – Corenook fragt die Gesundheitsdaten aller Laufwerke ab.");
         readonly TButton refresh = new TButton("Neu einlesen", ButtonKind.Secondary) { Icon = Icons.Refresh, FontSize = 13 };
 
-        public DisksPage() : base("Laufwerke", "Gesundheit und Geschwindigkeit deiner SSDs und Festplatten")
+        public DisksPage() : base("Laufwerke", "Gesundheit, Tempo und Echtheit deiner Laufwerke und Sticks")
         {
             Body.AddHeader(refresh); Body.AddHeader(mode);
             Body.Add(loading);
@@ -47,7 +49,7 @@ namespace Corenook.UI.Pages
             diskChips = new ChipGroup(disks.Select(Label).DefaultIfEmpty("Keine Laufwerke").ToArray()) { Selected = Math.Min(sel, Math.Max(0, disks.Count - 1)) };
             diskChips.SelectedChanged += i => Apply();
             Body.SetTopBar(diskChips);
-            if (!Body.Items.Contains(health)) { Body.Items.Remove(loading); Body.Controls.Remove(loading); Body.Add(health); Body.Add(verdict); Body.Add(attrs); Body.Add(bench); Body.Add(hist); }
+            if (!Body.Items.Contains(health)) { Body.Items.Remove(loading); Body.Controls.Remove(loading); Body.Add(health); Body.Add(verdict); Body.Add(attrs); Body.Add(bench); Body.Add(hist); Body.Add(fake); }
             FillHist();
             Apply();
         }
@@ -63,10 +65,12 @@ namespace Corenook.UI.Pages
 
         void Apply()
         {
-            bool h = mode.Selected == 0; var d = Current;
+            bool h = mode.Selected == 0, f = mode.Selected == 2; var d = Current;
             health.Visible = h && d != null; verdict.Visible = h && d != null;
             attrs.Visible = h && d != null && App.View > 0 && d.Attrs.Count > 0;
-            bench.Visible = !h; hist.Visible = !h && hist.Rows.Count > 0;
+            bench.Visible = mode.Selected == 1; hist.Visible = mode.Selected == 1 && hist.Rows.Count > 0;
+            fake.Visible = f; refresh.Visible = !f; if (diskChips != null) diskChips.Visible = !f;
+            if (f && !fakeLoaded) { fakeLoaded = true; fake.Reload(); }
             if (d != null)
             {
                 health.Disk = d; health.Invalidate();

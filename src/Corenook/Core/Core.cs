@@ -144,6 +144,8 @@ namespace Corenook.Core
         public string InstallId = "";
         // Lüftersteuerung: 0 = BIOS, 1 Leise, 2 Ausgewogen, 3 Leistung, 4 Eigene
         public int FanProfile;
+        public bool NetHideVirtual = true;   // virtuelle Netzwerkadapter (VMware, Hyper-V …) ausblenden
+        public int LogsRange = 1;           // Fehlerprotokoll: 0 = 24 Stunden, 1 = 7 Tage, 2 = 30 Tage
         public string FanCurveCpu = "", FanCurveGpu = "";
 
         public static void Load()
@@ -183,6 +185,8 @@ namespace Corenook.Core
             s.Animations = i.GetBool("animations", true);
             s.PrivacyRestorePoint = i.GetBool("privacy_restore_point", true);
             s.FanProfile = Math.Max(0, Math.Min(4, i.GetInt("fan_profile", 0)));
+            s.NetHideVirtual = i.GetBool("net_hide_virtual", true);
+            s.LogsRange = Math.Max(0, Math.Min(2, i.GetInt("logs_range", 1)));
             s.FanCurveCpu = i.Get("fan_curve_cpu", ""); s.FanCurveGpu = i.Get("fan_curve_gpu", "");
             // Zufällige Installations-ID (eigene Datei, damit sie sofort dauerhaft ist)
             try
@@ -222,7 +226,7 @@ namespace Corenook.Core
                 i.Set("last_version", AppInfo.Version);
                 i.Set("auto_update", AutoUpdateCheck); i.Set("last_update_check", LastUpdateCheck); i.Set("feedback_email", FeedbackEmail); i.Set("feedback_name", FeedbackName);
                 i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("animations", Animations); i.Set("privacy_restore_point", PrivacyRestorePoint);
-                i.Set("fan_profile", FanProfile); i.Set("fan_curve_cpu", FanCurveCpu); i.Set("fan_curve_gpu", FanCurveGpu);
+                i.Set("fan_profile", FanProfile); i.Set("net_hide_virtual", NetHideVirtual); i.Set("logs_range", LogsRange); i.Set("fan_curve_cpu", FanCurveCpu); i.Set("fan_curve_gpu", FanCurveGpu);
                 i.Save(Paths.SettingsFile);
             }
             catch (Exception ex) { Log.Write("Einstellungen nicht gespeichert: " + ex.Message); }
