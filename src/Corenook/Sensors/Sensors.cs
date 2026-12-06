@@ -340,6 +340,8 @@ namespace Corenook.Sensors
         public bool IsDemo { get; }
         /// <summary>CPU-Temperatur stammt aus einer Windows-Thermalzone (Näherung, z. B. auf ARM-Laptops oder ohne Treiber).</summary>
         public bool CpuTempApprox => source is LhmSource l && l.UsesWindowsSensors("cpu-temp");
+        /// <summary>Grafik-Temperatur ist die Chip-Temperatur (integrierte Grafik ohne eigenen Sensor).</summary>
+        public bool GpuTempShared => source is LhmSource l && l.UsesWindowsSensors("gpu-temp-shared");
         public string Error { get; private set; }
         public bool HasData { get; private set; }
 

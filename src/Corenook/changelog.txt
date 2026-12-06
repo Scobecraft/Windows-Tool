@@ -1,3 +1,8 @@
+## 2.3.1 (2026-12-06)
+- Snapdragon-Laptops (z. B. Galaxy Book 4 Edge): SSD-Temperatur wird jetzt direkt vom Speichertreiber gelesen, die integrierte Grafik zeigt die Chip-Temperatur
+- Vollbild füllt den Bildschirm jetzt exakt aus – keine Lücke mehr an den Rändern, auch bei hoher Skalierung und mehreren Bildschirmen
+- Behoben: Knöpfe im Update-Fenster und in Dialogen hatten einen dunklen Rand
+
 ## 2.3.0 (2026-12-06)
 - Neu: volle Unterstützung für ARM-Prozessoren (z. B. Snapdragon X) und 32-Bit-Windows – Corenook läuft dort nativ und nutzt die passende Sensor-Bibliothek
 - Sensoren: Laptops wie das Galaxy Book 4 zeigen jetzt Temperaturen an – fehlen Werte, liest Corenook sie über Windows (Thermalzonen, Leistungsindikatoren, SSD-Temperatur)

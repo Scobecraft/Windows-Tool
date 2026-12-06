@@ -83,7 +83,7 @@ namespace Corenook.UI.Pages
                 g.Min = hub.SessionMin[(int)m]; g.Max = hub.SessionMax[(int)m];
                 g.SetValue(c[(int)m]);
             }
-            G(cpu, Metric.CpuTemp, hub.CpuName + (hub.CpuTempApprox && !string.IsNullOrEmpty(hub.CpuName) ? " · Windows-Messwert" : "")); G(gpu, Metric.GpuTemp, hub.GpuName); G(board, Metric.BoardTemp, hub.BoardName); G(disk, Metric.DiskTemp, hub.DiskName);
+            G(cpu, Metric.CpuTemp, hub.CpuName + (hub.CpuTempApprox && !string.IsNullOrEmpty(hub.CpuName) ? " · Windows-Messwert" : "")); G(gpu, Metric.GpuTemp, hub.GpuName + (hub.GpuTempShared && !string.IsNullOrEmpty(hub.GpuName) ? " · Chip-Temperatur" : "")); G(board, Metric.BoardTemp, hub.BoardName); G(disk, Metric.DiskTemp, hub.DiskName);
             cpu.Extra1 = Fmt.Metric(Metric.CpuLoad, c[(int)Metric.CpuLoad]);
             gpu.Extra1 = Fmt.Metric(Metric.GpuLoad, c[(int)Metric.GpuLoad]);
             board.Extra1 = Fmt.Metric(Metric.Fan, c[(int)Metric.Fan]).Replace(" U/min", "");

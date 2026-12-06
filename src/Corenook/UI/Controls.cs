@@ -23,13 +23,17 @@ namespace Corenook.UI
         public Color? BgOverride;
 
         /// <summary>Hintergrundfarbe, die Kinder hinter sich annehmen.</summary>
-        public virtual Color SurfaceColor => (Parent as TControl)?.SurfaceColor ?? Theme.Bg;
+        public virtual Color SurfaceColor => ParentSurface;
+        /// <summary>Hintergrund hinter diesem Element (Farbe des Elternelements bzw. Fensters).</summary>
+        protected Color ParentSurface => (Parent as TControl)?.SurfaceColor ?? ParentFormColor ?? Theme.Bg;
+        /// <summary>Liegt das Element direkt auf einem Fenster (z. B. Dialog mit heller Fläche), dessen Farbe übernehmen – sonst entsteht ein dunkler Rand um runde Knöpfe.</summary>
+        Color? ParentFormColor => Parent is Form f && f.BackColor.A == 255 ? f.BackColor : (Color?)null;
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             Theme.Prepare(g);
-            g.Clear(BgOverride ?? (Parent as TControl)?.SurfaceColor ?? Theme.Bg);
+            g.Clear(BgOverride ?? ParentSurface);
             Draw(g);
         }
         protected virtual void Draw(Graphics g) { }
@@ -504,13 +508,59 @@ namespace Corenook.UI
         public void ToggleMaximize()
         {
             if (!Resizable) return;
-            if (WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Normal;
-            else { MaximizedBounds = Screen.FromHandle(Handle).WorkingArea; WindowState = FormWindowState.Maximized; }
+            WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+        }
+
+        // Vollbild exakt auf den Arbeitsbereich des Bildschirms, auf dem das Fenster liegt (in echten Pixeln, auch bei Skalierung).
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT Monitor, Work; public int Flags; }
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct MINMAXINFO { public Point Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, int flags);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
+        bool WorkArea(out RECT mon, out RECT work)
+        {
+            mon = work = default;
+            try
+            {
+                var mi = new MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (!GetMonitorInfo(MonitorFromWindow(Handle, 2 /*NEAREST*/), ref mi)) return false;
+                mon = mi.Monitor; work = mi.Work; return true;
+            }
+            catch { return false; }
+        }
+        FormWindowState lastState = FormWindowState.Normal;
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState == lastState || !Core.AppInfo.IsWindows) return;
+            lastState = WindowState;
+            // Im Vollbild keine runden Ecken und keinen Fensterrand – sonst scheint der Desktop an den Rändern durch
+            bool max = WindowState == FormWindowState.Maximized;
+            try
+            {
+                int pref = max ? 1 /*DWMWCP_DONOTROUND*/ : 2 /*ROUND*/; Core.Native.DwmSetWindowAttribute(Handle, 33, ref pref, 4);
+                int border = max ? unchecked((int)0xFFFFFFFE) /*DWMWA_COLOR_NONE*/ : unchecked((int)0xFFFFFFFF) /*Standard*/; Core.Native.DwmSetWindowAttribute(Handle, 34, ref border, 4);
+            }
+            catch { }
+            Invalidate();
         }
 
         protected override void WndProc(ref Message m)
         {
-            const int WM_NCHITTEST = 0x84;
+            const int WM_NCHITTEST = 0x84, WM_GETMINMAXINFO = 0x24;
+            if (m.Msg == WM_GETMINMAXINFO && Core.AppInfo.IsWindows && WorkArea(out var mon, out var work))
+            {
+                base.WndProc(ref m);
+                var mmi = (MINMAXINFO)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam, typeof(MINMAXINFO));
+                mmi.MaxPosition = new Point(work.L - mon.L, work.T - mon.T);
+                mmi.MaxSize = new Point(work.R - work.L, work.B - work.T);
+                mmi.MaxTrackSize = new Point(Math.Max(mmi.MaxTrackSize.X, mmi.MaxSize.X), Math.Max(mmi.MaxTrackSize.Y, mmi.MaxSize.Y));
+                // Mindestgröße nie größer als der Bildschirm (kleine Laptops mit hoher Skalierung)
+                mmi.MinTrackSize = new Point(Math.Min(mmi.MinTrackSize.X, mmi.MaxSize.X), Math.Min(mmi.MinTrackSize.Y, mmi.MaxSize.Y));
+                System.Runtime.InteropServices.Marshal.StructureToPtr(mmi, m.LParam, false);
+                m.Result = IntPtr.Zero;
+                return;
+            }
             if (m.Msg == WM_NCHITTEST && Resizable && WindowState == FormWindowState.Normal)
             {
                 base.WndProc(ref m);

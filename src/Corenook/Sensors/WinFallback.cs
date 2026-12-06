@@ -123,6 +123,21 @@ namespace Corenook.Sensors
                 }
             }
 
+            // ---- Grafik-Temperatur ----
+            // Integrierte Grafik (Adreno, Intel, Radeon Graphics) sitzt im selben Chip wie die CPU.
+            // Gibt es keinen eigenen Sensor, zeigt Corenook die Chip-Temperatur – gekennzeichnet als „Chip-Temperatur“.
+            var gpusNow = list.Where(r => r.HwKind == HwKind.Gpu).ToList();
+            bool onlyIntegrated = gpusNow.Count == 0 ? gpuIntegrated : gpusNow.All(r => r.Integrated);
+            bool gpuTemp = gpusNow.Any(r => r.Kind == SKind.Temperature && Ok(r.Value, 5, 125));
+            if (!gpuTemp && onlyIntegrated && (gpusNow.Count > 0 || gpuName != null))
+            {
+                string gHw = gpusNow.FirstOrDefault()?.Hardware ?? gpuName;
+                var gz = zones.Count > 0 ? ZoneTemps().Where(z => Has(z.name, "GPU") || Has(z.name, "GFX")).OrderByDescending(z => z.c).FirstOrDefault() : default;
+                float chip = list.Where(r => r.HwKind == HwKind.Cpu && r.Kind == SKind.Temperature && Ok(r.Value, 5, 125)).Select(r => r.Value).DefaultIfEmpty(float.NaN).Max();
+                float v = gz.name != null ? gz.c : chip;
+                if (!float.IsNaN(v)) { Add(gHw, HwKind.Gpu, SKind.Temperature, gz.name != null ? "GPU (Windows-Thermalzone)" : "GPU (Chip-Temperatur)", v, true); Used.Add(gz.name != null ? "gpu-temp" : "gpu-temp-shared"); }
+            }
+
             // ---- Prozessor-Last und -Takt ----
             if (!list.Any(r => r.HwKind == HwKind.Cpu && r.Kind == SKind.Load && r.Name == "CPU Total") && cpuUtil != null)
             {
@@ -184,9 +199,62 @@ namespace Corenook.Sensors
             catch { return float.NaN; }
         }
 
+        // ---- SSD-Temperatur direkt vom Speichertreiber (NVMe/SATA, ab Windows 10, jede Architektur) ----
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr tmpl);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint code, byte[] inBuf, int inSize, byte[] outBuf, int outSize, out int returned, IntPtr ov);
+        const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
+        static byte[] Query(Microsoft.Win32.SafeHandles.SafeFileHandle h, int propertyId, int size)
+        {
+            var q = new byte[12]; BitConverter.GetBytes(propertyId).CopyTo(q, 0); // QueryType 0 = Standard
+            var o = new byte[size];
+            return DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, q, q.Length, o, o.Length, out int n, IntPtr.Zero) && n >= 8 ? o : null;
+        }
+        static string Str(byte[] b, int offsetField)
+        {
+            int off = BitConverter.ToInt32(b, offsetField);
+            if (off <= 0 || off >= b.Length) return "";
+            int end = off; while (end < b.Length && b[end] != 0) end++;
+            return System.Text.Encoding.ASCII.GetString(b, off, end - off).Trim();
+        }
+        /// <summary>Temperatur aller physischen Laufwerke über IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceTemperatureProperty).</summary>
+        public static List<(string, float)> ReadDiskTempsIoctl()
+        {
+            var res = new List<(string, float)>();
+            for (int i = 0; i < 16; i++)
+            {
+                bool exists = true;
+                // Erst ohne Zugriffsrechte (reicht meist), dann mit Lesezugriff (manche Treiber verlangen ihn)
+                foreach (uint access in new uint[] { 0, 0x80000000 })
+                {
+                    try
+                    {
+                        using (var h = CreateFile(@"\\.\PhysicalDrive" + i, access, 3 /*Lesen+Schreiben teilen*/, IntPtr.Zero, 3 /*OPEN_EXISTING*/, 0, IntPtr.Zero))
+                        {
+                            if (h.IsInvalid) { if (Marshal.GetLastWin32Error() == 2) exists = false; continue; }
+                            var t = Query(h, 52 /*StorageDeviceTemperatureProperty*/, 512);
+                            if (t == null || BitConverter.ToUInt16(t, 12) == 0) continue;
+                            float c = BitConverter.ToInt16(t, 26); // erstes STORAGE_TEMPERATURE_INFO.Temperature in °C
+                            if (c <= 5 || c >= 100) continue;
+                            var d = Query(h, 0 /*StorageDeviceProperty*/, 1024);
+                            string name = d != null ? (Str(d, 12) + " " + Str(d, 16)).Trim() : "";
+                            res.Add((name.Length > 0 ? name : "Laufwerk " + i, c));
+                            break;
+                        }
+                    }
+                    catch { }
+                }
+                if (!exists) break;
+            }
+            return res;
+        }
+
         static List<(string, float)> ReadDiskTemps()
         {
             var res = new List<(string, float)>();
+            try { res = ReadDiskTempsIoctl(); if (res.Count > 0) return res; }
+            catch (Exception ex) { Log.Write("SSD-Temperatur (Treiber): " + ex.Message); }
             try
             {
                 var scope = new System.Management.ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
