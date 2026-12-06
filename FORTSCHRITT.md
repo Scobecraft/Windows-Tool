@@ -12,12 +12,12 @@ Wird nach jedem Block aktualisiert – die nächste geplante Fortsetzung macht h
 | 4 | Programme sauber deinstallieren | ✅ fertig (Programme → Deinstallieren, mit Restesuche) |
 | 7 | Sicherheits-Check | ✅ fertig (Seite „Sicherheit“) |
 | 9 | Programme-Paket für neue PCs | ✅ fertig (Programme → Neuer PC) |
-| 6 | Reparatur-Assistent | offen |
-| 8 | Wiederherstellungspunkte | offen (geplant auf Seite „Reparatur“) |
-| 10 | DNS-Test/-Umschalter | offen (geplant auf Seite „Netzwerk“) |
-| 17 | Startzeit-Analyse | offen (geplant auf Seite „Autostart“) |
+| 6 | Reparatur-Assistent | ✅ fertig (Seite „Reparatur“: SFC, DISM, Update-/Netzwerk-Reset, Store, Datenträgerprüfung) |
+| 8 | Wiederherstellungspunkte | ✅ fertig (Reparatur: erstellen, auflisten, löschen, Systemwiederherstellung öffnen) |
+| 10 | DNS-Test/-Umschalter | ✅ fertig (Netzwerk: messen, umstellen, zurück auf automatisch) |
+| 17 | Startzeit-Analyse | ✅ fertig (Autostart: Kennzahlen, Verlauf, Bremser) |
 | 5 | Lüftersteuerung mit Kurven | offen (Seite „Lüfter“) |
-| 11 | WLAN-Passwörter | offen (Netzwerk) |
+| 11 | WLAN-Passwörter | ✅ fertig (Netzwerk: erst auf Wunsch anzeigen, kopieren) |
 | 15 | Arbeitsspeicher-Test | offen (Hardware-Tests) |
 | 16 | Werkzeuge (Prozess-Erklärer, Datei-Sperre, Handy-Ansicht) | offen |
 | 12 | Monitor-Test | offen (Hardware-Tests) |
@@ -28,6 +28,7 @@ Wird nach jedem Block aktualisiert – die nächste geplante Fortsetzung macht h
 
 ## B) Prüfung und Fehler
 - ✅ Behoben: Bei ausgeschalteten Animationen zeichnete sich die Seitenleiste endlos neu (hohe CPU-Last).
+- ✅ Behoben: Startzeit-Abschnitt blieb in der Demo leer (Eventlog-Code jetzt nur auf Windows geladen, Fehler werden angezeigt).
 - Ausführliche Prüfrunde: offen
 
 ## C) Ansichten Einfach/Voll/Profi
@@ -37,6 +38,6 @@ Wird nach jedem Block aktualisiert – die nächste geplante Fortsetzung macht h
 - offen
 
 ## Wo es weitergeht
-Nächster Block: Reparatur-Assistent + Wiederherstellungspunkte (Seite „Reparatur“, Nav.Repair), DNS (Netzwerk), Startzeit (Autostart).
-Technik: neue Logik liegt in `src/Corenook/Tools/`, neue Seiten in `src/Corenook/UI/Pages/` (CheckPages.cs, ProgramsPage.cs, SpacePage.cs).
+Nächster Block: Lüftersteuerung mit Kurven (Nav.Fans, Profi), RAM-Test + Hardware-Tests (Nav.Tests: Monitor, Tastatur/Maus, Audio/Webcam), Werkzeuge (Nav.Tools).
+Technik: neue Logik liegt in `src/Corenook/Tools/`, neue Seiten in `src/Corenook/UI/Pages/` (CheckPages.cs, ProgramsPage.cs, SpacePage.cs, RepairPage.cs, NetExtras.cs).
 Seitenleiste: `SideBar.Items` in `UI/MainForm.cs` (Gruppe + kleinste Ansicht); eine Seite erscheint erst, wenn in `MainForm` eine Factory registriert ist.

@@ -189,15 +189,18 @@ namespace Corenook.UI.Pages
         readonly TButton refresh = new TButton("Aktualisieren", ButtonKind.Secondary) { FontSize = 13.5f, Icon = Icons.Refresh };
         List<StartupEntry> entries = new List<StartupEntry>();
 
-        public AutostartPage() : base("Autostart", "Bestimme, welche Programme mit Windows starten")
+        readonly BootSection boot;
+        public AutostartPage() : base("Autostart", "Wie schnell startet dein PC – und welche Programme starten mit?")
         {
             Body.AddHeader(add); Body.AddHeader(refresh);
+            boot = new BootSection(Relayout);
+            Body.Add(boot.Kpi); Body.Add(boot.Chart); Body.Add(boot.Slow);
             Body.Add(kpi); Body.Add(hint); Body.Add(list); Body.Add(removed);
             refresh.Click += (s, e) => Load();
             add.Click += (s, e) => AddProgram();
             App.ViewModeChanged += () => Fill();
         }
-        public override void OnShown() { Load(); }
+        public override void OnShown() { boot.Load(); Load(); }
 
         async void Load()
         {
@@ -553,7 +556,8 @@ namespace Corenook.UI.Pages
         readonly SpeedCard speed = new SpeedCard();
         readonly ListCard speedHist = new ListCard("Frühere Speedtests") { RowH = 50, ValueWidth = 420 };
 
-        public NetworkPage() : base("Netzwerk", "Internet-Geschwindigkeit messen und Geräte im Heimnetz finden")
+        readonly DnsSection dns; readonly WifiSection wifi;
+        public NetworkPage() : base("Netzwerk", "Speedtest, Geräte im Heimnetz, DNS-Server und WLAN-Passwörter")
         {
             Body.Add(speed); Body.Add(speedHist);
             speed.Done += FillHist; FillHist();
@@ -566,6 +570,8 @@ namespace Corenook.UI.Pages
             scan.SetExtra(ports, 26);
             if (nets.Count > 1) { Body.SetTopBar(iface); iface.SelectedChanged += i => { scan.Text2 = Describe(nets[i]); scan.Refresh2(); }; }
             Body.Add(scan); Body.Add(list);
+            dns = new DnsSection(Relayout); wifi = new WifiSection(Relayout);
+            Body.Add(dns.Head); Body.Add(dns.List); Body.Add(wifi.Head); Body.Add(wifi.List);
             start.Click += (s, e) => Scan();
             stop.Click += (s, e) => cts?.Cancel();
             start.Enabled = nets.Count > 0;
