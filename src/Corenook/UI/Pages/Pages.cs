@@ -79,7 +79,7 @@ namespace Corenook.UI.Pages
             var hub = App.Hub; var c = hub.Current;
             void G(GaugeCard g, Metric m, string hw)
             {
-                g.Hardware = string.IsNullOrEmpty(hw) ? (hub.HasData ? "Nicht erkannt" : "Sensoren werden gelesen …") : hw;
+                g.Hardware = string.IsNullOrEmpty(hw) ? (hub.HasData ? "Kein Sensor lesbar" : "Sensoren werden gelesen …") : hw;
                 g.Min = hub.SessionMin[(int)m]; g.Max = hub.SessionMax[(int)m];
                 g.SetValue(c[(int)m]);
             }

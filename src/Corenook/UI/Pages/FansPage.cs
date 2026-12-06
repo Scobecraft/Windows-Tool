@@ -18,8 +18,10 @@ namespace Corenook.UI.Pages
         readonly CurveCard gpuCard = new CurveCard("Grafikkarte", "folgt der GPU-Temperatur", true);
         readonly HRow curves;
         readonly ListCard fans = new ListCard("Steuerbare Lüfter", "Live-Drehzahl und aktueller Steuerwert") { RowH = 58, ValueWidth = 130, EmptyText = "Wird gesucht …" };
-        readonly TextCard none = new TextCard("Keine steuerbaren Lüfter gefunden",
-            "Auf diesem PC lassen sich die Lüfter nicht per Software steuern – oft sperrt das Mainboard den Zugriff oder es fehlen Administratorrechte. " +
+        readonly TextCard none = new TextCard("Keine steuerbaren Lüfter gefunden", !Platform.X86Hardware
+            ? "Auf Laptops mit ARM-Prozessor (z. B. Snapdragon im Galaxy Book 4 Edge) regelt die Firmware die Lüfter selbst und gibt weder Drehzahl noch Steuerung an Windows weiter – kein Programm kann sie dort auslesen. " +
+              "Leiser oder kühler stellst du beim Hersteller ein, z. B. Samsung Settings → Leistungsmodus (Leise, Optimiert, Leistung)."
+            : "Auf diesem PC lassen sich die Lüfter nicht per Software steuern – oft sperrt das Mainboard den Zugriff oder es fehlen Administratorrechte. " +
             "Die Lüfter regelt dann weiter das BIOS/UEFI. Viele Mainboards bieten dort eigene Kurven (meist „Smart Fan“ oder „Q-Fan“ genannt).") { Visible = false };
         readonly List<FanProfile> chipMap = new List<FanProfile>();
         DateTime lastList;

@@ -1,3 +1,10 @@
+## 2.3.3 (2026-12-06)
+- Virenscanner (z. B. Bitdefender) schlagen seltener falsch an: PowerShell-Befehle laufen jetzt im Klartext statt verschlüsselt, und der Windows-Schlüssel wird nicht mehr aus der Registrierung entschlüsselt
+- PC-Info: Vom Windows-Schlüssel werden nur noch der Schlüssel im UEFI/BIOS und die letzten 5 Zeichen des installierten Schlüssels angezeigt
+- SSD-Temperatur: zusätzlicher Messweg über die NVMe-Gesundheitswerte (wie CrystalDiskInfo), mit Eintrag im Protokoll
+- Lüfter-Seite erklärt auf ARM-Laptops (Snapdragon), warum Windows dort keine Lüfter sieht und wo du den Lüftermodus einstellst
+- Übersicht zeigt „Kein Sensor lesbar“ statt „Nicht erkannt“
+
 ## 2.3.2 (2026-12-06)
 - Behoben: Das Setup meldete „Zugriff verweigert“ beim Überschreiben von Corenook.exe. Gesperrte oder schreibgeschützte alte Dateien werden jetzt beiseitegeschoben und beim nächsten Mal entfernt
 - Läuft Corenook noch mit Administratorrechten oder gehören die alten Dateien dem Administrator, bietet das Setup „Als Administrator versuchen“ an und übernimmt dabei alle gewählten Optionen

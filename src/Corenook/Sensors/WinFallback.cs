@@ -218,35 +218,67 @@ namespace Corenook.Sensors
             int end = off; while (end < b.Length && b[end] != 0) end++;
             return System.Text.Encoding.ASCII.GetString(b, off, end - off).Trim();
         }
-        /// <summary>Temperatur aller physischen Laufwerke über IOCTL_STORAGE_QUERY_PROPERTY (StorageDeviceTemperatureProperty).</summary>
+        /// <summary>NVMe-Gesundheitswerte (SMART-Logseite 2) über StorageDeviceProtocolSpecificProperty – so liest auch CrystalDiskInfo.
+        /// Byte 1–2 der Logseite: Gesamttemperatur in Kelvin.</summary>
+        static float NvmeTemp(Microsoft.Win32.SafeHandles.SafeFileHandle h)
+        {
+            const int hdr = 8, spec = 40, log = 512;
+            var buf = new byte[hdr + spec + log];
+            BitConverter.GetBytes(50).CopyTo(buf, 0);      // PropertyId = StorageDeviceProtocolSpecificProperty
+            BitConverter.GetBytes(0).CopyTo(buf, 4);       // QueryType = PropertyStandardQuery
+            BitConverter.GetBytes(3).CopyTo(buf, 8);       // ProtocolType = NVMe
+            BitConverter.GetBytes(2).CopyTo(buf, 12);      // DataType = Logseite
+            BitConverter.GetBytes(2).CopyTo(buf, 16);      // Logseite 2 = SMART/Gesundheit
+            BitConverter.GetBytes(spec).CopyTo(buf, 24);   // ProtocolDataOffset
+            BitConverter.GetBytes(log).CopyTo(buf, 28);    // ProtocolDataLength
+            if (!DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, buf, buf.Length, buf, buf.Length, out int n, IntPtr.Zero) || n < hdr + spec) return float.NaN;
+            int off = BitConverter.ToInt32(buf, hdr + 16), len = BitConverter.ToInt32(buf, hdr + 20);
+            int at = hdr + off;
+            if (off <= 0 || len < 3 || at + 3 > buf.Length) return float.NaN;
+            int kelvin = BitConverter.ToUInt16(buf, at + 1);
+            return kelvin > 273 ? kelvin - 273 : float.NaN;
+        }
+
+        static bool diskLogged;
+
+        /// <summary>Temperatur aller physischen Laufwerke: erst die allgemeine Temperaturabfrage, dann die NVMe-Gesundheitswerte.</summary>
         public static List<(string, float)> ReadDiskTempsIoctl()
         {
             var res = new List<(string, float)>();
+            var log = new List<string>();
             for (int i = 0; i < 16; i++)
             {
-                bool exists = true;
-                // Erst ohne Zugriffsrechte (reicht meist), dann mit Lesezugriff (manche Treiber verlangen ihn)
-                foreach (uint access in new uint[] { 0, 0x80000000 })
+                bool exists = true, found = false;
+                string name = "";
+                // Erst ohne Zugriffsrechte (reicht meist), dann mit Lesezugriff, dann Lesen+Schreiben (für NVMe-Abfragen nötig)
+                foreach (uint access in new uint[] { 0, 0x80000000, 0xC0000000 })
                 {
+                    if (found) break;
                     try
                     {
                         using (var h = CreateFile(@"\\.\PhysicalDrive" + i, access, 3 /*Lesen+Schreiben teilen*/, IntPtr.Zero, 3 /*OPEN_EXISTING*/, 0, IntPtr.Zero))
                         {
-                            if (h.IsInvalid) { if (Marshal.GetLastWin32Error() == 2) exists = false; continue; }
+                            if (h.IsInvalid) { int err = Marshal.GetLastWin32Error(); if (err == 2) exists = false; else log.Add("Laufwerk " + i + ": Öffnen fehlgeschlagen (" + err + ")"); if (!exists) break; continue; }
+                            if (name.Length == 0) { var d = Query(h, 0 /*StorageDeviceProperty*/, 1024); name = d != null ? (Str(d, 12) + " " + Str(d, 16)).Trim() : ""; }
+                            float c = float.NaN;
                             var t = Query(h, 52 /*StorageDeviceTemperatureProperty*/, 512);
-                            if (t == null || BitConverter.ToUInt16(t, 12) == 0) continue;
-                            float c = BitConverter.ToInt16(t, 26); // erstes STORAGE_TEMPERATURE_INFO.Temperature in °C
-                            if (c <= 5 || c >= 100) continue;
-                            var d = Query(h, 0 /*StorageDeviceProperty*/, 1024);
-                            string name = d != null ? (Str(d, 12) + " " + Str(d, 16)).Trim() : "";
-                            res.Add((name.Length > 0 ? name : "Laufwerk " + i, c));
-                            break;
+                            if (t != null && BitConverter.ToUInt16(t, 12) > 0) c = BitConverter.ToInt16(t, 26); // erstes STORAGE_TEMPERATURE_INFO.Temperature in °C
+                            string how = "Temperaturabfrage";
+                            if (!(c > 5 && c < 100)) { c = NvmeTemp(h); how = "NVMe-Gesundheitswerte"; }
+                            if (c > 5 && c < 100)
+                            {
+                                res.Add((name.Length > 0 ? name : "Laufwerk " + i, c));
+                                log.Add("Laufwerk " + i + " (" + name + "): " + c + " °C über " + how);
+                                found = true;
+                            }
+                            else if (access == 0xC0000000) log.Add("Laufwerk " + i + " (" + name + "): keine Temperatur (Fehler " + Marshal.GetLastWin32Error() + ")");
                         }
                     }
-                    catch { }
+                    catch (Exception ex) { log.Add("Laufwerk " + i + ": " + ex.Message); }
                 }
                 if (!exists) break;
             }
+            if (!diskLogged) { diskLogged = true; Log.Write("SSD-Temperatur: " + (log.Count == 0 ? "keine Laufwerke gefunden" : string.Join("; ", log))); }
             return res;
         }
 

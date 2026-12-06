@@ -65,8 +65,26 @@ namespace Corenook.Core
         public static Result PowerShell(string script, int timeoutMs = 120000, Action<string> line = null, CancellationToken ct = default)
         {
             var full = "$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + script;
-            var b64 = Convert.ToBase64String(Encoding.Unicode.GetBytes(full));
-            return Run("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + b64, timeoutMs, line, ct, new UTF8Encoding(false));
+            // Klartext statt -EncodedCommand/-ExecutionPolicy Bypass: verschlüsselte, versteckte PowerShell-Aufrufe
+            // sind ein typisches Schadsoftware-Muster und lösen Virenscanner (z. B. Bitdefender) aus.
+            // Die Ausführungsrichtlinie gilt nur für Skriptdateien, nicht für -Command.
+            return Run("powershell.exe", "-NoProfile -NonInteractive -Command " + Arg(full), timeoutMs, line, ct, new UTF8Encoding(false));
+        }
+
+        /// <summary>Ein Argument nach den Windows-Regeln (CommandLineToArgvW) in Anführungszeichen setzen.</summary>
+        public static string Arg(string s)
+        {
+            var sb = new StringBuilder("\"");
+            int bs = 0;
+            foreach (char c in s)
+            {
+                if (c == '\\') { bs++; continue; }
+                if (c == '"') { sb.Append('\\', bs * 2 + 1); sb.Append('"'); }
+                else { sb.Append('\\', bs); sb.Append(c); }
+                bs = 0;
+            }
+            sb.Append('\\', bs * 2).Append('"');
+            return sb.ToString();
         }
 
         /// <summary>Text für PowerShell in einfache Anführungszeichen setzen.</summary>

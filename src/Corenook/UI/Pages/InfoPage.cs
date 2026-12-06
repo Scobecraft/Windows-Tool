@@ -128,9 +128,10 @@ namespace Corenook.UI.Pages
                 r.Right.Add(copy); rows.Add(r);
             }
             KeyRow("Schlüssel im UEFI/BIOS", "Vom Hersteller fest im Mainboard hinterlegt (OEM)", lic.FirmwareKey);
-            KeyRow("Installierter Schlüssel", lic.IsGeneric ? "Allgemeiner Microsoft-Schlüssel – deine Lizenz ist digital an dein Microsoft-Konto/die Hardware gebunden" : "Aus der Windows-Registrierung entschlüsselt", lic.InstalledKey);
-            if (string.IsNullOrEmpty(lic.FirmwareKey) && string.IsNullOrEmpty(lic.InstalledKey))
-                rows.Add(new ListRow { Icon = Icons.Info, Title = "Kein Schlüssel lesbar", Sub = "Windows gibt nur die letzten Zeichen preis", Value = string.IsNullOrEmpty(lic.PartialKey) ? "–" : "…-" + lic.PartialKey });
+            if (!string.IsNullOrEmpty(lic.PartialKey))
+                rows.Add(new ListRow { Icon = Icons.Info, Title = "Installierter Schlüssel", Sub = lic.IsGeneric ? "Allgemeiner Microsoft-Schlüssel – deine Lizenz ist digital an dein Microsoft-Konto/die Hardware gebunden" : "Windows nennt nur die letzten 5 Zeichen", Value = "…-" + lic.PartialKey });
+            else if (string.IsNullOrEmpty(lic.FirmwareKey))
+                rows.Add(new ListRow { Icon = Icons.Info, Title = "Kein Schlüssel lesbar", Sub = "Windows gibt keinen Schlüssel preis", Value = "–" });
             var toggle = new TButton(showKey ? "Verbergen" : "Anzeigen", ButtonKind.Secondary) { FontSize = 13 };
             toggle.Click += (s, e) => { showKey = !showKey; int off = Host.Offset; Build(); Host.ScrollTo(off); };
             rows[0].Right.Add(toggle); card.SetRows(rows);

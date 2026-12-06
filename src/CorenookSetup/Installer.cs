@@ -23,7 +23,7 @@ namespace CorenookSetup
     /// <summary>Installation pro Benutzer nach %LOCALAPPDATA%\Programs\Corenook – ohne Adminrechte.</summary>
     public static class Installer
     {
-        public const string Version = "2.3.2";
+        public const string Version = "2.3.3";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Corenook";
         public const string ExeName = "Corenook.exe";
         public const string UninstallerName = "Corenook-Deinstallation.exe";

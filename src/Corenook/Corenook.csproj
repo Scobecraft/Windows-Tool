@@ -8,7 +8,7 @@
     <AssemblyName>Corenook</AssemblyName>
     <ApplicationIcon>..\..\assets\corenook.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.3.2</Version>
+    <Version>2.3.3</Version>
     <Product>Corenook</Product>
     <Company>Corenook</Company>
     <Copyright>© 2026 Corenook</Copyright>

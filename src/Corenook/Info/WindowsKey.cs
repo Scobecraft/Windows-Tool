@@ -12,7 +12,7 @@ namespace Corenook.Info
         public string BestKey => !string.IsNullOrEmpty(FirmwareKey) ? FirmwareKey : InstalledKey;
     }
 
-    /// <summary>Liest den Windows-Produktschlüssel dieses PCs (Registry und UEFI/BIOS) und den Lizenzstatus.</summary>
+    /// <summary>Liest den Windows-Produktschlüssel aus dem UEFI/BIOS und den Lizenzstatus.</summary>
     public static class WindowsKey
     {
         // Allgemeine Installationsschlüssel von Microsoft – werden bei digitaler Lizenz angezeigt, sind aber keine eigene Lizenz
@@ -26,7 +26,7 @@ namespace Corenook.Info
         public static LicenseInfo Read(bool demo)
         {
             if (demo || !AppInfo.IsWindows)
-                return new LicenseInfo { Edition = "Windows 11 Pro", InstalledKey = "VK7JG-NPHTM-C97JM-9MPGT-3V66T", FirmwareKey = "XXXXX-DEMO0-KEY00-NICHT-ECHT0", PartialKey = "3V66T", Channel = "Retail", Status = "Aktiviert (digitale Lizenz)", Activated = true, IsGeneric = true };
+                return new LicenseInfo { Edition = "Windows 11 Pro", FirmwareKey = "XXXXX-DEMO0-KEY00-NICHT-ECHT0", PartialKey = "3V66T", Channel = "Retail", Status = "Aktiviert (digitale Lizenz)", Activated = true, IsGeneric = true };
             var li = new LicenseInfo();
             try
             {
@@ -34,7 +34,6 @@ namespace Corenook.Info
                 {
                     li.Edition = Convert.ToString(k?.GetValue("ProductName")) ?? "";
                     if (Environment.OSVersion.Version.Build >= 22000) li.Edition = li.Edition.Replace("Windows 10", "Windows 11");
-                    if (k?.GetValue("DigitalProductId") is byte[] id && id.Length >= 67) li.InstalledKey = Decode(id);
                 }
             }
             catch (Exception ex) { Log.Write("Produktschlüssel (Registry): " + ex.Message); }
@@ -59,29 +58,11 @@ namespace Corenook.Info
                     }
             }
             catch (Exception ex) { Log.Write("Lizenzstatus: " + ex.Message); }
-            li.IsGeneric = Generic.Contains(li.InstalledKey);
+            // Kein Auslesen des vollständigen Schlüssels aus der Registrierung mehr: Virenscanner halten das für Datendiebstahl.
+            // Windows nennt die letzten 5 Zeichen – daran erkennen wir die allgemeinen Microsoft-Schlüssel.
+            li.IsGeneric = !string.IsNullOrEmpty(li.PartialKey) && Generic.Any(g => g.EndsWith(li.PartialKey, StringComparison.OrdinalIgnoreCase));
             if (li.IsGeneric && li.Activated) li.Status = "Aktiviert (digitale Lizenz)";
             return li;
-        }
-
-        /// <summary>Entschlüsselt DigitalProductId (Windows 8 und neuer).</summary>
-        public static string Decode(byte[] id)
-        {
-            const string chars = "BCDFGHJKMPQRTVWXY2346789";
-            const int start = 52;
-            var key = new byte[15]; Array.Copy(id, start, key, 0, 15);
-            int isN = (key[14] / 6) & 1;
-            key[14] = (byte)((key[14] & 0xF7) | ((isN & 2) * 4));
-            var res = new char[25]; int last = 0;
-            for (int i = 24; i >= 0; i--)
-            {
-                int cur = 0;
-                for (int j = 14; j >= 0; j--) { cur = cur * 256 ^ key[j]; key[j] = (byte)(cur / 24); cur %= 24; }
-                res[i] = chars[cur]; last = cur;
-            }
-            var s = new string(res);
-            if (isN == 1) { s = s.Substring(1); s = s.Insert(last, "N"); }
-            return string.Join("-", Enumerable.Range(0, 5).Select(i => s.Substring(i * 5, 5)));
         }
     }
 }
