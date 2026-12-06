@@ -19,7 +19,7 @@ Wird nach jedem Block aktualisiert – die nächste geplante Fortsetzung macht h
 | 5 | Lüftersteuerung mit Kurven | ✅ fertig (Seite „Lüfter“: Leise/Ausgewogen/Leistung, eigene Kurve in Profi, BIOS-Rückfall) |
 | 11 | WLAN-Passwörter | ✅ fertig (Netzwerk: erst auf Wunsch anzeigen, kopieren) |
 | 15 | Arbeitsspeicher-Test | ✅ fertig (Hardware-Tests: mdsched + Ergebnis aus dem Ereignisprotokoll) |
-| 16 | Werkzeuge (Prozess-Erklärer, Datei-Sperre, Handy-Ansicht) | ✅ fertig (Seite „Werkzeuge“, Profi; Handy-Ansicht mit QR-Code, geheimem Schlüssel und Firewall-Regel nur fürs Heimnetz) |
+| 16 | Werkzeuge (Prozess-Erklärer, Datei-Sperre, Handy-Ansicht) | ✅ fertig (Seite „Werkzeuge“, ab Voll; Handy-Ansicht mit QR-Code, geheimem Schlüssel und Firewall-Regel nur fürs Heimnetz) |
 | 12 | Monitor-Test | ✅ fertig (12 Vollbild-Testbilder) |
 | 13 | Tastatur-/Maustest | ✅ fertig (deutsche Tastatur, Maustasten, Rad, Abfragerate per Raw Input) |
 | 14 | Mikrofon/Lautsprecher/Webcam | ✅ fertig (Testton L/R, Mikrofonpegel; Webcam: Erkennung, Sperre, Kamera-App – Live-Bild in .NET 4.8 nicht zuverlässig) |
@@ -30,15 +30,18 @@ Wird nach jedem Block aktualisiert – die nächste geplante Fortsetzung macht h
 - ✅ Behoben: Bei ausgeschalteten Animationen zeichnete sich die Seitenleiste endlos neu (hohe CPU-Last).
 - ✅ Behoben: Startzeit-Abschnitt blieb in der Demo leer (Eventlog-Code jetzt nur auf Windows geladen, Fehler werden angezeigt).
 - ✅ Behoben: Knöpfe in schmalen Karten liefen über den Rand (brechen jetzt um).
-- Ausführliche Prüfrunde: offen
+- ✅ Behoben: Lange Texte in den Temperaturringen wurden abgeschnitten.
+- ✅ Behoben: Übersicht-Diagramm war in der Demo direkt nach dem Start leer.
+- ✅ Behoben: Tastaturtest unter Mono falsch zugeordnet, Tasten blieben „gedrückt“.
+- ✅ Prüfrunde: alle 23 Seiten in Einfach und Profi aufgenommen und angesehen – keine Ausnahmen im Log, keine Layoutfehler.
 
 ## C) Ansichten Einfach/Voll/Profi
-- Seitenleiste blendet je Ansicht Seiten aus (Grundgerüst fertig), Feinschliff offen
+- ✅ Einfach: Übersicht, Langzeittest, PC-Check, Aufräumen, Programme, Treiber, Sicherheit, Datenschutz, PC-Info, Laufwerke
+- ✅ Voll: zusätzlich Sensoren, Lüfter, Benchmark, Verlauf, Speicherplatz, Autostart, Reparatur, Fehlerprotokoll, Netzwerk, Hardware-Tests, Werkzeuge
+- ✅ Profi: zusätzlich Rohdaten in den Seiten (SMART-Werte, TPM/Remotedesktop, Datenträgerprüfung, eigene Lüfterkurve, mehr Prozesse)
 
 ## D) Version 2.1.0, Changelog, Zip, Push, Checkliste
-- offen
+- ✅ Version 2.1.0 gebaut, Changelog eingetragen, deliver/Corenook-Setup-2.1.0.zip erstellt
 
 ## Wo es weitergeht
-Alle Funktionen fertig. Nächster Schritt: Willkommenstext, Webseite (server/index.php) + README, dann Prüfrunde B, Ansichten C, Version 2.1.0 (D).
-Technik: neue Logik liegt in `src/Corenook/Tools/`, neue Seiten in `src/Corenook/UI/Pages/` (CheckPages.cs, ProgramsPage.cs, SpacePage.cs, RepairPage.cs, NetExtras.cs, FansPage.cs, TestsPage.cs; Vollbild-Tests in UI/TestForms.cs).
-Seitenleiste: `SideBar.Items` in `UI/MainForm.cs` (Gruppe + kleinste Ansicht); eine Seite erscheint erst, wenn in `MainForm` eine Factory registriert ist.
+Alles erledigt. Technik: neue Logik in `src/Corenook/Tools/`, neue Seiten in `src/Corenook/UI/Pages/`, Seitenleiste in `SideBar.Items` (`UI/MainForm.cs`).

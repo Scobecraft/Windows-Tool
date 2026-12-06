@@ -1,3 +1,19 @@
+## 2.1.0 (2026-12-06)
+- Neu: PC-Check – ein Klick prüft Temperaturen, Laufwerke, Speicherplatz, Treiber, Autostart, Sicherheit und Updates
+- Neu: Programme – alle Programme auf einmal aktualisieren, sauber deinstallieren (mit Restesuche) und Programm-Paket für neue PCs
+- Neu: Speicherplatz – zeigt als Kacheln, welche Ordner und Dateien den meisten Platz belegen, und findet doppelte Dateien
+- Neu: Sicherheit – Virenschutz, Firewall, Benutzerkontensteuerung, Secure Boot, Verschlüsselung und Updates auf einen Blick
+- Neu: Reparatur – Systemdateien und Windows-Abbild reparieren, Windows Update und Netzwerk zurücksetzen, Wiederherstellungspunkte verwalten
+- Neu: Lüftersteuerung mit Profilen (Leise, Ausgewogen, Leistung) und eigener Kurve in der Profi-Ansicht
+- Neu: Hardware-Tests – Monitor, Tastatur und Maus, Lautsprecher und Mikrofon, Webcam und Arbeitsspeicher
+- Neu: Werkzeuge – erklärt laufende Prozesse, findet heraus, welches Programm eine Datei sperrt, und zeigt die Temperaturen per QR-Code auf dem Handy
+- Netzwerk: DNS-Server messen und umstellen, gespeicherte WLAN-Passwörter anzeigen
+- Autostart: Startzeit-Analyse mit Verlauf und den größten Bremsern
+- Seitenleiste neu gruppiert und scrollbar
+- Behoben: Bei ausgeschalteten Animationen verursachte die Seitenleiste unnötige Prozessorlast
+- Behoben: Knöpfe in schmalen Karten liefen über den Rand
+- Behoben: Beschriftung in den Temperaturringen wurde bei langen Texten abgeschnitten
+
 ## 2.0.0 (2026-12-05)
 - Neuer Name: Corenook – mit neuem Logo
 - Einstellungen, Langzeittests und Autostart werden beim Update automatisch übernommen

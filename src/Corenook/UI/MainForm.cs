@@ -608,7 +608,7 @@ namespace Corenook.UI
             (Nav.Disks, "Laufwerke", Icons.Disk, "System", 0),
             (Nav.Network, "Netzwerk", Icons.Network, "System", 1),
             (Nav.Tests, "Hardware-Tests", Icons.Monitor, "System", 1),
-            (Nav.Tools, "Werkzeuge", Icons.Wrench, "System", 2),
+            (Nav.Tools, "Werkzeuge", Icons.Wrench, "System", 1),
             (Nav.Feedback, "Feedback", Icons.Chat, "", 0),
             (Nav.Settings, "Einstellungen", Icons.Gear, "", 0),
         };
