@@ -17,12 +17,12 @@ namespace Corenook.UI.Pages
         readonly List<DriveInfo> drives;
         readonly ChipGroup driveChips;
         readonly ActionCard head = new ActionCard { Heading = "Was belegt deinen Speicher?", Icon = Icons.Pie };
-        readonly TButton go, stop, up, open;
-        readonly TreemapCard map = new TreemapCard { Visible = false };
-        readonly ListCard folders = new ListCard("Ordner") { RowH = 54, ValueWidth = 200, Visible = false };
+        readonly TButton go, stop, open;
+        readonly FolderCard folders = new FolderCard { Visible = false };
         readonly ListCard big = new ListCard("Größte Dateien") { RowH = 56, ValueWidth = 130, Visible = false };
         readonly ListCard dups = new ListCard("Doppelte Dateien", "Gleicher Inhalt an mehreren Orten – ab 5 MB") { RowH = 60, ValueWidth = 150, Visible = false };
         SpaceResult result; SpaceNode current; CancellationTokenSource cts; bool busy;
+        readonly UsageBar usage = new UsageBar();
 
         public SpacePage() : base("Speicherplatz", "Finde heraus, welche Ordner und Dateien den meisten Platz belegen")
         {
@@ -34,14 +34,12 @@ namespace Corenook.UI.Pages
             driveChips.SelectedChanged += i => { if (!busy) { result = null; current = null; Fill(); } };
             go = head.AddButton("Analyse starten", ButtonKind.Primary, Icons.Play);
             stop = head.AddButton("Abbrechen", ButtonKind.Secondary); stop.Visible = false;
-            up = head.AddButton("Eine Ebene höher", ButtonKind.Secondary, Icons.Back); up.Visible = false;
             open = head.AddButton("Im Explorer öffnen", ButtonKind.Ghost, Icons.Folder); open.Visible = false;
             go.Click += (s, e) => Scan(); stop.Click += (s, e) => cts?.Cancel();
-            up.Click += (s, e) => { if (current?.Parent != null) { current = current.Parent; Fill(); } };
             open.Click += (s, e) => { if (current != null) Ui2.Explorer(current.Path, false); };
             head.Text2 = "Corenook durchsucht das Laufwerk und zeigt die größten Ordner als Kacheln – klicke dich hinein, um zu sehen, was wirklich Platz frisst. Gelöscht wird hier nichts automatisch.";
-            map.Open += n => { if (n.Children.Count > 0) { current = n; Fill(); } };
-            Body.Add(head); Body.Add(map); Body.Add(folders); Body.Add(big); Body.Add(dups);
+            folders.Navigate += n => { if (n != null) { current = n; Fill(); } };
+            Body.Add(head); Body.Add(folders); Body.Add(big); Body.Add(dups);
         }
 
         static string Label(DriveInfo d) { try { return string.IsNullOrEmpty(d.VolumeLabel) ? (d.DriveType == DriveType.Removable ? "USB" : "") : d.VolumeLabel; } catch { return ""; } }
@@ -50,7 +48,7 @@ namespace Corenook.UI.Pages
         async void Scan()
         {
             var root = RootPath; if (root == null || busy) return;
-            busy = true; cts = new CancellationTokenSource(); go.Visible = false; stop.Visible = true; up.Visible = open.Visible = false;
+            busy = true; cts = new CancellationTokenSource(); go.Visible = false; stop.Visible = true; open.Visible = false;
             head.Heading = "Durchsuche " + root.TrimEnd('\\') + " …"; head.Progress.Visible = true; head.Progress.Value = -1; head.Refresh2();
             long total = 0; try { if (!AppInfo.Demo) { var di = new DriveInfo(root); total = di.TotalSize - di.TotalFreeSpace; } } catch { }
             var ct = cts.Token;
@@ -69,27 +67,19 @@ namespace Corenook.UI.Pages
         void Fill()
         {
             bool has = result?.Root != null && current != null;
-            map.Visible = folders.Visible = has; big.Visible = has && result.Big.Count > 0; dups.Visible = has && result.Dups.Count > 0 && App.View > 0;
-            up.Visible = has && current.Parent != null; open.Visible = has && !AppInfo.Demo;
+            folders.Visible = has; big.Visible = has && result.Big.Count > 0; dups.Visible = has && result.Dups.Count > 0 && App.View > 0;
+            open.Visible = has && !AppInfo.Demo;
             if (!has)
             {
                 head.Heading = "Was belegt deinen Speicher?"; go.Visible = true; go.Text = "Analyse starten"; go.Kind = ButtonKind.Primary;
+                head.Text2 = "Corenook durchsucht das Laufwerk und zeigt, welche Ordner am meisten Platz belegen – klicke dich hinein, um zu sehen, was wirklich Platz frisst. Gelöscht wird hier nichts automatisch.";
+                if (head.Extra != null) { head.Controls.Remove(head.Extra); head.Extra = null; }
                 head.Refresh2(); Relayout(); return;
             }
-            head.Heading = (result.Cancelled ? "Abgebrochen – Teilergebnis: " : "") + Shell.Size(result.Root.Size) + " belegt" + (result.Total > 0 ? " von " + Shell.Size(result.Total) : "");
-            head.Text2 = "Gerade: " + current.Path + " (" + Shell.Size(current.Size) + "). Klicke auf eine Kachel, um hineinzuschauen." + (result.Denied > 0 && App.View == 2 ? " " + result.Denied + " Ordner waren gesperrt und wurden übersprungen." : "") + (result.Free > 0 ? " Frei: " + Shell.Size(result.Free) + "." : "");
-            map.Node = current; map.Invalidate();
-            var kids = current.Children.Where(c => c.Size > 0).Take(App.View == 2 ? 25 : 12).ToList();
-            folders.Title = "Ordner in " + (current.Parent == null ? current.Path : current.Name);
-            folders.SetRows(kids.Select(c =>
-            {
-                double pct = current.Size > 0 ? 100.0 * c.Size / current.Size : 0;
-                var r = new ListRow { Icon = Icons.Folder, Title = c.Name, Sub = (c.Files > 0 ? c.Files.ToString("N0", AppInfo.De) + " Dateien · " : "") + pct.ToString("0", AppInfo.De) + " %", Value = Shell.Size(c.Size) };
-                var cc = c; if (c.Children.Count > 0) r.Click = () => { current = cc; Fill(); };
-                if (App.View > 0 && !AppInfo.Demo) r.Right.Add(Ui2.Btn("Öffnen", () => Ui2.Explorer(cc.Path, false), ButtonKind.Ghost));
-                return r;
-            }));
-            if (current.OwnFiles > 0) folders.Footer = "Dateien direkt in diesem Ordner: " + Shell.Size(current.OwnFiles); else folders.Footer = null;
+            head.Heading = (result.Cancelled ? "Abgebrochen – Teilergebnis: " : "") + Shell.Size(result.Root.Size) + " belegt" + (result.Total > 0 ? " von " + Shell.Size(result.Total) : "") + (result.Free > 0 ? " · " + Shell.Size(result.Free) + " frei" : "");
+            head.Text2 = (result.Denied > 0 && App.View == 2 ? result.Denied + " Ordner waren gesperrt und wurden übersprungen. " : "") + "Unten siehst du die größten Ordner – klicke einen an, um hineinzuschauen.";
+            if (result.Total > 0) { usage.Result = result; usage.Current = current; if (head.Extra == null) head.SetExtra(usage, 40); usage.Invalidate(); }
+            folders.Root = result.Root; folders.Node = current; folders.Refresh2();
             big.SetRows(result.Big.Take(App.View == 2 ? 25 : 10).Select(b =>
             {
                 var r = new ListRow { Icon = Icons.Disk, Title = Path.GetFileName(b.Path), Sub = Path.GetDirectoryName(b.Path), Value = Shell.Size(b.Size), ValueSub = "geändert " + Ui2.Ago(b.Modified) };
@@ -127,41 +117,214 @@ namespace Corenook.UI.Pages
         public override void OnShown() { base.OnShown(); if (!busy) Fill(); }
     }
 
-    /// <summary>Kachelansicht (Treemap) der Unterordner – Fläche entspricht der Größe.</summary>
-    public class TreemapCard : Card, IFlow
+    /// <summary>Balken: belegt (davon der gerade gezeigte Ordner) und frei.</summary>
+    public class UsageBar : TControl
     {
-        public SpaceNode Node; public event Action<SpaceNode> Open;
-        readonly List<(RectangleF r, SpaceNode n)> tiles = new List<(RectangleF, SpaceNode)>();
-        int hot = -1;
-        public TreemapCard() : base() { Pad = 16; }
-        public int MeasureHeight(int width) => (int)S(330);
-        static readonly Color[] Hues = { Color.FromArgb(51, 140, 237), Color.FromArgb(0, 168, 136), Color.FromArgb(152, 135, 239), Color.FromArgb(240, 106, 12), Color.FromArgb(214, 76, 140), Color.FromArgb(46, 170, 200), Color.FromArgb(160, 170, 40), Color.FromArgb(120, 130, 150) };
+        public SpaceResult Result; public SpaceNode Current;
         protected override void Draw(Graphics g)
         {
-            tiles.Clear(); if (Node == null) return;
-            var area = Content;
-            var items = Node.Children.Where(c => c.Size > 0).Take(30).ToList();
-            long rest = Node.Size - items.Sum(c => c.Size);
-            var vals = items.Select(c => (double)c.Size).ToList();
-            if (rest > Node.Size * 0.01) vals.Add(rest);
-            if (vals.Count == 0) { Theme.DrawText(g, "Dieser Ordner ist leer.", Theme.Font(13.5f), Theme.Text3, area, StringAlignment.Center); return; }
-            var rects = Squarify(vals, area);
-            for (int i = 0; i < rects.Count; i++)
+            var r = Result; if (r == null || r.Total <= 0) return;
+            var bar = new RectangleF(0, S(4), Width, S(10));
+            Theme.FillRound(g, bar, S(5), Theme.Surface3);
+            float used = (float)Math.Min(1, r.Used / (double)r.Total), cur = Current == null ? 0 : (float)Math.Min(used, Current.Size / (double)r.Total);
+            if (used > 0) Theme.FillRound(g, new RectangleF(bar.X, bar.Y, Math.Max(S(10), bar.Width * used), bar.Height), S(5), Theme.Alpha(Theme.Accent, 90));
+            if (cur > 0 && Current?.Parent != null) using (var b = Theme.AccentBrush(bar)) using (var p = Theme.Round(new RectangleF(bar.X, bar.Y, Math.Max(S(10), bar.Width * cur), bar.Height), S(5))) g.FillPath(b, p);
+            float x = 0, y = S(18);
+            void Key(Color c, string t, bool grad = false)
             {
-                var r = RectangleF.Inflate(rects[i], -S(1.5f), -S(1.5f)); if (r.Width < 1 || r.Height < 1) continue;
-                bool isRest = i >= items.Count;
-                var col = isRest ? Theme.Surface3 : Hues[i % Hues.Length];
-                var fill = isRest ? col : Theme.Mix(col, Theme.Surface, Theme.Dark ? (i == hot ? 0.35f : 0.5f) : (i == hot ? 0.45f : 0.6f));
-                Theme.FillRound(g, r, S(8), fill);
-                if (!isRest) tiles.Add((r, items[i]));
-                if (r.Width > S(70) && r.Height > S(36))
-                {
-                    var tc = Theme.Text;
-                    Theme.DrawText(g, isRest ? "Dateien & Kleines" : items[i].Name, Theme.Font(13, true), tc, new RectangleF(r.X + S(8), r.Y + S(6), r.Width - S(14), S(20)));
-                    Theme.DrawText(g, Shell.Size(isRest ? rest : items[i].Size), Theme.Font(12), Theme.Text2, new RectangleF(r.X + S(8), r.Y + S(25), r.Width - S(14), S(18)));
-                }
+                var d = new RectangleF(x, y + S(4), S(9), S(9));
+                if (grad) using (var b = Theme.AccentBrush(d)) g.FillEllipse(b, d); else using (var b = new SolidBrush(c)) g.FillEllipse(b, d);
+                Theme.DrawText(g, t, Theme.Font(12), Theme.Text2, new RectangleF(x + S(14), y, S(400), S(16)));
+                x += S(14) + Theme.Measure(g, t, Theme.Font(12)).Width + S(18);
+            }
+            if (Current?.Parent != null) Key(Theme.Accent, "Dieser Ordner " + Shell.Size(Current.Size), true);
+            Key(Theme.Alpha(Theme.Accent, 90), "Belegt " + Shell.Size(r.Used));
+            Key(Theme.Surface3, "Frei " + Shell.Size(r.Free));
+        }
+    }
+
+    /// <summary>
+    /// Ordneransicht: klickbarer Pfad, die größten Unterordner als Liste mit Größenbalken oder als Kacheln.
+    /// </summary>
+    public class FolderCard : Card, IFlow
+    {
+        public SpaceNode Root, Node;
+        public event Action<SpaceNode> Navigate;
+        readonly ChipGroup mode = new ChipGroup("Liste", "Kacheln") { FontSize = 12.5f };
+        readonly TButton back = new TButton("Zurück", ButtonKind.Secondary) { FontSize = 12.5f, Icon = Icons.Back };
+        readonly List<(RectangleF r, SpaceNode n)> crumbs = new List<(RectangleF, SpaceNode)>();
+        readonly List<(RectangleF r, SpaceNode n)> hits = new List<(RectangleF, SpaceNode)>();
+        int hot = -1, hotCrumb = -1; SpaceNode hotSub;
+        float RowH => S(50);
+        float Top => S(Pad) + S(52);
+
+        public FolderCard() : base()
+        {
+            Pad = 20; Controls.Add(mode); Controls.Add(back);
+            mode.SelectedChanged += i => Refresh2();
+            back.Click += (s, e) => { if (Node?.Parent != null) Navigate?.Invoke(Node.Parent); };
+        }
+        public void Refresh2() { back.Enabled = Node?.Parent != null; var sh = Parent; while (sh != null && !(sh is ScrollHost)) sh = sh.Parent; (sh as ScrollHost)?.Relayout(); PerformLayout(); Invalidate(); }
+
+        int Limit => App.View == 2 ? 30 : 15;
+        List<SpaceNode> Items => Node == null ? new List<SpaceNode>() : Node.Children.Where(c => c.Size > 0).Take(Limit).ToList();
+        public int MeasureHeight(int width)
+        {
+            if (Node == null) return (int)S(120);
+            if (mode.Selected == 1) return (int)(Top + S(380) + S(Pad));
+            int n = Items.Count + (Node.OwnFiles > 0 ? 1 : 0) + (Node.Children.Count(c => c.Size > 0) > Limit ? 1 : 0);
+            return (int)(Top + Math.Max(1, n) * RowH + S(Pad));
+        }
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            var r = CardRect; int y = (int)(r.Y + S(Pad));
+            int mw = mode.PreferredWidth(); mode.SetBounds((int)(r.Right - S(Pad) - mw), y, mw, (int)S(34));
+            int bw = back.PreferredWidth() + (int)S(8); back.SetBounds((int)(r.X + S(Pad)), y, bw, (int)S(34));
+        }
+
+        // ---------- Zeichnen ----------
+        protected override void Draw(Graphics g)
+        {
+            crumbs.Clear(); hits.Clear();
+            if (Node == null) return;
+            var r = CardRect; float p = S(Pad);
+            DrawCrumbs(g, new RectangleF(back.Right + S(14), r.Y + p, mode.Left - back.Right - S(28), S(34)));
+            var area = new RectangleF(r.X + p, r.Y + Top, r.Width - 2 * p, r.Height - Top - p);
+            if (mode.Selected == 1) DrawMap(g, area); else DrawList(g, area);
+        }
+
+        void DrawCrumbs(Graphics g, RectangleF box)
+        {
+            var chain = new List<SpaceNode>(); for (var n = Node; n != null; n = n.Parent) chain.Insert(0, n);
+            var f = Theme.Font(13.5f); var fb = Theme.Font(13.5f, true);
+            string Name(SpaceNode n) => n.Parent == null ? n.Path.TrimEnd('\\') : n.Name;
+            float sep = S(22);
+            // Von hinten so viele Teile wie passen, davor „…“
+            int first = chain.Count - 1; float wsum = Theme.Measure(g, Name(chain[first]), fb).Width;
+            while (first > 0) { float w = Theme.Measure(g, Name(chain[first - 1]), f).Width + sep; if (wsum + w + S(40) > box.Width) break; wsum += w; first--; }
+            if (first > 0) first = Math.Max(1, first);
+            float x = box.X;
+            if (first > 0)
+            {
+                // Laufwerk immer zeigen, dann „…“
+                var rootW = Theme.Measure(g, Name(chain[0]), f).Width;
+                var rr = new RectangleF(x, box.Y, rootW + S(8), box.Height); crumbs.Add((rr, chain[0]));
+                Theme.DrawText(g, Name(chain[0]), f, hotCrumb == crumbs.Count - 1 ? Theme.AccentText : Theme.Text2, rr);
+                x += rr.Width; Icons.Chevron(g, new RectangleF(x + S(4), box.Y + box.Height / 2 - S(5), S(10), S(10)), Theme.Text3); x += sep - S(4);
+                if (first > 1) { Theme.DrawText(g, "…", f, Theme.Text3, new RectangleF(x, box.Y, S(16), box.Height)); x += S(16); Icons.Chevron(g, new RectangleF(x + S(4), box.Y + box.Height / 2 - S(5), S(10), S(10)), Theme.Text3); x += sep - S(4); }
+            }
+            for (int i = Math.Max(first, first > 0 ? 1 : 0); i < chain.Count; i++)
+            {
+                bool last = i == chain.Count - 1; var ff = last ? fb : f;
+                var w = Math.Min(Theme.Measure(g, Name(chain[i]), ff).Width + S(8), box.Right - x);
+                if (w <= S(10)) break;
+                var rr = new RectangleF(x, box.Y, w, box.Height);
+                if (!last) crumbs.Add((rr, chain[i]));
+                Theme.DrawText(g, Name(chain[i]), ff, last ? Theme.Text : hotCrumb == crumbs.Count - 1 && !last ? Theme.AccentText : Theme.Text2, rr);
+                x += w;
+                if (!last) { Icons.Chevron(g, new RectangleF(x + S(4), box.Y + box.Height / 2 - S(5), S(10), S(10)), Theme.Text3); x += sep - S(4); }
             }
         }
+
+        void DrawList(Graphics g, RectangleF area)
+        {
+            var items = Items; long max = items.Count > 0 ? items[0].Size : 1;
+            float y = area.Y;
+            if (items.Count == 0 && Node.OwnFiles <= 0) { Theme.DrawText(g, "Dieser Ordner ist leer.", Theme.Font(13.5f), Theme.Text3, new RectangleF(area.X, y, area.Width, RowH), StringAlignment.Center); return; }
+            float valW = S(150), barX = area.X + S(44), barW = area.Width - S(44) - valW - S(16);
+            for (int i = 0; i < items.Count; i++)
+            {
+                var n = items[i]; var row = new RectangleF(area.X, y, area.Width, RowH - S(4));
+                bool canOpen = n.Children.Count > 0; bool h = i == hot;
+                if (h) Theme.FillRound(g, row, S(10), Theme.Surface2);
+                hits.Add((row, n));
+                var ir = new RectangleF(row.X + S(8), row.Y + (row.Height - S(26)) / 2, S(26), S(26));
+                Theme.FillRound(g, ir, S(8), Theme.AccentSoft); Icons.Folder(g, RectangleF.Inflate(ir, -S(6), -S(6)), Theme.AccentText);
+                Theme.DrawText(g, n.Name, Theme.Font(14, true), Theme.Text, new RectangleF(barX, row.Y + S(4), barW, S(20)));
+                double pct = Node.Size > 0 ? 100.0 * n.Size / Node.Size : 0;
+                // Balken: Anteil am aktuellen Ordner
+                var track = new RectangleF(barX, row.Y + S(28), barW, S(7));
+                Theme.FillRound(g, track, S(3.5f), Theme.Surface3);
+                float fw = Math.Max(S(4), track.Width * (float)Math.Min(1, n.Size / (double)Math.Max(1, Node.Size)));
+                using (var b = Theme.AccentBrush(track)) using (var path = Theme.Round(new RectangleF(track.X, track.Y, fw, track.Height), S(3.5f))) g.FillPath(b, path);
+                Theme.DrawText(g, Shell.Size(n.Size), Theme.Font(14, true), Theme.Text, new RectangleF(row.Right - valW - S(30), row.Y + S(4), valW, S(20)), StringAlignment.Far);
+                Theme.DrawText(g, pct.ToString(pct < 10 ? "0.0" : "0", AppInfo.De) + " %" + (n.Files > 0 ? " · " + n.Files.ToString("N0", AppInfo.De) + " Dateien" : ""), Theme.Font(12), Theme.Text3, new RectangleF(row.Right - valW - S(80), row.Y + S(25), valW + S(50), S(16)), StringAlignment.Far);
+                if (canOpen) Icons.Chevron(g, new RectangleF(row.Right - S(22), row.Y + row.Height / 2 - S(6), S(12), S(12)), h ? Theme.AccentText : Theme.Text3);
+                y += RowH;
+            }
+            int more = Node.Children.Count(c => c.Size > 0) - items.Count;
+            if (more > 0)
+            {
+                long ms = Node.Children.Where(c => c.Size > 0).Skip(items.Count).Sum(c => c.Size);
+                Theme.DrawText(g, "+ " + more + " kleinere Ordner", Theme.Font(13), Theme.Text2, new RectangleF(barX, y, barW, RowH - S(4)));
+                Theme.DrawText(g, Shell.Size(ms), Theme.Font(13), Theme.Text2, new RectangleF(area.Right - valW - S(30), y, valW, RowH - S(4)), StringAlignment.Far);
+                y += RowH;
+            }
+            if (Node.OwnFiles > 0)
+            {
+                Theme.DrawText(g, "Dateien direkt in diesem Ordner", Theme.Font(13), Theme.Text2, new RectangleF(barX, y, barW, RowH - S(4)));
+                Theme.DrawText(g, Shell.Size(Node.OwnFiles), Theme.Font(13), Theme.Text2, new RectangleF(area.Right - valW - S(30), y, valW, RowH - S(4)), StringAlignment.Far);
+            }
+        }
+
+        static readonly Color[] Hues = { Color.FromArgb(51, 140, 237), Color.FromArgb(0, 168, 136), Color.FromArgb(152, 135, 239), Color.FromArgb(240, 106, 12), Color.FromArgb(214, 76, 140), Color.FromArgb(46, 170, 200), Color.FromArgb(160, 170, 40), Color.FromArgb(120, 130, 150) };
+        void DrawMap(Graphics g, RectangleF area)
+        {
+            // Nur Ordner ab 1,5 % als eigene Kachel – der Rest wird zu „Weitere“ zusammengefasst (keine Mini-Kacheln)
+            var all = Node.Children.Where(c => c.Size > 0).ToList();
+            var items = all.Where(c => c.Size >= Node.Size * 0.015).Take(16).ToList();
+            long rest = Node.Size - items.Sum(c => c.Size);
+            var vals = items.Select(c => (double)c.Size).ToList();
+            if (rest > Node.Size * 0.005) vals.Add(rest);
+            if (vals.Count == 0) { Theme.DrawText(g, "Dieser Ordner ist leer.", Theme.Font(13.5f), Theme.Text3, area, StringAlignment.Center); return; }
+            var rects = Squarify(vals, new RectangleF(area.X, area.Y, area.Width, area.Height - S(18)));
+            for (int i = 0; i < rects.Count; i++)
+            {
+                var r = RectangleF.Inflate(rects[i], -S(2), -S(2)); if (r.Width < 1 || r.Height < 1) continue;
+                bool isRest = i >= items.Count;
+                var col = isRest ? Theme.Surface3 : Hues[i % Hues.Length];
+                var fill = isRest ? col : Theme.Mix(col, Theme.Surface, Theme.Dark ? (i == hot ? 0.3f : 0.48f) : (i == hot ? 0.4f : 0.58f));
+                Theme.FillRound(g, r, S(10), fill);
+                if (!isRest) hits.Add((r, items[i]));
+                long size = isRest ? rest : items[i].Size;
+                string name = isRest ? (all.Count - items.Count > 0 ? "Kleinere Ordner und Dateien" : "Dateien") : items[i].Name;
+                string pct = (100.0 * size / Math.Max(1, Node.Size)).ToString("0", AppInfo.De) + " %";
+                if (r.Width > S(84) && r.Height > S(50))
+                {
+                    Theme.DrawText(g, name, Theme.Font(r.Width > S(260) && r.Height > S(120) ? 16 : 13, true), Theme.Text, new RectangleF(r.X + S(10), r.Y + S(8), r.Width - S(18), S(24)));
+                    Theme.DrawText(g, Shell.Size(size) + " · " + pct, Theme.Font(12.5f), Theme.Text2, new RectangleF(r.X + S(10), r.Y + S(30), r.Width - S(18), S(18)));
+                }
+                else if (r.Width > S(40) && r.Height > S(22))
+                    Theme.DrawText(g, pct, Theme.Font(11.5f, true), Theme.Text2, r, StringAlignment.Center);
+                // Große Kacheln zeigen gleich ihre eigenen Unterordner (zweite Ebene) – so sieht man sofort, was drinsteckt
+                if (!isRest && r.Width > S(180) && r.Height > S(130) && items[i].Children.Count > 0)
+                {
+                    var n = items[i];
+                    var inner = new RectangleF(r.X + S(8), r.Y + S(54), r.Width - S(16), r.Height - S(62));
+                    var sub = n.Children.Where(c => c.Size >= n.Size * 0.02).Take(12).ToList();
+                    long srest = n.Size - sub.Sum(c => c.Size);
+                    var sv = sub.Select(c => (double)c.Size).ToList(); if (srest > n.Size * 0.01) sv.Add(srest);
+                    var srects = Squarify(sv, inner);
+                    for (int k = 0; k < srects.Count; k++)
+                    {
+                        var q = RectangleF.Inflate(srects[k], -S(1.5f), -S(1.5f)); if (q.Width < 1 || q.Height < 1) continue;
+                        bool sr = k >= sub.Count;
+                        bool qh = hotSub != null && !sr && hotSub == sub[k];
+                        Theme.FillRound(g, q, S(7), sr ? Theme.Alpha(Theme.Surface, 90) : Theme.Mix(col, Theme.Surface, Theme.Dark ? (qh ? 0.12f : 0.28f) : (qh ? 0.2f : 0.38f)));
+                        if (!sr) hits.Add((q, sub[k]));
+                        long ss = sr ? srest : sub[k].Size;
+                        if (q.Width > S(76) && q.Height > S(40))
+                        {
+                            Theme.DrawText(g, sr ? "Weitere" : sub[k].Name, Theme.Font(12.5f, true), Theme.Text, new RectangleF(q.X + S(8), q.Y + S(5), q.Width - S(14), S(18)));
+                            Theme.DrawText(g, Shell.Size(ss), Theme.Font(11.5f), Theme.Text2, new RectangleF(q.X + S(8), q.Y + S(22), q.Width - S(14), S(16)));
+                        }
+                    }
+                }
+            }
+            Theme.DrawText(g, "Fläche = Größe · Klick auf eine Kachel zeigt ihren Inhalt", Theme.Font(11.5f), Theme.Text3, new RectangleF(area.X, area.Bottom - S(2), area.Width, S(16)), StringAlignment.Far);
+        }
+
         static List<RectangleF> Squarify(List<double> values, RectangleF rect)
         {
             var res = new List<RectangleF>(); double total = values.Sum(); if (total <= 0) return res;
@@ -185,14 +348,26 @@ namespace Corenook.UI.Pages
             }
             return res;
         }
+
+        // ---------- Maus ----------
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int h = -1; for (int i = 0; i < tiles.Count; i++) if (tiles[i].r.Contains(e.Location)) h = i;
-            Cursor = h >= 0 && tiles[h].n.Children.Count > 0 ? Cursors.Hand : Cursors.Default;
-            if (h != hot) { hot = h; Invalidate(); }
+            int h = -1; for (int i = hits.Count - 1; i >= 0; i--) if (hits[i].r.Contains(e.Location)) { h = i; break; }
+            int c = -1; for (int i = 0; i < crumbs.Count; i++) if (crumbs[i].r.Contains(e.Location)) c = i;
+            Cursor = (h >= 0 && hits[h].n.Children.Count > 0) || c >= 0 ? Cursors.Hand : Cursors.Default;
+            var hs = h >= 0 && mode.Selected == 1 && hits[h].n.Parent != Node ? hits[h].n : null;
+            int ho = h >= 0 && hs == null ? (mode.Selected == 1 ? IndexOfTop(hits[h].n) : h) : -1;
+            if (ho != hot || c != hotCrumb || hs != hotSub) { hot = ho; hotCrumb = c; hotSub = hs; Invalidate(); }
         }
-        protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseClick(MouseEventArgs e) { base.OnMouseClick(e); foreach (var t in tiles) if (t.r.Contains(e.Location)) { Open?.Invoke(t.n); return; } }
+        protected override void OnMouseLeave(EventArgs e) { hot = -1; hotCrumb = -1; hotSub = null; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            foreach (var t in crumbs) if (t.r.Contains(e.Location)) { Navigate?.Invoke(t.n); return; }
+            for (int i = hits.Count - 1; i >= 0; i--) if (hits[i].r.Contains(e.Location)) { if (hits[i].n.Children.Count > 0) { hot = -1; hotSub = null; Navigate?.Invoke(hits[i].n); } return; }
+        }
+        /// <summary>Index der Kachel (Reihenfolge der Kinder) für den Hover-Effekt der Kachelansicht.</summary>
+        int IndexOfTop(SpaceNode n) => Node == null ? -1 : Node.Children.Where(c => c.Size >= Node.Size * 0.015).Take(16).ToList().IndexOf(n);
     }
 }
