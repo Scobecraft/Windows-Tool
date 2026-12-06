@@ -101,6 +101,14 @@ function feedback_list(): array
 }
 function fb_dir(string $id): ?string { return preg_match('/^\d{8}-\d{6}-[0-9a-f]{6}$/', $id) ? corenook_data('feedback') . '/' . $id : null; }
 
+// ---- Server-Auslastung live (für den Tab „Server“) ----
+if (isset($_GET['sys'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(sys_status());
+    exit;
+}
+
 // ---- Bild aus dem Feedback ausliefern ----
 if (isset($_GET['img'], $_GET['fb'])) {
     $d = fb_dir((string)$_GET['fb']); $name = (string)$_GET['img'];
@@ -203,6 +211,7 @@ page_head('Verwaltung');
     <a href="?tab=stats" class="<?= $tab === 'stats' ? 'on' : '' ?>">Statistik</a>
     <a href="?tab=bench" class="<?= $tab === 'bench' ? 'on' : '' ?>">Benchmarks</a>
     <a href="?tab=feedback" class="<?= $tab === 'feedback' ? 'on' : '' ?>">Feedback<?php if ($unread): ?> <span class="pill"><?= $unread ?></span><?php endif; ?></a>
+    <a href="?tab=server" class="<?= $tab === 'server' ? 'on' : '' ?>">Server</a>
     <a href="?tab=settings" class="<?= $tab === 'settings' ? 'on' : '' ?>">Einstellungen</a>
     <a href="?logout=1" class="muted">Abmelden</a>
   </nav>
@@ -343,6 +352,56 @@ page_head('Verwaltung');
     <section class="card"><h2>Update-Kanal <span class="muted small">7 Tage</span></h2><?php $bars($channels, count($ids7)); ?></section>
     <section class="card"><h2>Feedback <span class="muted small">insgesamt</span></h2><?php arsort($fbAllCats); $bars($fbAllCats, count($fbAll)); ?></section>
   </div>
+
+<?php elseif ($tab === 'server'): ?>
+  <section class="card">
+    <h2>Server live <span class="muted small" id="sysScope">wird gemessen …</span></h2>
+    <p class="muted small">Aktualisiert sich alle 2 Sekunden, solange diese Seite offen ist. Gemessen wird der Container, in dem die Webseite läuft – falls er keine eigenen Grenzen hat, der ganze Server.</p>
+    <div class="sysgrid">
+      <div class="sysbox" id="g-cpu"><div class="h"><span>Prozessor</span><em></em></div><b>–</b><div class="sub"></div><div class="mbar"><i></i></div><svg viewBox="0 0 300 60" preserveAspectRatio="none"><path class="area"/><path class="line"/></svg><div class="cap">letzte 2 Minuten</div></div>
+      <div class="sysbox" id="g-mem"><div class="h"><span>Arbeitsspeicher</span><em></em></div><b>–</b><div class="sub"></div><div class="mbar"><i></i></div><svg viewBox="0 0 300 60" preserveAspectRatio="none"><path class="area"/><path class="line"/></svg><div class="cap">letzte 2 Minuten</div></div>
+      <div class="sysbox" id="g-disk"><div class="h"><span>Festplatte</span><em></em></div><b>–</b><div class="sub"></div><div class="mbar"><i></i></div><svg viewBox="0 0 300 60" preserveAspectRatio="none"><path class="area"/><path class="line"/></svg><div class="cap">letzte 2 Minuten</div></div>
+    </div>
+    <div class="kpis sysinfo"><div><span>Last (1 / 5 / 15 Min.)</span><b id="i-load">–</b></div><div><span>Läuft seit</span><b id="i-up">–</b></div><div><span>Corenook-Daten</span><b id="i-data">–</b></div><div><span>PHP</span><b id="i-php">–</b></div></div>
+    <p class="muted small" id="sysErr"></p>
+  </section>
+  <script>
+  (function(){
+    var hist={cpu:[],mem:[],disk:[]}, N=60, timer=null, busy=false;
+    function size(b){if(b>=1e12)return (b/1e12).toFixed(2).replace('.',',')+' TB';if(b>=1e9)return (b/1e9).toFixed(1).replace('.',',')+' GB';if(b>=1e6)return Math.round(b/1e6)+' MB';return Math.round(b/1e3)+' KB';}
+    function dur(s){var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d>0?d+' T. '+h+' Std.':h>0?h+' Std. '+m+' Min.':m+' Min.';}
+    function draw(id,pct,big,sub){
+      var el=document.getElementById(id), h=hist[id.slice(2)];
+      h.push(pct==null?0:pct); if(h.length>N)h.shift();
+      el.querySelector('b').textContent=big; el.querySelector('.sub').textContent=sub;
+      el.querySelector('.mbar i').style.width=(pct||0)+'%';
+      var st=pct>=90?['krit','sehr hoch']:pct>=75?['warn','hoch']:['ok','normal'];
+      el.className='sysbox '+st[0]; el.querySelector('em').textContent=pct==null?'':st[1];
+      var w=300/(N-1), pts=h.map(function(v,i){return [(N-h.length+i)*w, 58-v/100*56];});
+      var line=pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' ');
+      el.querySelector('.line').setAttribute('d',line);
+      el.querySelector('.area').setAttribute('d',pts.length?line+' L'+pts[pts.length-1][0].toFixed(1)+' 60 L'+pts[0][0].toFixed(1)+' 60 Z':'');
+    }
+    function tick(){
+      if(busy||document.hidden)return; busy=true;
+      fetch('?sys=1',{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(d){
+        document.getElementById('sysErr').textContent='';
+        document.getElementById('sysScope').textContent=d.host+' · Stand '+d.time;
+        draw('g-cpu',d.cpu,d.cpu==null?'nicht lesbar':d.cpu.toFixed(1).replace('.',',')+' %',(d.cores%1?d.cores.toFixed(1).replace('.',','):d.cores)+' Kerne · '+d.cpuScope);
+        var mp=d.memTotal>0?d.mem/d.memTotal*100:null;
+        draw('g-mem',mp,mp==null?'nicht lesbar':Math.round(mp)+' %',size(d.mem)+' von '+size(d.memTotal)+' · '+d.memScope);
+        var dp=d.diskTotal>0?d.disk/d.diskTotal*100:null;
+        draw('g-disk',dp,dp==null?'nicht lesbar':Math.round(dp)+' %',size(d.disk)+' von '+size(d.diskTotal)+' belegt · '+size(d.diskTotal-d.disk)+' frei');
+        document.getElementById('i-load').textContent=d.load.map(function(x){return x.toFixed(2).replace('.',',');}).join(' / ');
+        document.getElementById('i-up').textContent=d.uptime>0?dur(d.uptime):'–';
+        document.getElementById('i-data').textContent=size(d.data);
+        document.getElementById('i-php').textContent=d.php;
+      }).catch(function(e){document.getElementById('sysErr').textContent='Verbindung unterbrochen ('+e.message+') – neuer Versuch in 2 Sekunden.';}).then(function(){busy=false;});
+    }
+    tick(); timer=setInterval(tick,2000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)tick();});
+  })();
+  </script>
 
 <?php elseif ($tab === 'bench'):
     $bl = bench_list(); usort($bl, fn($a, $b) => strcmp($b['time'], $a['time']));
@@ -536,6 +595,13 @@ select{display:block;width:100%;margin-top:6px;padding:10px 12px;background:var(
 .hbar .t{background:var(--s3);height:10px;border-radius:5px;overflow:hidden}.hbar i{display:block;height:100%;background:linear-gradient(90deg,var(--al),var(--a));border-radius:5px}.hbar .n{color:var(--t2);text-align:right;font-size:13px}
 .days{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:6px}.day{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}
 .days.dl{height:110px;margin:14px 0 6px}.small-b{font-size:17px!important}h3.sub{font-size:14px;margin:16px 0 8px;color:var(--t2)}
+.sysgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0 18px}@media(max-width:900px){.sysgrid{grid-template-columns:1fr}}
+.sysbox{background:var(--s2);border-radius:14px;padding:14px 16px 10px;--c:var(--a)}.sysbox.warn{--c:#F5A524}.sysbox.krit{--c:#E5484D}
+.sysbox .h{display:flex;justify-content:space-between;font-size:13px;color:var(--t2)}.sysbox em{font-style:normal;font-size:12px;color:var(--c)}
+.sysbox b{display:block;font-size:28px;font-weight:600;margin-top:2px}.sysbox .sub{font-size:12.5px;color:var(--t2);min-height:18px}
+.mbar{height:6px;background:var(--s3);border-radius:3px;overflow:hidden;margin:8px 0 8px}.mbar i{display:block;height:100%;width:0;background:var(--c);border-radius:3px;transition:width .5s}
+.sysbox svg{display:block;width:100%;height:56px}.sysbox .line{fill:none;stroke:var(--c);stroke-width:2;vector-effect:non-scaling-stroke}.sysbox .area{fill:var(--c);opacity:.14}
+.sysbox .cap{font-size:11px;color:var(--t3);text-align:right}.sysinfo{margin-top:4px}.sysinfo b{font-size:18px}
 .day i{display:block;width:100%;background:linear-gradient(180deg,var(--al),var(--a));border-radius:4px 4px 0 0;min-height:2px}.day span{font-size:10.5px;color:var(--t3);margin-top:4px}
 </style></head><body>
 <?php }

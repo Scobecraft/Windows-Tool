@@ -14,7 +14,7 @@ Corenook ist fest mit **https://wintool.scobecraft.pro/corenook** verbunden – 
 | `bench.php` | Nimmt Benchmark-Ergebnisse entgegen, wenn jemand in Corenook auf „Ergebnis hochladen“ klickt (und entfernt sie wieder). |
 | `benchmarks.php` | Öffentliche Rangliste der hochgeladenen Benchmarks (Link „Rangliste“ oben auf der Webseite). |
 | `api.php` | Automatisches Hochladen neuer Versionen (z. B. aus GitHub Actions) mit Deploy-Schlüssel. |
-| `admin.php` | Verwaltung: Updates, Statistik, Feedback, Einstellungen. Passwortgeschützt. |
+| `admin.php` | Verwaltung: Updates, Statistik, Benchmarks, Feedback, Server-Auslastung live (CPU, RAM, Festplatte), Einstellungen. Passwortgeschützt. |
 | `index.php` | Öffentliche Webseite mit Funktionen, Screenshots und Download (`index.php?dl=1` lädt das aktuelle Setup und zählt mit). |
 | `legal.php` | Impressum, Datenschutzerklärung und Nutzungsbedingungen. Die Kontaktdaten trägst du in `admin.php` ein. |
 | `site.php` | Gemeinsames Layout der öffentlichen Seiten und die rechtlichen Angaben. Per `.htaccess` gesperrt. |

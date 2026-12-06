@@ -233,3 +233,86 @@ function bench_rank(array $list, string $k, string $id): array
     return ['place' => 0, 'of' => count($l)];
 }
 function bench_fmt(float $v, string $k): string { return number_format($v, BENCH_KINDS[$k]['dec'], ',', '.'); }
+
+/* ---------------------------------------------------------------------------
+ * Server-Auslastung für admin.php (Tab „Server“). Liest bevorzugt die Grenzen des Containers (cgroup v2/v1),
+ * sonst die Werte des ganzen Rechners. Alles ohne Zusatzprogramme, nur /proc und /sys.
+ */
+function sys_read(string $f): ?string { $v = @file_get_contents($f); return $v === false ? null : trim($v); }
+
+/** CPU-Zähler in Mikrosekunden (Container) bzw. Jiffies-Paar (Rechner). */
+function sys_cpu_sample(): array
+{
+    if (($s = sys_read('/sys/fs/cgroup/cpu.stat')) !== null && preg_match('/usage_usec (\d+)/', $s, $m)) return ['cg', (float)$m[1], microtime(true)];
+    if (($s = sys_read('/sys/fs/cgroup/cpuacct/cpuacct.usage')) !== null && is_numeric($s)) return ['cg', (float)$s / 1000, microtime(true)];
+    if (($s = sys_read('/proc/stat')) !== null && preg_match('/^cpu\s+(.+)$/m', $s, $m)) {
+        $p = array_map('floatval', preg_split('/\s+/', trim($m[1])));
+        $idle = ($p[3] ?? 0) + ($p[4] ?? 0);
+        return ['host', array_sum(array_slice($p, 0, 8)), $idle];
+    }
+    return ['none', 0, 0];
+}
+function sys_cores(): float
+{
+    $n = 0;
+    if (($s = sys_read('/proc/cpuinfo')) !== null) $n = preg_match_all('/^processor\s*:/m', $s);
+    if ($n <= 0) $n = (int)(@shell_exec('nproc 2>/dev/null') ?: 1);
+    $n = max(1, $n);
+    // Begrenzung des Containers (z. B. „--cpus 2“)
+    if (($s = sys_read('/sys/fs/cgroup/cpu.max')) !== null && preg_match('/^(\d+)\s+(\d+)/', $s, $m) && $m[2] > 0) return min($n, $m[1] / $m[2]);
+    $q = sys_read('/sys/fs/cgroup/cpu/cpu.cfs_quota_us'); $p = sys_read('/sys/fs/cgroup/cpu/cpu.cfs_period_us');
+    if ($q !== null && $p !== null && (int)$q > 0 && (int)$p > 0) return min($n, (int)$q / (int)$p);
+    return $n;
+}
+function sys_meminfo(): array
+{
+    $mi = [];
+    if (($s = sys_read('/proc/meminfo')) !== null)
+        foreach (explode("\n", $s) as $l) if (preg_match('/^(\w+):\s+(\d+)/', $l, $m)) $mi[$m[1]] = (float)$m[2] * 1024;
+    $hostTotal = $mi['MemTotal'] ?? 0; $hostUsed = $hostTotal - ($mi['MemAvailable'] ?? 0);
+    $unlimited = fn($v) => $v === null || $v === 'max' || !is_numeric($v) || (float)$v <= 0 || (float)$v >= 1e17 || ($hostTotal > 0 && (float)$v > $hostTotal * 1.5);
+    // cgroup v2
+    if (($cur = sys_read('/sys/fs/cgroup/memory.current')) !== null && is_numeric($cur)) {
+        $max = sys_read('/sys/fs/cgroup/memory.max'); $stat = (string)sys_read('/sys/fs/cgroup/memory.stat');
+        $inact = preg_match('/^inactive_file (\d+)/m', $stat, $m) ? (float)$m[1] : 0;
+        $used = max(0, (float)$cur - $inact);
+        return ['used' => $used, 'total' => $unlimited($max) ? $hostTotal : (float)$max, 'scope' => 'Container'];
+    }
+    // cgroup v1
+    if (($cur = sys_read('/sys/fs/cgroup/memory/memory.usage_in_bytes')) !== null && is_numeric($cur)) {
+        $max = sys_read('/sys/fs/cgroup/memory/memory.limit_in_bytes'); $stat = (string)sys_read('/sys/fs/cgroup/memory/memory.stat');
+        $inact = preg_match('/^total_inactive_file (\d+)/m', $stat, $m) ? (float)$m[1] : 0;
+        $used = max(0, (float)$cur - $inact);
+        return ['used' => $used, 'total' => $unlimited($max) ? $hostTotal : (float)$max, 'scope' => 'Container'];
+    }
+    return ['used' => $hostUsed, 'total' => $hostTotal, 'scope' => 'Server'];
+}
+
+/** Momentaufnahme: misst die CPU über ~0,4 Sekunden. */
+function sys_status(): array
+{
+    $a = sys_cpu_sample(); usleep(400000); $b = sys_cpu_sample();
+    $cores = sys_cores(); $cpu = null;
+    if ($a[0] === 'cg' && $b[0] === 'cg' && $b[2] > $a[2]) $cpu = ($b[1] - $a[1]) / (($b[2] - $a[2]) * 1e6) / $cores * 100;
+    elseif ($a[0] === 'host' && $b[1] > $a[1]) $cpu = (1 - ($b[2] - $a[2]) / ($b[1] - $a[1])) * 100;
+    $mem = sys_meminfo();
+    $dir = __DIR__;
+    $dt = @disk_total_space($dir) ?: 0; $df = @disk_free_space($dir) ?: 0;
+    $load = function_exists('sys_getloadavg') ? (sys_getloadavg() ?: [0, 0, 0]) : [0, 0, 0];
+    $up = (float)explode(' ', (string)sys_read('/proc/uptime'))[0];
+    $dataSize = 0;
+    foreach (['data', 'files'] as $sub) {
+        $p = __DIR__ . '/' . $sub; if (!is_dir($p)) continue;
+        try { foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($p, FilesystemIterator::SKIP_DOTS)) as $f) $dataSize += $f->getSize(); } catch (Throwable $e) {}
+    }
+    return [
+        'time' => date('H:i:s'),
+        'cpu' => $cpu === null ? null : round(max(0, min(100, $cpu)), 1),
+        'cores' => round($cores, 2), 'cpuScope' => $a[0] === 'cg' ? 'Container' : 'Server',
+        'mem' => round($mem['used']), 'memTotal' => round($mem['total']), 'memScope' => $mem['scope'],
+        'disk' => $dt - $df, 'diskTotal' => $dt,
+        'load' => array_map(fn($x) => round((float)$x, 2), array_slice($load, 0, 3)),
+        'uptime' => $up, 'php' => PHP_VERSION, 'data' => $dataSize,
+        'host' => php_uname('n'),
+    ];
+}
