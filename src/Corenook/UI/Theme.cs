@@ -37,6 +37,10 @@ namespace Corenook.UI
             public float Hue, Sat = 1f, DarkShift; // DarkShift < 0: dunkler (OLED)
             public int AccentIndex;
             public bool Neutral;
+            /// <summary>Farbverlauf (2–5 Farben) für Akzente und den Lichtschein in Seitenleiste und Titelleiste.</summary>
+            public string[] Grad;
+            /// <summary>Verlauf bewegt sich langsam (nur wenn Animationen an sind).</summary>
+            public bool Animated;
         }
         /// <summary>Acht Themes. Eisblau ist das Corenook-Standarddesign.</summary>
         public static readonly Palette[] Palettes =
@@ -49,6 +53,15 @@ namespace Corenook.UI
             new Palette { Name = "Kirschblüte",   Desc = "Sanftes Rosa",                       Hue = 335, Sat = 0.60f, AccentIndex = 5 },
             new Palette { Name = "Graphit",       Desc = "Neutrales Grau, ohne Farbstich",     Hue = 220, Sat = 0.08f, AccentIndex = 6, Neutral = true },
             new Palette { Name = "Mitternacht",   Desc = "Fast schwarz – ideal für OLED",      Hue = 225, Sat = 0.35f, DarkShift = -0.07f, AccentIndex = 0 },
+            // Verläufe (animiert: der Lichtschein wandert langsam, Akzente schimmern)
+            new Palette { Name = "Polarlicht",    Desc = "Grün-blaues Nordlicht, animiert",     Hue = 205, Sat = 0.85f, AccentIndex = 1, Grad = new[] { "#3BE8B0", "#22B8E0", "#5B7CFF", "#A66BFF" }, Animated = true },
+            new Palette { Name = "Synthwave",     Desc = "Neon-Pink und Violett, animiert",     Hue = 268, Sat = 0.90f, AccentIndex = 5, Grad = new[] { "#FF5FB4", "#C04CFD", "#6B5CFF", "#38B6FF" }, Animated = true },
+            new Palette { Name = "Lava",          Desc = "Glühendes Rot und Orange, animiert",  Hue = 8,   Sat = 0.55f, AccentIndex = 4, Grad = new[] { "#FFC845", "#FF7A2E", "#F0384F", "#B5246E" }, Animated = true },
+            new Palette { Name = "Kosmos",        Desc = "Tiefes All, fast schwarz, animiert",  Hue = 245, Sat = 0.55f, DarkShift = -0.05f, AccentIndex = 3, Grad = new[] { "#6A7BFF", "#9B5CFF", "#E05CD6", "#FF7A9C" }, Animated = true },
+            new Palette { Name = "Regenbogen",    Desc = "Alle Farben, fließend, animiert",     Hue = 230, Sat = 0.30f, AccentIndex = 0, Grad = new[] { "#FF6B6B", "#FFB347", "#5EE6A0", "#3BA6FF", "#B57BFF" }, Animated = true },
+            new Palette { Name = "Lagune",        Desc = "Türkis bis Tiefblau im Verlauf",      Hue = 192, Sat = 0.95f, AccentIndex = 1, Grad = new[] { "#5CF2DC", "#1FC2D6", "#2A86E8", "#2E55D6" } },
+            new Palette { Name = "Pfirsich",      Desc = "Warmer Verlauf von Apricot zu Rosé",  Hue = 15,  Sat = 0.45f, AccentIndex = 4, Grad = new[] { "#FFC28C", "#FF9A8B", "#F2709C", "#C86DD7" } },
+            new Palette { Name = "Wald",          Desc = "Frisches Grün im Verlauf",            Hue = 150, Sat = 0.70f, AccentIndex = 2, Grad = new[] { "#C6EA6A", "#62D68A", "#22B597", "#178E8C" } },
         };
         /// <summary>Akzentfarben (hell, mittel, dunkel). Lassen sich unabhängig vom Theme wählen.</summary>
         public static readonly (string Name, string L, string M, string Dk)[] Accents =
@@ -67,6 +80,20 @@ namespace Corenook.UI
         public static int AccentOverride = -1;
         public static Palette Current => Palettes[Math.Max(0, Math.Min(Palettes.Length - 1, PaletteIndex))];
         public static int AccentIndex => AccentOverride >= 0 && AccentOverride < Accents.Length ? AccentOverride : Current.AccentIndex;
+        /// <summary>Verlaufsfarben des aktuellen Themes (null, wenn eine eigene Akzentfarbe gewählt ist oder das Theme keinen Verlauf hat).</summary>
+        public static Color[] GradColors
+        {
+            get
+            {
+                int key = PaletteIndex * 100 + AccentOverride;
+                if (key != gcKey) { gcKey = key; gcCache = AccentOverride < 0 && Current.Grad != null ? Current.Grad.Select(x => C(x)).ToArray() : null; }
+                return gcCache;
+            }
+        }
+        static Color[] gcCache; static int gcKey = int.MinValue;
+        public static bool Animated => Current.Animated && AccentOverride < 0 && Anim.Enabled;
+        /// <summary>Zeit für animierte Verläufe: 0..1, ein Umlauf in 14 Sekunden.</summary>
+        public static float Phase => (float)((Environment.TickCount & int.MaxValue) % 14000 / 14000.0);
         public static void SetPalette(int palette, int accent)
         {
             if (palette == PaletteIndex && accent == AccentOverride) return;
@@ -120,9 +147,9 @@ namespace Corenook.UI
         public static Color Text3 => T("t3", 0.162f, 0.504f, 0.17f, 0.584f);
         public static Color Grid => T("gr", 0.341f, 0.178f, 0.419f, 0.939f);
         // Akzent (Marke)
-        public static Color Accent => C(Accents[AccentIndex].M);
-        public static Color AccentLight => C(Accents[AccentIndex].L);
-        public static Color AccentDark => C(Accents[AccentIndex].Dk);
+        public static Color Accent { get { var g = GradColors; return g != null ? Mix(g[g.Length / 2], g[(g.Length - 1) / 2], 0.5f) : C(Accents[AccentIndex].M); } }
+        public static Color AccentLight { get { var g = GradColors; return g != null ? g[0] : C(Accents[AccentIndex].L); } }
+        public static Color AccentDark { get { var g = GradColors; return g != null ? Mix(g[g.Length - 1], Color.Black, 0.12f) : C(Accents[AccentIndex].Dk); } }
         public static Color AccentSoft => Dark ? Mix(Surface, Accent, 0.22f) : Mix(Color.White, Accent, 0.12f);
         public static Color AccentText => Dark ? Mix(Accent, Color.White, 0.35f) : Mix(Accent, Color.Black, 0.22f);
         // Status (fest, immer mit Text/Symbol)
@@ -217,10 +244,52 @@ namespace Corenook.UI
 
         public static LinearGradientBrush AccentBrush(RectangleF r, float lighten = 0)
         {
+            var gc = GradColors;
+            if (gc != null)
+            {
+                // Verlaufs-Theme: alle Farben, bei animierten Themes dreht sich der Verlauf langsam
+                float ang = Animated ? 35 + (float)Math.Sin(Phase * Math.PI * 2) * 40 : 35;
+                var rr = new RectangleF(r.X - 1, r.Y - 1, Math.Max(2, r.Width + 2), Math.Max(2, r.Height + 2));
+                var gb = new LinearGradientBrush(rr, gc[0], gc[gc.Length - 1], ang, true);
+                var cols = gc.Select(c => Mix(c, Color.White, lighten)).ToArray();
+                gb.InterpolationColors = new ColorBlend { Colors = cols, Positions = Enumerable.Range(0, cols.Length).Select(i => i / (float)(cols.Length - 1)).ToArray() };
+                return gb;
+            }
             var b = new LinearGradientBrush(new RectangleF(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), Mix(AccentLight, Color.White, lighten), Mix(AccentDark, Color.White, lighten), LinearGradientMode.ForwardDiagonal);
             var blend = new ColorBlend { Positions = new[] { 0f, 0.55f, 1f }, Colors = new[] { Mix(AccentLight, Color.White, lighten), Mix(Accent, Color.White, lighten), Mix(AccentDark, Color.White, lighten) } };
             b.InterpolationColors = blend;
             return b;
+        }
+
+        /// <summary>
+        /// Weicher Lichtschein der Verlaufs-Themes in Seitenleiste und Titelleiste. Positionen in Fensterkoordinaten,
+        /// damit der Schein über beide Flächen durchgeht; <paramref name="offset"/> = Lage der Fläche im Fenster.
+        /// </summary>
+        public static void Ambient(Graphics g, PointF offset, SizeF window, float fadeX)
+        {
+            var gc = GradColors; if (gc == null) return;
+            float t = Animated ? Phase : 0.18f;
+            int a = Dark ? 62 : 34;
+            var st = g.Save();
+            g.TranslateTransform(-offset.X, -offset.Y);
+            for (int i = 0; i < gc.Length; i++)
+            {
+                double ph = t * Math.PI * 2 + i * 2.1;
+                float cx = S(120) + (float)Math.Sin(ph) * S(90) + i * S(150) * (i % 2 == 0 ? 1 : 0.2f);
+                float cy = S(160) + (float)Math.Cos(ph * 0.8) * S(110) + i * window.Height / (gc.Length + 0.5f);
+                float rad = S(230) + (float)Math.Sin(ph * 1.3) * S(40);
+                using (var path = new GraphicsPath())
+                {
+                    path.AddEllipse(cx - rad, cy - rad, rad * 2, rad * 2);
+                    using (var b = new PathGradientBrush(path) { CenterColor = Alpha(gc[i], a), SurroundColors = new[] { Alpha(gc[i], 0) } })
+                        g.FillPath(b, path);
+                }
+            }
+            // Zum Inhalt hin weich ausblenden (keine harte Kante neben der Seitenleiste)
+            float fw = S(90);
+            using (var lb = new LinearGradientBrush(new RectangleF(fadeX - fw - 1, 0, fw + 2, 10), Color.FromArgb(0, Bg), Bg, 0f)) g.FillRectangle(lb, fadeX - fw, 0, fw, window.Height);
+            using (var b = new SolidBrush(Bg)) g.FillRectangle(b, fadeX, 0, window.Width - fadeX + 2, window.Height);
+            g.Restore(st);
         }
 
         public static Color Mix(Color a, Color b, float t)

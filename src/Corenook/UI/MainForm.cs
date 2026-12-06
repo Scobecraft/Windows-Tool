@@ -54,6 +54,7 @@ namespace Corenook.UI
     {
         readonly TitleBar title;
         readonly SideBar side;
+        public SideBar Side => side;
         readonly Panel host;
         readonly Dictionary<Nav, Func<Page>> factories = new Dictionary<Nav, Func<Page>>();
         readonly Dictionary<Nav, Page> pages = new Dictionary<Nav, Page>();
@@ -489,19 +490,25 @@ namespace Corenook.UI
     {
         readonly MainForm form;
         RectangleF rMin, rMax, rClose, rTheme, rRec;
-        string hot;
+        string hot; int ambientTick;
         float pulse;
         readonly Timer timer = new Timer { Interval = 50 };
         public TitleBar(MainForm f)
         {
             form = f;
-            timer.Tick += (s, e) => { if (App.Recorder.Running) { pulse = (pulse + 0.05f) % 1; Invalidate(new Rectangle((int)rRec.X - 2, (int)rRec.Y - 2, (int)rRec.Width + 4, (int)rRec.Height + 4)); } };
+            timer.Tick += (s, e) =>
+            {
+                if (App.Recorder.Running) { pulse = (pulse + 0.05f) % 1; Invalidate(new Rectangle((int)rRec.X - 2, (int)rRec.Y - 2, (int)rRec.Width + 4, (int)rRec.Height + 4)); }
+                // Animierte Verlaufs-Themes: Lichtschein in Titel- und Seitenleiste ca. 15-mal pro Sekunde neu zeichnen
+                if (Theme.Animated && form.Visible && form.WindowState != FormWindowState.Minimized && ++ambientTick % 3 == 0) { Invalidate(); form.Side?.Invalidate(); }
+            };
             timer.Start();
         }
         public override Color SurfaceColor => Theme.Bg;
 
         protected override void Draw(Graphics g)
         {
+            Theme.Ambient(g, form.PointToClient(PointToScreen(Point.Empty)), form.ClientSize, form.PointToClient(form.Side.PointToScreen(new Point(form.Side.Width, 0))).X);
             float h = Height;
             float ls = S(28);
             g.DrawImage(Theme.Logo, new RectangleF(S(22), (h - ls) / 2, ls, ls));
@@ -637,6 +644,7 @@ namespace Corenook.UI
 
         protected override void Draw(Graphics g)
         {
+            Theme.Ambient(g, form.PointToClient(PointToScreen(Point.Empty)), form.ClientSize, form.PointToClient(PointToScreen(new Point(Width, 0))).X);
             rects.Clear(); viewRects.Clear();
             var visible = Items.Where(i => App.View >= i.view && form.Has(i.nav)).ToList();
             var topItems = visible.Where(i => i.group != "").ToList(); var bottomItems = visible.Where(i => i.group == "").ToList();
@@ -686,7 +694,7 @@ namespace Corenook.UI
             // Hinweis, dass die Liste weitergeht (weicher Rand)
             if (maxScroll > 0)
             {
-                if (scroll > 1) using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, listTop - 1, Width, S(22)), Theme.Bg, Color.FromArgb(0, Theme.Bg), 90f)) g.FillRectangle(lb, 0, listTop, Width, S(20));
+                if (scroll > 1 && Theme.GradColors == null) using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, listTop - 1, Width, S(22)), Theme.Bg, Color.FromArgb(0, Theme.Bg), 90f)) g.FillRectangle(lb, 0, listTop, Width, S(20));
             }
             // Hover-Hintergrund (eingeblendet)
             if (hot >= 0 && hot < rects.Count && Enabled && rects[hot].n != form.CurrentNav && hoverA.Value > 0.01f)
@@ -726,7 +734,7 @@ namespace Corenook.UI
             }
             g.SetClip(topClip);
             if (maxScroll > 0 && scroll < maxScroll - 1)
-                using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, listBottom - S(22), Width, S(23)), Color.FromArgb(0, Theme.Bg), Theme.Bg, 90f)) g.FillRectangle(lb, 0, listBottom - S(20), Width, S(20));
+                if (Theme.GradColors == null) using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, listBottom - S(22), Width, S(23)), Color.FromArgb(0, Theme.Bg), Theme.Bg, 90f)) g.FillRectangle(lb, 0, listBottom - S(20), Width, S(20));
             g.ResetClip();
             // Ansichtswahl
             Theme.DrawText(g, "ANSICHT", Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), vy - S(26), w, S(22)));

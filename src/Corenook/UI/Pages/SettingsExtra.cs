@@ -292,7 +292,7 @@ namespace Corenook.UI.Pages
         protected override void Draw(Graphics g) => Theme.DrawText(g, "Angezeigte Werte", Theme.Font(14, true), Theme.Text, new RectangleF(0, 0, Width, S(24)));
     }
 
-    /// <summary>Auswahl der acht Themes als kleine Vorschau-Kacheln.</summary>
+    /// <summary>Auswahl der Themes als kleine Vorschau-Kacheln (✦ = animierter Verlauf).</summary>
     public class ThemePicker : TControl, IFlow
     {
         int hover = -1;
@@ -322,6 +322,7 @@ namespace Corenook.UI.Pages
         protected override void Draw(Graphics g)
         {
             Theme.DrawText(g, "Theme", Theme.Font(14, true), Theme.Text, new RectangleF(0, 0, Width, S(24)));
+            Theme.DrawText(g, "✦ = animierter Farbverlauf", Theme.Font(12), Theme.Text3, new RectangleF(0, 0, Width, S(24)), StringAlignment.Far);
             for (int i = 0; i < Theme.Palettes.Length; i++)
             {
                 var r = Tile(i); var p = Theme.Palettes[i]; var c = Theme.Preview(i);
@@ -339,11 +340,27 @@ namespace Corenook.UI.Pages
                 var pts = new[] { 0.75f, 0.6f, 0.68f, 0.4f, 0.48f, 0.25f, 0.35f };
                 var pp = new PointF[pts.Length];
                 for (int k = 0; k < pts.Length; k++) pp[k] = new PointF(card.X + S(8) + k * (card.Width - S(16)) / (pts.Length - 1), card.Y + S(8) + pts[k] * (card.Height - S(16)));
-                using (var pen = new Pen(c.accent, S(2)) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round }) g.DrawLines(pen, pp);
+                if (p.Grad != null)
+                {
+                    // Verlauf: Schein im Hintergrund und bunte Kurve
+                    var gcol = p.Grad.Select(x => ColorTranslator.FromHtml(x)).ToArray();
+                    using (var gb = new System.Drawing.Drawing2D.LinearGradientBrush(card, gcol[0], gcol[gcol.Length - 1], 0f))
+                    {
+                        gb.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = gcol.Select(x => Theme.Alpha(x, 46)).ToArray(), Positions = Enumerable.Range(0, gcol.Length).Select(k => k / (float)(gcol.Length - 1)).ToArray() };
+                        using (var path = Theme.Round(card, S(6))) g.FillPath(gb, path);
+                    }
+                    using (var gb = new System.Drawing.Drawing2D.LinearGradientBrush(card, gcol[0], gcol[gcol.Length - 1], 0f))
+                    {
+                        gb.InterpolationColors = new System.Drawing.Drawing2D.ColorBlend { Colors = gcol, Positions = Enumerable.Range(0, gcol.Length).Select(k => k / (float)(gcol.Length - 1)).ToArray() };
+                        using (var pen = new Pen(gb, S(2.2f)) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round }) g.DrawLines(pen, pp);
+                    }
+                }
+                else using (var pen = new Pen(c.accent, S(2)) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round }) g.DrawLines(pen, pp);
                 var dot = new RectangleF(card.Right - S(20), card.Y + S(6), S(12), S(12));
                 using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(dot, c.accentL, c.accentD, 45f)) g.FillEllipse(b, dot);
                 // Name
                 Theme.DrawText(g, p.Name, Theme.Font(13, true), sel ? Theme.AccentText : Theme.Text, new RectangleF(r.X + S(12), r.Bottom - S(32), r.Width - S(40), S(24)));
+                if (p.Animated && !sel) Theme.DrawText(g, "✦", Theme.Font(12, true), Theme.Text3, new RectangleF(r.Right - S(30), r.Bottom - S(32), S(20), S(24)), StringAlignment.Center);
                 if (sel) { var ck = new RectangleF(r.Right - S(28), r.Bottom - S(29), S(18), S(18)); using (var b = Theme.AccentBrush(ck)) g.FillEllipse(b, ck); Icons.Ok(g, RectangleF.Inflate(ck, -S(4), -S(4)), Color.White); }
             }
         }
