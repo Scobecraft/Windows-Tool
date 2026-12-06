@@ -162,6 +162,15 @@ namespace Corenook.UI.Pages
         }
 
         // ================= Deinstallieren =================
+        string preselect;
+        /// <summary>Von außen (z. B. Speicherplatz-Empfehlungen): Deinstallieren-Tab öffnen und dieses Programm anhaken.</summary>
+        public void PreselectUninstall(string name)
+        {
+            preselect = name; search.Text = name;
+            if (tab != 1) { tabs.Selected = 1; tab = 1; tabs.Invalidate(); }
+            ShowTab(); FillApps();
+        }
+
         async void LoadApps()
         {
             unHead.Progress.Visible = true; unHead.Progress.Value = -1; unHead.Refresh2();
@@ -183,6 +192,7 @@ namespace Corenook.UI.Pages
             unList.SetRows(shown.Select(a =>
             {
                 if (!unChecks.TryGetValue(a, out var chk)) { chk = new TCheck("", false); chk.CheckedChanged += v => UpdateUnGo(); unChecks[a] = chk; }
+                if (preselect != null && a.Name == preselect) { chk.Checked = true; preselect = null; BeginInvoke(new Action(UpdateUnGo)); }
                 chk.Enabled = !unBusy;
                 var r = new ListRow
                 {

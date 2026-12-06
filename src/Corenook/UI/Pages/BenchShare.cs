@@ -70,7 +70,7 @@ namespace Corenook.UI.Pages
                       + "Hochgeladen " + (up != "" ? "als „" + up + "“" : "anonym") + (when > DateTime.MinValue ? " am " + when.ToString("dd.MM.yyyy", AppInfo.De) : "")
                       + ". Die Plätze sind der Stand beim Hochladen – die aktuelle Rangliste siehst du auf der Webseite.";
                 bool changed = name.Text.Trim() != up;
-                upload.Text = busy ? "Wird gespeichert …" : "Namen ändern"; upload.Icon = Icons.Check;
+                upload.Text = busy ? "Wird gespeichert …" : "Namen ändern"; upload.Icon = Icons.Ok;
                 upload.Visible = changed || busy; remove.Visible = true;
                 remove.Text = busy ? "Bitte warten …" : "Wieder entfernen";
             }

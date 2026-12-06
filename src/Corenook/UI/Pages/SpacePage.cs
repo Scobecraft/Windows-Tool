@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Corenook.Core;
 using Corenook.Tools;
+using Corenook.SystemTools;
 
 namespace Corenook.UI.Pages
 {
@@ -23,6 +25,9 @@ namespace Corenook.UI.Pages
         readonly ListCard dups = new ListCard("Doppelte Dateien", "Gleicher Inhalt an mehreren Orten – ab 5 MB") { RowH = 60, ValueWidth = 150, Visible = false };
         SpaceResult result; SpaceNode current; CancellationTokenSource cts; bool busy;
         readonly UsageBar usage = new UsageBar();
+        readonly ListCard tips = new ListCard("So bekommst du Platz frei", "Empfehlungen für dieses Laufwerk – sortiert nach möglichem Gewinn") { RowH = 66, ValueWidth = 260, EmptyText = "Corenook sucht nach Sparpotenzial …" };
+        readonly ListCard unused = new ListCard("Lange nicht benutzt", "Programme und Spiele, die seit über 3 Monaten nicht gestartet wurden") { RowH = 62, ValueWidth = 250, Visible = false };
+        SpaceAdviceResult advice; bool adviceBusy;
 
         public SpacePage() : base("Speicherplatz", "Finde heraus, welche Ordner und Dateien den meisten Platz belegen")
         {
@@ -31,7 +36,7 @@ namespace Corenook.UI.Pages
             var names = AppInfo.Demo ? new[] { "C: System", "D: Daten" } : drives.Select(d => d.Name.TrimEnd('\\') + " " + Label(d)).ToArray();
             driveChips = new ChipGroup(names.Length == 0 ? new[] { "Kein Laufwerk" } : names);
             if (names.Length > 1) Body.SetTopBar(driveChips);
-            driveChips.SelectedChanged += i => { if (!busy) { result = null; current = null; Fill(); } };
+            driveChips.SelectedChanged += i => { if (!busy) { result = null; current = null; Fill(); } FillTips(); };
             go = head.AddButton("Analyse starten", ButtonKind.Primary, Icons.Play);
             stop = head.AddButton("Abbrechen", ButtonKind.Secondary); stop.Visible = false;
             open = head.AddButton("Im Explorer öffnen", ButtonKind.Ghost, Icons.Folder); open.Visible = false;
@@ -39,7 +44,7 @@ namespace Corenook.UI.Pages
             open.Click += (s, e) => { if (current != null) Ui2.Explorer(current.Path, false); };
             head.Text2 = "Corenook durchsucht das Laufwerk und zeigt die größten Ordner als Kacheln – klicke dich hinein, um zu sehen, was wirklich Platz frisst. Gelöscht wird hier nichts automatisch.";
             folders.Navigate += n => { if (n != null) { current = n; Fill(); } };
-            Body.Add(head); Body.Add(folders); Body.Add(big); Body.Add(dups);
+            Body.Add(head); Body.Add(tips); Body.Add(unused); Body.Add(folders); Body.Add(big); Body.Add(dups);
         }
 
         static string Label(DriveInfo d) { try { return string.IsNullOrEmpty(d.VolumeLabel) ? (d.DriveType == DriveType.Removable ? "USB" : "") : d.VolumeLabel; } catch { return ""; } }
@@ -61,7 +66,7 @@ namespace Corenook.UI.Pages
             busy = false; go.Visible = true; go.Text = "Erneut analysieren"; go.Kind = ButtonKind.Secondary; stop.Visible = false;
             head.Progress.Visible = false; head.ProgressText = null;
             current = result.Root;
-            Fill();
+            Fill(); FillTips();
         }
 
         void Fill()
@@ -114,7 +119,118 @@ namespace Corenook.UI.Pages
             Fill();
         }
 
-        public override void OnShown() { base.OnShown(); if (!busy) Fill(); }
+        public override void OnShown() { base.OnShown(); if (!busy) Fill(); if (advice == null) LoadAdvice(); else FillTips(); }
+
+        // ================= Empfehlungen =================
+        async void LoadAdvice()
+        {
+            if (adviceBusy) return; adviceBusy = true;
+            tips.SetRows(new ListRow[0]); tips.Footer = null; Relayout();
+            try { advice = await Task.Run(() => SpaceAdvice.Analyze(CancellationToken.None)); }
+            catch (Exception ex) { Log.Write("Platz-Empfehlungen: " + ex); advice = new SpaceAdviceResult(); }
+            adviceBusy = false; FillTips();
+        }
+
+        bool OnDrive(string path, string root)
+        {
+            if (string.IsNullOrEmpty(path) || root == null) return false;
+            return path.Length >= 2 && root.Length >= 2 && path[1] == ':' && char.ToUpperInvariant(path[0]) == char.ToUpperInvariant(root[0]);
+        }
+
+        void FillTips()
+        {
+            if (advice == null) return;
+            var root = RootPath; var a = advice;
+            bool sys = root != null && string.Equals(root, a.SystemRoot, StringComparison.OrdinalIgnoreCase);
+            var rows = new List<(long size, ListRow row)>();
+            void Add(long size, Action<Graphics, RectangleF, Color> icon, string title, string sub, string valueSub, params TButton[] btns)
+            {
+                var r = new ListRow { Icon = icon, Title = title, Sub = sub, Value = size > 0 ? Shell.Size(size) : "", ValueSub = valueSub };
+                foreach (var b in btns) r.Right.Add(b);
+                rows.Add((size, r));
+            }
+            var un = a.Unused.Where(u => OnDrive(u.Path, root) || (string.IsNullOrEmpty(u.Path) && sys)).OrderByDescending(u => u.Size).ToList();
+            if (un.Count > 0)
+            {
+                int g = un.Count(u => u.IsGame), pr = un.Count - g;
+                var what = string.Join(" und ", new[] { g > 0 ? g + (g == 1 ? " Spiel" : " Spiele") : null, pr > 0 ? pr + (pr == 1 ? " Programm" : " Programme") : null }.Where(x => x != null));
+                Add(un.Sum(u => u.Size), Icons.Package, "Lange nicht benutzte Spiele und Programme", what + " seit über 3 Monaten nicht gestartet (Liste unten)", "durch Deinstallieren");
+            }
+            if (sys && a.Cleanable > 50_000_000)
+                Add(a.Cleanable, Icons.Broom, "Temporäre Dateien und Caches", "Update-Reste, Temp-Ordner und Browser-Caches – gefahrlos löschbar", "mit „Aufräumen“",
+                    Ui2.Btn("Aufräumen", () => App.Main.ShowPage(Nav.Cleanup), ButtonKind.Primary));
+            if (a.OldDownloads > 20_000_000 && OnDrive(a.DownloadsDir, root))
+                Add(a.OldDownloads, Icons.Download, "Alte Downloads", a.OldDownloadsCount + " Dateien älter als 3 Monate – meist alte Installer und ZIPs", "in den Papierkorb",
+                    Ui2.Btn("Ansehen", () => Ui2.Explorer(a.DownloadsDir, false), ButtonKind.Ghost), Ui2.Btn("Wegräumen", RecycleDownloads));
+            if (sys && a.RecycleBin > 20_000_000)
+                Add(a.RecycleBin, Icons.Trash, "Papierkorb", "Gelöschte Dateien belegen weiter Platz, bis der Papierkorb geleert wird.", "sofort frei",
+                    Ui2.Btn("Ansehen", () => Ui.Open("shell:RecycleBinFolder"), ButtonKind.Ghost), Ui2.Btn("Leeren", EmptyBin));
+            if (sys && a.Hiberfil > 0 && !a.HasBattery)
+                Add(a.Hiberfil, Icons.Power, "Ruhezustand-Datei (hiberfil.sys)", "Nur nötig, wenn du den Ruhezustand nutzt – am Desktop-PC selten der Fall.", "Ruhezustand aus",
+                    Ui2.Btn("Ausschalten", HiberOff));
+            if (sys && a.WindowsOld > 0)
+                Add(a.WindowsOld, Icons.Restore, "Alte Windows-Version (Windows.old)", "Bleibt nach großen Updates 10 Tage für ein Zurücksetzen liegen. Läuft alles, kann sie weg – in den Windows-Einstellungen unter „Temporäre Dateien“.", "über Windows",
+                    Ui2.Btn("Einstellungen", () => Ui.Open("ms-settings:storagesense")));
+            if (result?.Root != null && !result.Cancelled && (OnDrive(result.Root.Path, root) || AppInfo.Fake))
+            {
+                var old = result.Big.Where(b => (DateTime.Now - b.Modified).TotalDays > 180 && !Regex.IsMatch(Path.GetFileName(b.Path), @"^(pagefile|hiberfil|swapfile)\.sys$", RegexOptions.IgnoreCase)).ToList();
+                if (old.Count > 0) Add(old.Sum(b => b.Size), Icons.Disk, "Große Dateien, seit über einem halben Jahr unverändert", old.Count + (old.Count == 1 ? " Datei" : " Dateien") + " in der Liste „Größte Dateien“ – z. B. alte Videos, Backups oder Abbilder. Auf eine externe Platte verschieben?", "prüfen");
+                long waste = result.Dups.Sum(d => d.Waste);
+                if (waste > 50_000_000) Add(waste, Icons.Folder, "Doppelte Dateien", result.Dups.Count + " Dateien liegen mehrfach auf dem Laufwerk – Liste ganz unten.", "durch Löschen der Kopien");
+            }
+            else if (result == null && !busy)
+                Add(0, Icons.Pie, "Große und doppelte Dateien finden", "Starte oben die Analyse – danach zeigt Corenook hier auch große, alte und doppelte Dateien.", null, Ui2.Btn("Analyse starten", Scan, ButtonKind.Ghost));
+            if (sys && !a.StorageSenseOn && !AppInfo.Fake || sys && AppInfo.Fake)
+                Add(0, Icons.Gear, "Speicheroptimierung einschalten", "Windows leert dann Papierkorb und Temp-Dateien regelmäßig von selbst.", null, Ui2.Btn("Einstellungen", () => Ui.Open("ms-settings:storagesense"), ButtonKind.Ghost));
+            var sorted = rows.OrderByDescending(x => x.size).ToList();
+            tips.SetRows(sorted.Select(x => x.row));
+            long total = sorted.Sum(x => x.size);
+            tips.EmptyText = "Hier gibt es gerade nichts zu holen – sauber!";
+            tips.Footer = total > 0 ? "Zusammen bis zu " + Shell.Size(total) + " – Corenook löscht nichts ohne deine Bestätigung." : null;
+
+            unused.Visible = un.Count > 0;
+            unused.SetRows(un.Take(App.View == 2 ? 30 : 12).Select(u =>
+            {
+                var r = new ListRow
+                {
+                    Icon = u.IsGame ? (Action<Graphics, RectangleF, Color>)Icons.Play : Icons.Package, Title = u.Name, Badge = u.IsGame ? u.Kind : null,
+                    Sub = u.LastUsed > DateTime.MinValue ? (u.IsGame ? "Zuletzt gespielt " : "Zuletzt gestartet ") + Ui2.Ago(u.LastUsed) : "Kein Start erkannt – installiert " + Ui2.Ago(u.Installed),
+                    Value = Shell.Size(u.Size), ValueSub = string.IsNullOrEmpty(u.Path) || u.Path.Length < 2 ? null : "Laufwerk " + u.Path.Substring(0, 2),
+                };
+                var uu = u;
+                if (!AppInfo.Fake && !string.IsNullOrEmpty(u.Path) && Directory.Exists(u.Path)) r.Right.Add(Ui2.Btn("Ordner", () => Ui2.Explorer(uu.Path, false), ButtonKind.Ghost));
+                if (u.SteamId != null) r.Right.Add(Ui2.Btn("Deinstallieren", () => { if (!AppInfo.Fake) Ui.Open("steam://uninstall/" + uu.SteamId); }));
+                else if (u.Kind == "Epic-Spiel") r.Right.Add(Ui2.Btn("In Epic öffnen", () => { if (!AppInfo.Fake) Ui.Open("com.epicgames.launcher://library"); }));
+                else if (u.App != null) r.Right.Add(Ui2.Btn("Deinstallieren", () => { App.Main.ShowPage(Nav.Programs); Ui2.PageOf<ProgramsPage>(Nav.Programs)?.PreselectUninstall(uu.Name); }));
+                return r;
+            }));
+            unused.Footer = un.Count > 0 ? "Spielstände liegen meist in der Cloud oder unter „Dokumente“ – trotzdem vor dem Deinstallieren kurz prüfen. Steam-Spiele lassen sich jederzeit kostenlos neu herunterladen." + (un.Count > unused.Rows.Count ? " Weitere " + (un.Count - unused.Rows.Count) + " Einträge in der Profi-Ansicht." : "") : null;
+            Relayout();
+        }
+
+        void EmptyBin()
+        {
+            if (TDialog.Ask(App.Main, "Papierkorb leeren?", "Alle Dateien im Papierkorb (" + Shell.Size(advice.RecycleBin) + ") werden endgültig gelöscht.", "Leeren", "Abbrechen", true) != DialogResult.OK) return;
+            if (AppInfo.Fake) SpaceAdvice.DemoBinEmpty = true; else Cleaner.EmptyRecycleBin();
+            advice.RecycleBin = AppInfo.Fake ? 0 : Cleaner.RecycleBinSize(); FillTips();
+        }
+
+        void HiberOff()
+        {
+            if (TDialog.Ask(App.Main, "Ruhezustand ausschalten?", "hiberfil.sys (" + Shell.Size(advice.Hiberfil) + ") wird entfernt. Danach gibt es keinen Ruhezustand und keinen Schnellstart mehr – Energiesparen (Standby) funktioniert weiter.\n\nRückgängig: in der Eingabeaufforderung als Administrator „powercfg /h on“.", "Ausschalten", "Abbrechen") != DialogResult.OK) return;
+            if (SpaceAdvice.HibernateOff(out var err)) { if (AppInfo.Fake) SpaceAdvice.DemoHiberOff = true; advice.Hiberfil = 0; FillTips(); }
+            else TDialog.Ask(App.Main, "Hat nicht geklappt", err, "OK", null);
+        }
+
+        async void RecycleDownloads()
+        {
+            var a = advice;
+            if (TDialog.Ask(App.Main, "Alte Downloads wegräumen?", a.OldDownloadsCount + " Dateien (" + Shell.Size(a.OldDownloads) + "), die seit über 3 Monaten unverändert im Download-Ordner liegen, kommen in den Papierkorb. Von dort kannst du sie noch zurückholen – Platz wird erst frei, wenn du den Papierkorb leerst.", "In den Papierkorb", "Abbrechen") != DialogResult.OK) return;
+            long bytes = 0; int n = await Task.Run(() => SpaceAdvice.RecycleOldDownloads(a, out bytes));
+            if (AppInfo.Fake) SpaceAdvice.DemoDownloadsDone = true;
+            a.OldDownloads = 0; a.OldDownloadsCount = 0; a.OldDownloadFiles.Clear(); a.RecycleBin += bytes;
+            FillTips();
+        }
     }
 
     /// <summary>Balken: belegt (davon der gerade gezeigte Ordner) und frei.</summary>

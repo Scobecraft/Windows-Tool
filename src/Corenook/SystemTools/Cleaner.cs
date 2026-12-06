@@ -215,12 +215,12 @@ namespace Corenook.SystemTools
         [StructLayout(LayoutKind.Sequential, Pack = 4)] struct SHQUERYRBINFO { public int cbSize; public long i64Size; public long i64NumItems; }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHEmptyRecycleBin(IntPtr hwnd, string root, int flags);
-        static long RecycleBinSize()
+        public static long RecycleBinSize()
         {
             var i = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
             return SHQueryRecycleBin(null, ref i) == 0 ? i.i64Size : 0;
         }
-        static long EmptyRecycleBin()
+        public static long EmptyRecycleBin()
         {
             long before = RecycleBinSize();
             SHEmptyRecycleBin(IntPtr.Zero, null, 0x1 | 0x2 | 0x4); // keine Rückfrage, kein Fortschritt, kein Ton
