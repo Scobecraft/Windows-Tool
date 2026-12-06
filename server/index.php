@@ -55,7 +55,7 @@ $features = [
     ['cleanup', 'Aufräumen', 'Platz schaffen, ohne Risiko.', 'Temporäre Dateien, Browser-Zwischenspeicher und Update-Reste finden und löschen. Bei jedem Bereich erklärt Corenook, was genau passiert – und fragt nach, wenn es heikel wird.',
         ['Gefahrlose Bereiche sind vorausgewählt', 'Hinweise und Warnungen bei Spiel-Shadern, Papierkorb & Co.', 'Ein Klick auf „i“ erklärt jede Option']],
     ['fans', 'Lüftersteuerung', 'Leise, wenn es geht. Kühl, wenn es muss.', 'Wähle Leise, Ausgewogen oder Leistung – oder zieh dir deine eigene Lüfterkurve. Beim Beenden oder bei einem Fehler übernimmt sofort wieder das BIOS.',
-        ['Profile für CPU-, Gehäuse- und Grafikkarten-Lüfter', 'Eigene Kurve per Maus (Profi-Ansicht)', 'Sicherheitsnetz: kurz vor der Warnschwelle immer 100 %']],
+        ['Profile für CPU-, Gehäuse- und Grafikkarten-Lüfter', 'Eigene Kurve per Maus (Ansicht „Erweitert“)', 'Sicherheitsnetz: kurz vor der Warnschwelle immer 100 %']],
     ['privacy', 'Datenschutz', 'Windows, aber leiser.', 'KI-Funktionen, Telemetrie und Werbung mit offiziellen Windows-Richtlinien abschalten. Grün heißt empfohlen und ohne Nachteile.',
         ['Copilot, Recall und Werbung abschaltbar', 'Automatischer Wiederherstellungspunkt vor jeder Änderung', '„Alles zurücksetzen“ stellt den Originalzustand her']],
     ['network', 'Netzwerk', 'Was hängt eigentlich in deinem WLAN?', 'Ein Speedtest misst deine echte Internet-Geschwindigkeit. Der Netzwerk-Scanner zeigt jedes Gerät im Heimnetz mit Name, Hersteller und Diensten.',
@@ -154,6 +154,9 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
 .verify button:hover{background:rgba(255,255,255,.16)}
 .verify a{color:#8fd3ff}
 .verify + .verify{margin-top:14px}
+.verify p + p{margin-top:8px}
+.verify .steps2{margin:10px 0 8px 20px;color:var(--muted);font-size:14.5px;display:grid;gap:4px}
+.verify.disclaimer{border-color:rgba(255,196,0,.35);background:linear-gradient(180deg,rgba(255,196,0,.07),var(--card))}
 </style>
 
 <header class="hero" id="top"><div class="wrap">
@@ -240,7 +243,7 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
     <img class="logo" src="corenook.png" alt="">
     <?php if ($has): ?>
       <h3>Corenook <?= corenook_h($cur['version']) ?></h3>
-      <div class="m">Windows 10/11 · 64 Bit · <?= $sizeMb ?> MB · <?= corenook_h(date('d.m.Y', strtotime((string)$cur['date']))) ?></div>
+      <div class="m">Windows 10/11 · x64, ARM64 und 32 Bit · <?= $sizeMb ?> MB · <?= corenook_h(date('d.m.Y', strtotime((string)$cur['date']))) ?></div>
       <a class="btn" href="?dl=1"><?= ico('down') ?> Setup herunterladen</a>
       <?php if (!empty($cur['notes'])): ?>
       <div class="new"><h4>Neu in dieser Version</h4><ul>
@@ -260,10 +263,22 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
     <p><a href="https://www.virustotal.com/gui/file/<?= corenook_h($cur['sha256']) ?>" target="_blank" rel="noopener noreferrer">Bei VirusTotal prüfen ↗</a></p>
   </div>
   <div class="verify reveal">
-    <h4>Hilfe beim Start</h4>
-    <p>Zeigt Windows „Der Computer wurde durch Windows geschützt“? Das passiert bei neuen Programmen, die Windows noch nicht oft gesehen hat. Klicke auf <b>Weitere Informationen</b> und dann auf <b>Trotzdem ausführen</b>.</p>
+    <h4>Hilfe beim Start: „Der Computer wurde durch Windows geschützt“</h4>
+    <p>Diese blaue bzw. rote Meldung von Microsoft Defender SmartScreen erscheint bei Programmen, die Windows noch nicht oft gesehen hat oder die (noch) kein kostenpflichtiges Code-Signing-Zertifikat haben. Sie bedeutet <b>nicht</b>, dass ein Virus gefunden wurde.</p>
+    <ol class="steps2">
+      <li>Klicke in der Meldung auf <b>Weitere Informationen</b> (bei neueren Windows-Versionen steht <b>Trotzdem ausführen</b> direkt da).</li>
+      <li>Prüfe, dass als App <b>Corenook-Setup-<?= corenook_h($cur['version']) ?>.exe</b> angezeigt wird.</li>
+      <li>Klicke auf <b>Trotzdem ausführen</b>.</li>
+    </ol>
+    <p>Wer sichergehen will: Prüfsumme oben vergleichen oder die Datei bei VirusTotal prüfen lassen.</p>
   </div>
   <?php endif; ?>
+  <div class="verify disclaimer reveal">
+    <h4>Haftungsausschluss</h4>
+    <p>Corenook wird kostenlos und ohne Gewähr bereitgestellt. Die Nutzung erfolgt auf eigene Verantwortung. Viele Funktionen ändern Windows-Einstellungen, Treiber, Programme oder Dateien.</p>
+    <p>Lies bei allem, wo du dir nicht sicher bist, zuerst die Erklärung in Corenook (das „i“ bzw. die Beschreibung) und lege vor Änderungen einen <b>Wiederherstellungspunkt</b> und eine Sicherung deiner wichtigen Dateien an.</p>
+    <p>Für Schäden an Hardware, Software oder Daten, für Datenverlust oder Ausfälle, die durch die Nutzung von Corenook entstehen, wird keine Haftung übernommen. Das gilt nicht bei Vorsatz oder grober Fahrlässigkeit, bei Verletzung von Leben, Körper oder Gesundheit und in anderen Fällen, in denen die Haftung gesetzlich nicht ausgeschlossen werden kann (z. B. nach dem Produkthaftungsgesetz). Mehr in den <a href="legal.php?p=nutzung">Nutzungsbedingungen</a>.</p>
+  </div>
 </div></section>
 
 <script>

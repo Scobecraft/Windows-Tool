@@ -124,7 +124,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
 function site_foot(): void
 { ?>
 <footer><div class="wrap">
-  <span>Windows 10 oder 11 · 64 Bit · kostenlos</span>
+  <span>Windows 10 oder 11 · x64, ARM64 und 32 Bit · kostenlos · Nutzung auf eigene Verantwortung</span>
   <span>© <?= date('Y') ?> Corenook</span>
   <div class="links">
     <a href="legal.php?p=impressum">Impressum</a>
