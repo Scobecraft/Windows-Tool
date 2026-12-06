@@ -67,7 +67,7 @@ namespace Corenook.UI.Pages
         {
             bool h = mode.Selected == 0, f = mode.Selected == 2; var d = Current;
             health.Visible = h && d != null; verdict.Visible = h && d != null;
-            attrs.Visible = h && d != null && App.View > 0 && d.Attrs.Count > 0;
+            attrs.Visible = h && d != null && App.Advanced && d.Attrs.Count > 0;
             bench.Visible = mode.Selected == 1; hist.Visible = mode.Selected == 1 && hist.Rows.Count > 0;
             fake.Visible = f; refresh.Visible = !f; if (diskChips != null) diskChips.Visible = !f;
             if (f && !fakeLoaded) { fakeLoaded = true; fake.Reload(); }
@@ -75,7 +75,7 @@ namespace Corenook.UI.Pages
             {
                 health.Disk = d; health.Invalidate();
                 verdict.Body = Disks.Explain(d) + (d.CrcErrors > 0 ? "\n\nHinweis: " + d.CrcErrors + " Übertragungsfehler deuten eher auf ein lockeres oder defektes SATA-Kabel hin als auf das Laufwerk selbst." : "");
-                if (App.View > 0 && (d.Health == DiskHealth.Caution || d.Health == DiskHealth.Bad)) verdict.Body += "\n\nCorenook bewertet wie CrystalDiskInfo: „Vorsicht“ heißt, das Laufwerk hat bereits defekte Bereiche ersetzt oder unsichere Stellen gefunden. Es kann noch lange laufen, sollte aber gut gesichert werden.";
+                if (App.Advanced && (d.Health == DiskHealth.Caution || d.Health == DiskHealth.Bad)) verdict.Body += "\n\nCorenook bewertet wie CrystalDiskInfo: „Vorsicht“ heißt, das Laufwerk hat bereits defekte Bereiche ersetzt oder unsichere Stellen gefunden. Es kann noch lange laufen, sollte aber gut gesichert werden.";
                 FillAttrs(d);
                 bench.Disk = d;
             }
@@ -86,11 +86,11 @@ namespace Corenook.UI.Pages
         void FillAttrs(DiskInfo d)
         {
             attrs.Subtitle = d.Nvme ? "NVMe-Gesundheitsprotokoll – so meldet die SSD ihren Zustand" : "Aktuell und Schlechtester sind Normwerte (höher = besser), unter der Grenze gilt der Wert als defekt";
-            attrs.SetRows(d.Attrs.Where(a => App.View == 2 || !d.Nvme || a.Id != 0x08 && a.Id != 0x09 && a.Id != 0x0A).Select(a => new ListRow
+            attrs.SetRows(d.Attrs.Where(a => App.Advanced || !d.Nvme || a.Id != 0x08 && a.Id != 0x09 && a.Id != 0x0A).Select(a => new ListRow
             {
                 Title = a.Name,
                 Sub = d.Nvme ? "ID " + a.Id.ToString("X2") : "ID " + a.Id.ToString("X2") + " · Aktuell " + a.Current + " · Schlechtester " + a.Worst + " · Grenze " + (a.Threshold > 0 ? a.Threshold.ToString() : "–"),
-                Value = App.View == 2 && !d.Nvme ? a.Raw.ToString("N0", AppInfo.De) + "  (0x" + a.Raw.ToString("X") + ")" : a.Raw.ToString("N0", AppInfo.De),
+                Value = App.Advanced && !d.Nvme ? a.Raw.ToString("N0", AppInfo.De) + "  (0x" + a.Raw.ToString("X") + ")" : a.Raw.ToString("N0", AppInfo.De),
                 ValueSub = "Rohwert",
                 Badge = a.Failing ? "Defekt" : a.Watch ? "Achtung" : "",
                 BadgeColor = a.Failing ? Theme.Critical : Theme.Warn,
@@ -99,7 +99,7 @@ namespace Corenook.UI.Pages
 
         void FillHist()
         {
-            var h = DiskBench.History().Take(App.View == 2 ? 12 : 5).ToList();
+            var h = DiskBench.History().Take(App.Advanced ? 12 : 5).ToList();
             string F(double v) => double.IsNaN(v) ? "–" : v >= 100 ? v.ToString("0", AppInfo.De) : v.ToString("0.0", AppInfo.De);
             hist.SetRows(h.Select(r => new ListRow
             {
@@ -118,7 +118,7 @@ namespace Corenook.UI.Pages
         {
             public DiskInfo Disk;
             public HealthCard() { Pad = 22; }
-            public int MeasureHeight(int width) => (int)S(App.View == 0 ? 210 : 262);
+            public int MeasureHeight(int width) => (int)S(!App.Advanced ? 210 : 262);
             static Color Col(DiskHealth h) => h == DiskHealth.Good ? Theme.Good : h == DiskHealth.Caution ? Theme.Warn : h == DiskHealth.Bad ? Theme.Critical : Theme.Text3;
             protected override void Draw(Graphics g)
             {
@@ -126,7 +126,7 @@ namespace Corenook.UI.Pages
                 var c = Content;
                 // Status
                 var col = Col(d.Health);
-                var sr = new RectangleF(c.X, c.Y, S(176), S(App.View == 0 ? 158 : 104));
+                var sr = new RectangleF(c.X, c.Y, S(176), S(!App.Advanced ? 158 : 104));
                 Theme.FillRound(g, sr, S(16), Theme.Alpha(col, Theme.Dark ? 46 : 30));
                 using (var p = new Pen(Theme.Alpha(col, 160), S(1.5f))) using (var path = Theme.Round(sr, S(16))) g.DrawPath(p, path);
                 var tc = Theme.Dark ? Theme.Mix(col, Color.White, 0.35f) : Theme.Mix(col, Color.Black, 0.35f);
@@ -134,8 +134,8 @@ namespace Corenook.UI.Pages
                 Theme.DrawText(g, Disks.HealthText(d.Health), Theme.Font(26, true), tc, new RectangleF(sr.X, sr.Y + S(30), sr.Width, S(38)), StringAlignment.Center);
                 if (d.LifePercent >= 0) Theme.DrawText(g, d.LifePercent + " % Lebensdauer", Theme.Font(13, true), tc, new RectangleF(sr.X, sr.Y + S(70), sr.Width, S(20)), StringAlignment.Center);
                 // Temperatur
-                var tr = new RectangleF(c.X, sr.Bottom + S(12), S(176), S(App.View == 0 ? 0 : 92));
-                if (App.View > 0)
+                var tr = new RectangleF(c.X, sr.Bottom + S(12), S(176), S(!App.Advanced ? 0 : 92));
+                if (App.Advanced)
                 {
                     var tcol = double.IsNaN(d.TempC) ? Theme.Text3 : d.TempC >= Settings.Current.DiskWarn ? Theme.Critical : d.TempC >= Settings.Current.DiskWarn - 10 ? Theme.Warn : Theme.Good;
                     Theme.FillRound(g, tr, S(16), Theme.Surface2);
@@ -155,11 +155,11 @@ namespace Corenook.UI.Pages
                     ("Einschaltvorgänge", H(d.PowerCycles)),
                     ("Geschrieben", B(d.WrittenBytes)), ("Gelesen", B(d.ReadBytes)),
                 };
-                if (App.View > 0)
+                if (App.Advanced)
                 {
                     items.Add(("Schnittstelle", string.IsNullOrEmpty(d.Bus) ? "–" : d.Bus)); items.Add(("Firmware", string.IsNullOrEmpty(d.Firmware) ? "–" : d.Firmware));
                     items.Add(("Unerwartete Abschaltungen", H(d.UnsafeShutdowns)));
-                    items.Add(("Seriennummer", string.IsNullOrEmpty(d.Serial) ? "–" : App.View == 2 ? d.Serial : Mask(d.Serial)));
+                    items.Add(("Seriennummer", string.IsNullOrEmpty(d.Serial) ? "–" : App.Advanced ? d.Serial : Mask(d.Serial)));
                 }
                 float y = c.Y + S(62), colW = w / 2, rowH = S(38);
                 for (int i = 0; i < items.Count; i++)
@@ -189,7 +189,7 @@ namespace Corenook.UI.Pages
                 go.Click += (s, e) => Run();
             }
             float GridTop => S(Pad) + HeaderHeight + S(56);
-            public int MeasureHeight(int width) => (int)(GridTop + S(36) + 4 * S(App.View == 2 ? 84 : 74) + S(96) + S(10));
+            public int MeasureHeight(int width) => (int)(GridTop + S(36) + 4 * S(App.Advanced ? 84 : 74) + S(96) + S(10));
             protected override void OnLayout(LayoutEventArgs e)
             {
                 base.OnLayout(e);
@@ -230,7 +230,7 @@ namespace Corenook.UI.Pages
             {
                 var c = Content; var r = CardRect;
                 float y = r.Y + GridTop, labelW = Math.Min(S(260), c.Width * 0.36f), gap = S(10);
-                float cellW = (c.Width - labelW - 2 * gap) / 2, rowH = S(App.View == 2 ? 84 : 74);
+                float cellW = (c.Width - labelW - 2 * gap) / 2, rowH = S(App.Advanced ? 84 : 74);
                 Theme.DrawText(g, "LESEN (MB/s)", Theme.Font(12, true), Theme.Text3, new RectangleF(c.X + labelW + gap, y, cellW, S(24)), StringAlignment.Center);
                 Theme.DrawText(g, "SCHREIBEN (MB/s)", Theme.Font(12, true), Theme.Text3, new RectangleF(c.X + labelW + 2 * gap + cellW, y, cellW, S(24)), StringAlignment.Center);
                 y += S(30);
@@ -247,9 +247,9 @@ namespace Corenook.UI.Pages
                         bool act = running && active == t && activeWrite == (w == 1);
                         Theme.FillRound(g, cr, S(12), act ? Theme.AccentSoft : Theme.Surface2);
                         double v = act ? live : res == null ? double.NaN : w == 0 ? res.ReadMBs[t] : res.WriteMBs[t];
-                        Theme.DrawText(g, F(v), Theme.Font(App.View == 0 ? 24 : 26, true), double.IsNaN(v) ? Theme.Text3 : act ? Theme.AccentText : Theme.Text,
-                            new RectangleF(cr.X, cr.Y, cr.Width - S(18), App.View == 2 ? cr.Height - S(20) : cr.Height), StringAlignment.Far);
-                        if (App.View == 2 && res != null && !act)
+                        Theme.DrawText(g, F(v), Theme.Font(!App.Advanced ? 24 : 26, true), double.IsNaN(v) ? Theme.Text3 : act ? Theme.AccentText : Theme.Text,
+                            new RectangleF(cr.X, cr.Y, cr.Width - S(18), App.Advanced ? cr.Height - S(20) : cr.Height), StringAlignment.Far);
+                        if (App.Advanced && res != null && !act)
                         {
                             double iops = w == 0 ? res.ReadIops[t] : res.WriteIops[t], lat = w == 0 ? res.ReadLatUs[t] : res.WriteLatUs[t];
                             if (iops > 0) Theme.DrawText(g, iops.ToString("N0", AppInfo.De) + " IOPS · " + lat.ToString("N0", AppInfo.De) + " µs", Theme.Font(11.5f), Theme.Text3, new RectangleF(cr.X, cr.Bottom - S(26), cr.Width - S(18), S(18)), StringAlignment.Far);

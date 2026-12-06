@@ -74,7 +74,7 @@ namespace Corenook.UI.Pages
 
         void Fill()
         {
-            var vis = cats.Where(c => App.View > 0 || !c.Advanced).ToList();
+            var vis = cats.Where(c => App.Advanced || !c.Advanced).ToList();
             foreach (var kv in groups)
             {
                 var rows = vis.Where(c => c.Group == kv.Key).OrderByDescending(c => c.Size).Select(c =>
@@ -114,7 +114,7 @@ namespace Corenook.UI.Pages
         void UpdateHead()
         {
             if (busy) return;
-            var sel = cats.Where(c => checks.TryGetValue(c.Key, out var k) && k.Checked && (App.View > 0 || !c.Advanced)).ToList();
+            var sel = cats.Where(c => checks.TryGetValue(c.Key, out var k) && k.Checked && (App.Advanced || !c.Advanced)).ToList();
             long total = sel.Sum(c => c.Size);
             long free = FreeSystem();
             if (!cleaned)
@@ -131,7 +131,7 @@ namespace Corenook.UI.Pages
         async void CleanSelected()
         {
             if (busy) return;
-            var sel = cats.Where(c => checks.TryGetValue(c.Key, out var k) && k.Checked && c.Size > 0 && (App.View > 0 || !c.Advanced)).ToList();
+            var sel = cats.Where(c => checks.TryGetValue(c.Key, out var k) && k.Checked && c.Size > 0 && (App.Advanced || !c.Advanced)).ToList();
             if (sel.Count == 0) return;
             var risky = sel.Where(c => c.Risk >= 2).ToList();
             if (risky.Count > 0 && TDialog.Ask(App.Main, "Wirklich aufräumen?", "Ausgewählt sind Bereiche, bei denen es Folgen haben kann:\n" + string.Join("\n", risky.Select(c => "• " + c.Name + (c.Key == "bin" ? " – Dateien sind endgültig weg" : c.Key == "shader" ? " – Spiele bauen den Cache neu auf und ruckeln anfangs" : c.Key == "spotify" ? " – Offline-Downloads müssen evtl. neu geladen werden" : ""))) + "\n\nFortfahren?", "Aufräumen", "Abbrechen", true) != DialogResult.OK) return;

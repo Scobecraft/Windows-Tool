@@ -12,7 +12,9 @@ namespace CorenookSetup
     /// <summary>Setup-Fenster im Corenook-Stil: große Marke, wenig Text, ein klarer Knopf.</summary>
     public class SetupForm : BorderlessForm
     {
-        enum Screen { Welcome, Options, Look, Working, Done, Error, UninstallAsk, UninstallDone }
+        enum Screen { Welcome, Options, Look, Working, Done, Error, UninstallAsk, UninstallDone, Disclaimer }
+        /// <summary>Haftungsausschluss wurde in dieser Sitzung bestätigt (Pflicht vor jeder Installation mit Oberfläche).</summary>
+        bool accepted; Screen afterAccept;
         Screen screen;
         readonly Mode mode;
         readonly bool silent;
@@ -109,6 +111,10 @@ namespace CorenookSetup
         void Show(Screen s)
         {
             screen = s;
+            // Die Design-Auswahl braucht für alle Farbschemata mehr Höhe – Fenster dabei mittig vergrößern
+            int rows = (Theme.Palettes.Length + 3) / 4;
+            int target = s == Screen.Look ? (int)S(180 + rows * 98 + 96) : (int)S(480);
+            if (ClientSize.Height != target) { int dy = target - ClientSize.Height; ClientSize = new Size(ClientSize.Width, target); Top = Math.Max(0, Top - dy / 2); }
             foreach (Control c in Controls) c.Visible = false;
             primary.Kind = ButtonKind.Primary; primary.Icon = null;
             secondary.Kind = ButtonKind.Ghost;
@@ -123,7 +129,7 @@ namespace CorenookSetup
                     primary.Text = existingVersion != null ? "Aktualisieren" : "Installieren";
                     secondary.Text = "Zurück";
                     primary.Visible = secondary.Visible = dirBox.Visible = browse.Visible = desktop.Visible = startAfter.Visible = true;
-                    driver.Visible = Installer.PayloadHasDriver && !Installer.DriverInstalled();
+                    driver.Visible = Installer.PayloadHasDriver && Installer.DriverSupported && !Installer.DriverInstalled();
                     break;
                 case Screen.Look:
                     primary.Text = "Installieren"; secondary.Text = "Zurück";
@@ -149,6 +155,11 @@ namespace CorenookSetup
                 case Screen.UninstallDone:
                     primary.Text = "Schließen";
                     primary.Visible = true;
+                    break;
+                case Screen.Disclaimer:
+                    primary.Text = "Akzeptieren und installieren"; primary.Icon = Icons.Ok;
+                    secondary.Text = "Zurück";
+                    primary.Visible = secondary.Visible = true;
                     break;
             }
             Arrange(); Invalidate();
@@ -212,6 +223,10 @@ namespace CorenookSetup
                 case Screen.UninstallDone:
                     primary.SetBounds((w - pw) / 2, (int)S(352), pw, bh);
                     break;
+                case Screen.Disclaimer:
+                    primary.SetBounds(w - pad - pw, h - (int)S(76), pw, bh);
+                    secondary.SetBounds(pad - (int)S(8), h - (int)S(70), secondary.PreferredWidth() + (int)S(8), (int)S(36));
+                    break;
             }
         }
 
@@ -224,6 +239,8 @@ namespace CorenookSetup
                 case Screen.Welcome:
                 case Screen.Options:
                     if (mode == Mode.Uninstall) { RunUninstall(); return; }
+                    if (screen == Screen.Options) opt.Dir = dirBox.Text.Trim();
+                    if (!accepted) { afterAccept = screen; Show(Screen.Disclaimer); return; }
                     if (askLook) { if (screen == Screen.Options) opt.Dir = dirBox.Text.Trim(); Show(Screen.Look); return; }
                     RunInstall(); break;
                 case Screen.Look:
@@ -237,6 +254,10 @@ namespace CorenookSetup
                     RunUninstall(); break;
                 case Screen.UninstallDone:
                     Close(); break;
+                case Screen.Disclaimer:
+                    accepted = true; Installer.Log("Haftungsausschluss akzeptiert");
+                    if (askLook) { Show(Screen.Look); return; }
+                    RunInstall(); break;
             }
         }
         void OnSecondary()
@@ -246,6 +267,7 @@ namespace CorenookSetup
                 case Screen.Welcome: Show(Screen.Options); break;
                 case Screen.Options: Show(Screen.Welcome); break;
                 case Screen.Look: Show(Screen.Welcome); break;
+                case Screen.Disclaimer: Show(afterAccept); break;
                 default: Close(); break;
             }
         }
@@ -280,7 +302,7 @@ namespace CorenookSetup
         {
             if (screen == Screen.Options) opt.Dir = dirBox.Text.Trim();
             opt.DesktopShortcut = desktop.Checked;
-            opt.InstallDriver = driver.Checked && Installer.PayloadHasDriver && !Installer.DriverInstalled();
+            opt.InstallDriver = driver.Checked && Installer.PayloadHasDriver && Installer.DriverSupported && !Installer.DriverInstalled();
             opt.StartAfter = startAfter.Checked;
             if (mode == Mode.Update) opt.InstallDriver = false;
             Show(Screen.Working);
@@ -360,6 +382,7 @@ namespace CorenookSetup
                         existingVersion != null && Installer.Compare(existingVersion, Installer.Version) < 0
                             ? "Version " + existingVersion + " ist installiert. Das Update auf " + Installer.Version + " behält alle deine Einstellungen und Langzeittests."
                             : "Temperaturen, Leistung, Laufwerke, Aufräumen, Treiber und Datenschutz – alles für deinen PC an einem Ort.");
+                    if (!accepted) Theme.DrawText(g, "Vor der Installation zeigt das Setup den Haftungsausschluss.", Theme.Font(12f), Theme.Text3, new RectangleF(S(40), S(408), w - S(80), S(20)), StringAlignment.Center);
                     var info = "Version " + Installer.Version + "  ·  " + SizeText() + "  ·  " + ShortDir(opt.Dir);
                     Theme.DrawText(g, info, Theme.Font(12.5f), Theme.Text3, new RectangleF(S(130), h - S(48), w - S(150), S(30)), StringAlignment.Far);
                     break;
@@ -390,6 +413,14 @@ namespace CorenookSetup
                 case Screen.UninstallAsk:
                     PaintHero(g, w, "Corenook entfernen?", "Corenook wird gelöscht – samt Verknüpfungen und Autostart.", small: true);
                     break;
+                case Screen.Disclaimer:
+                {
+                    Theme.DrawText(g, "Haftungsausschluss", Theme.Font(24, true), Theme.Text, new RectangleF(S(40), S(56), w - S(80), S(36)));
+                    var dr = new RectangleF(S(40), S(102), w - S(80), h - S(102) - S(96));
+                    Theme.Card(g, dr, S(16));
+                    Theme.Paragraphs(g, Installer.Disclaimer, Theme.Font(13f), Theme.Text2, RectangleF.Inflate(dr, -S(20), -S(16)));
+                    break;
+                }
                 case Screen.UninstallDone:
                     PaintHero(g, w, "Corenook wurde entfernt", removeData.Checked ? "Alle Programmdateien und deine Daten wurden gelöscht." : "Deine Langzeittests und Einstellungen bleiben erhalten, falls du Corenook wieder installierst.", ok: true);
                     break;
@@ -424,8 +455,8 @@ namespace CorenookSetup
             Theme.DrawText(g, "Wähle dein Design", Theme.Font(24, true), Theme.Text, new RectangleF(S(40), S(52), w - S(80), S(36)), StringAlignment.Center);
             Theme.DrawText(g, "Du kannst es später jederzeit in den Einstellungen ändern.", Theme.Font(13.5f), Theme.Text2, new RectangleF(S(40), S(90), w - S(80), S(24)), StringAlignment.Center);
             swatches.Clear();
-            int cols = 4; float gap = S(12), x0 = S(40), y0 = S(188);
-            float cw = (w - 2 * x0 - (cols - 1) * gap) / cols, ch = S(92);
+            int cols = 4; float gap = S(12), x0 = S(40), y0 = S(180);
+            float cw = (w - 2 * x0 - (cols - 1) * gap) / cols, ch = S(86);
             for (int i = 0; i < Theme.Palettes.Length; i++)
             {
                 var r = new RectangleF(x0 + (i % cols) * (cw + gap), y0 + (i / cols) * (ch + gap), cw, ch);

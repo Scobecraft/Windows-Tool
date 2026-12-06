@@ -363,4 +363,26 @@ namespace Corenook.UI.Pages
             }
         }
     }
+
+    /// <summary>Hinweis auf Seiten, die Windows verändern: erst lesen, Wiederherstellungspunkt anlegen, eigene Verantwortung.</summary>
+    public class SafetyNote : ActionCard
+    {
+        public SafetyNote(string what = null)
+        {
+            Heading = "Erst lesen, dann ändern"; Icon = Icons.Warning; IconColor = Theme.Warn; IconFilled = false;
+            Text2 = (what ?? "Diese Seite ändert Windows-Einstellungen.") + " Bist du dir bei etwas nicht sicher, lies zuerst die Erklärung (das „i“ bzw. die Beschreibung) und lege vorher einen Wiederherstellungspunkt an – damit lässt sich Windows jederzeit auf den vorherigen Stand zurücksetzen. Die Nutzung erfolgt auf eigene Verantwortung.";
+            var rp = AddButton("Wiederherstellungspunkt erstellen", ButtonKind.Secondary, Icons.Restore);
+            var more = AddButton("Haftungsausschluss", ButtonKind.Ghost);
+            rp.Click += async (s, e) =>
+            {
+                rp.Enabled = false; rp.Text = "Wird erstellt …"; Parent?.PerformLayout();
+                string msg = null; bool ok = AppInfo.Fake ? (msg = "Demo: Es wurde kein echter Wiederherstellungspunkt erstellt.") != null
+                    : await System.Threading.Tasks.Task.Run(() => Corenook.Privacy.Tweaks.CreateRestorePoint(out msg, "Corenook – manuell (" + DateTime.Now.ToString("dd.MM.yyyy HH:mm", AppInfo.De) + ")"));
+                rp.Text = "Wiederherstellungspunkt erstellen"; rp.Enabled = true; Parent?.PerformLayout();
+                TDialog.Ask(App.Main, ok ? "Wiederherstellungspunkt erstellt" : "Nicht möglich", msg, "OK", null);
+            };
+            more.Click += (s, e) => ShowDisclaimer();
+        }
+        public static void ShowDisclaimer() => TDialog.Ask(App.Main, "Haftungsausschluss", AppInfo.Disclaimer, "Verstanden", null);
+    }
 }

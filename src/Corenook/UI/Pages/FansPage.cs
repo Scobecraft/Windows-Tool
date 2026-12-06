@@ -31,7 +31,7 @@ namespace Corenook.UI.Pages
             curves = new HRow(cpuCard, gpuCard) { MinCellWidth = 380 };
             cpuCard.Changed += c => { Settings.Current.FanCurveCpu = c.Format(); Settings.Current.Save(); FanSetup.Apply(App.Hub, FanProfile.Custom); };
             gpuCard.Changed += c => { Settings.Current.FanCurveGpu = c.Format(); Settings.Current.Save(); FanSetup.Apply(App.Hub, FanProfile.Custom); };
-            Body.Add(head); Body.Add(none); Body.Add(curves); Body.Add(fans);
+            Body.Add(head); Body.Add(new SafetyNote("Eigene Lüfterkurven steuern die Kühlung direkt – zu niedrige Drehzahlen lassen Bauteile heiß werden.")); Body.Add(none); Body.Add(curves); Body.Add(fans);
             fans.Footer = "Sicherheit: Beim Beenden von Corenook, bei einem Fehler oder wenn keine Temperatur gelesen werden kann, übernimmt sofort wieder das BIOS. Kurz vor der Warnschwelle laufen die Lüfter immer auf 100 %.";
             App.ViewModeChanged += () => { BuildChips(); Fill(); };
             BuildChips(); Fill();
@@ -44,7 +44,7 @@ namespace Corenook.UI.Pages
             chipMap.Clear(); profiles.Items.Clear();
             foreach (FanProfile p in Enum.GetValues(typeof(FanProfile)))
             {
-                if (p == FanProfile.Custom && App.View < 2 && Current != FanProfile.Custom) continue;
+                if (p == FanProfile.Custom && !App.Advanced && Current != FanProfile.Custom) continue;
                 chipMap.Add(p); profiles.Items.Add(p == FanProfile.Auto ? "Automatisch" : FanProfiles.Name(p));
             }
             profiles.Selected = Math.Max(0, chipMap.IndexOf(Current));
@@ -74,9 +74,9 @@ namespace Corenook.UI.Pages
             bool custom = p == FanProfile.Custom;
             cpuCard.Curve = p == FanProfile.Auto ? null : custom ? FanSetup.CustomCpu : FanProfiles.Cpu(p);
             gpuCard.Curve = p == FanProfile.Auto ? null : custom ? FanSetup.CustomGpu : FanProfiles.Gpu(p);
-            cpuCard.Editable = gpuCard.Editable = custom && App.View == 2;
+            cpuCard.Editable = gpuCard.Editable = custom && App.Advanced;
             cpuCard.Reference = FanProfiles.Cpu(FanProfile.Balanced); gpuCard.Reference = FanProfiles.Gpu(FanProfile.Balanced);
-            curves.Visible = App.View > 0 || p != FanProfile.Auto;
+            curves.Visible = App.Advanced || p != FanProfile.Auto;
             FillList(); head.Refresh2(); Relayout();
         }
 

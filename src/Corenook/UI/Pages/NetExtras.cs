@@ -58,7 +58,7 @@ namespace Corenook.UI.Pages
             {
                 var row = new ListRow
                 {
-                    Icon = Icons.Globe, IconColor = s == best ? Theme.Good : (Color?)null, Title = s.Name, Sub = s.Note + (s.IsProvider || App.View < 2 ? "" : " · " + s.Primary + ", " + s.Secondary),
+                    Icon = Icons.Globe, IconColor = s == best ? Theme.Good : (Color?)null, Title = s.Name, Sub = s.Note + (s.IsProvider || !App.Advanced ? "" : " · " + s.Primary + ", " + s.Secondary),
                     Value = double.IsNaN(s.Ms) ? (s.Failed > 0 ? "keine Antwort" : "–") : s.Ms.ToString("0", AppInfo.De) + " ms",
                     Badge = s.Active ? "Aktiv" : s == best ? "Am schnellsten" : null, BadgeColor = s.Active ? Theme.Accent : Theme.Good,
                 };
@@ -165,9 +165,9 @@ namespace Corenook.UI.Pages
             }
             Kpi.Visible = valid.Count > 0 || error != null;
             if (valid.Count == 0) Kpi.Items.Add(("Startzeit", "–", error ?? "noch keine Daten", (Color?)null));
-            Chart.Data = valid.Skip(Math.Max(0, valid.Count - 15)).ToList(); Chart.Visible = valid.Count >= 2 && App.View > 0;
-            Slow.SetRows((slowItems ?? new List<BootSlow>()).Take(App.View == 2 ? 10 : 5).Select(s => new ListRow { Icon = s.Kind == "Dienst" ? (Action<Graphics, RectangleF, Color>)Icons.Gear : s.Kind == "Treiber" ? Icons.Chip : Icons.Package, Title = s.Name, Sub = s.Kind + " · " + s.Count + "× aufgefallen", Value = "+" + Sec(s.AvgMs), ValueSub = "pro Start" }));
-            Slow.Visible = slowItems != null && slowItems.Count > 0 && App.View > 0;
+            Chart.Data = valid.Skip(Math.Max(0, valid.Count - 15)).ToList(); Chart.Visible = valid.Count >= 2 && App.Advanced;
+            Slow.SetRows((slowItems ?? new List<BootSlow>()).Take(App.Advanced ? 10 : 5).Select(s => new ListRow { Icon = s.Kind == "Dienst" ? (Action<Graphics, RectangleF, Color>)Icons.Gear : s.Kind == "Treiber" ? Icons.Chip : Icons.Package, Title = s.Name, Sub = s.Kind + " · " + s.Count + "× aufgefallen", Value = "+" + Sec(s.AvgMs), ValueSub = "pro Start" }));
+            Slow.Visible = slowItems != null && slowItems.Count > 0 && App.Advanced;
             Slow.Footer = Slow.Visible ? "Programme kannst du unten im Autostart ausschalten. Dienste und Treiber lieber nicht abschalten – hier hilft oft ein Treiber-Update." : null;
             relayout();
         }

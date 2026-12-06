@@ -1,3 +1,11 @@
+## 2.3.0 (2026-12-06)
+- Neu: volle Unterstützung für ARM-Prozessoren (z. B. Snapdragon X) und 32-Bit-Windows – Corenook läuft dort nativ und nutzt die passende Sensor-Bibliothek
+- Sensoren: Laptops wie das Galaxy Book 4 zeigen jetzt Temperaturen an – fehlen Werte, liest Corenook sie über Windows (Thermalzonen, Leistungsindikatoren, SSD-Temperatur)
+- Neu: „Akku“ ist wieder ein eigener Eintrag in der Seitenleiste, mit Werten, die sich alle 10 Sekunden auffrischen
+- Ansichten: nur noch „Einfach“ (das Wichtigste und Sicherste, jetzt mit Benchmark und Speicherplatz) und „Erweitert“ (alles) – Voll und Profi werden zu Erweitert
+- Neu: Sicherheitshinweis auf Seiten, die Windows verändern, mit Knopf für einen Wiederherstellungspunkt; Haftungsausschluss im Setup, in den Einstellungen und auf der Webseite
+- Behoben: Größe des Papierkorbs wurde auf 64-Bit-Windows nicht immer richtig gelesen
+
 ## 2.2.0 (2026-12-06)
 - Neu: Optimieren – Arbeitsspeicher freigeben, DNS-Cache leeren und umkehrbare Leistungs-Einstellungen wie Höchstleistung, Spielmodus, GPU-Planung, Game DVR aus und Mausbeschleunigung aus
 - Neu: Speicherplatz zeigt Empfehlungen zum Platzfreigeben – lange nicht benutzte Spiele (Steam, Epic) und Programme, alte Downloads, Papierkorb, Ruhezustand-Datei und mehr

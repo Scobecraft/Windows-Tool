@@ -401,6 +401,7 @@ namespace Corenook.UI
             if (Inner.Top != -offset) Inner.Top = -offset;
         }
         public void ScrollTo(int y) { offset = y; Clamp(); bar.Invalidate(); }
+        public int ScrollY => offset;
         public void ScrollBy(int delta) => ScrollTo(offset + (int)(delta * 0.6f));
         protected override void OnResize(EventArgs e) { base.OnResize(e); Relayout(); }
         protected override void OnMouseWheel(MouseEventArgs e) { ScrollBy(-e.Delta); }

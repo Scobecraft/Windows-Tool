@@ -72,7 +72,7 @@ namespace Corenook.UI.Pages
         void Fill()
         {
             bool has = result?.Root != null && current != null;
-            folders.Visible = has; big.Visible = has && result.Big.Count > 0; dups.Visible = has && result.Dups.Count > 0 && App.View > 0;
+            folders.Visible = has; big.Visible = has && result.Big.Count > 0; dups.Visible = has && result.Dups.Count > 0 && App.Advanced;
             open.Visible = has && !AppInfo.Demo;
             if (!has)
             {
@@ -82,10 +82,10 @@ namespace Corenook.UI.Pages
                 head.Refresh2(); Relayout(); return;
             }
             head.Heading = (result.Cancelled ? "Abgebrochen – Teilergebnis: " : "") + Shell.Size(result.Root.Size) + " belegt" + (result.Total > 0 ? " von " + Shell.Size(result.Total) : "") + (result.Free > 0 ? " · " + Shell.Size(result.Free) + " frei" : "");
-            head.Text2 = (result.Denied > 0 && App.View == 2 ? result.Denied + " Ordner waren gesperrt und wurden übersprungen. " : "") + "Unten siehst du die größten Ordner – klicke einen an, um hineinzuschauen.";
+            head.Text2 = (result.Denied > 0 && App.Advanced ? result.Denied + " Ordner waren gesperrt und wurden übersprungen. " : "") + "Unten siehst du die größten Ordner – klicke einen an, um hineinzuschauen.";
             if (result.Total > 0) { usage.Result = result; usage.Current = current; if (head.Extra == null) head.SetExtra(usage, 40); usage.Invalidate(); }
             folders.Root = result.Root; folders.Node = current; folders.Refresh2();
-            big.SetRows(result.Big.Take(App.View == 2 ? 25 : 10).Select(b =>
+            big.SetRows(result.Big.Take(App.Advanced ? 25 : 10).Select(b =>
             {
                 var r = new ListRow { Icon = Icons.Disk, Title = Path.GetFileName(b.Path), Sub = Path.GetDirectoryName(b.Path), Value = Shell.Size(b.Size), ValueSub = "geändert " + Ui2.Ago(b.Modified) };
                 var bb = b; if (!AppInfo.Demo) r.Right.Add(Ui2.Btn("Zeigen", () => Ui2.Explorer(bb.Path), ButtonKind.Ghost));
@@ -98,10 +98,10 @@ namespace Corenook.UI.Pages
                 var r = new ListRow { Icon = Icons.Folder, Title = Path.GetFileName(d.Paths[0]) + "  ×" + d.Paths.Count, Sub = string.Join("  ·  ", d.Paths.Select(p => Path.GetDirectoryName(p))), Value = Shell.Size(d.Waste), ValueSub = "verschwendet" };
                 var dd = d;
                 if (!AppInfo.Demo) r.Right.Add(Ui2.Btn("Zeigen", () => Ui2.Explorer(dd.Paths[0]), ButtonKind.Ghost));
-                if (App.View == 2) r.Right.Add(Ui2.Btn("Kopien löschen", () => DeleteCopies(dd)));
+                if (App.Advanced) r.Right.Add(Ui2.Btn("Kopien löschen", () => DeleteCopies(dd)));
                 return r;
             }));
-            dups.Footer = result.Dups.Count > 0 ? "Insgesamt " + Shell.Size(result.Dups.Sum(d => d.Waste)) + " doppelt belegt." + (App.View == 2 ? " „Kopien löschen“ behält die erste Datei und schiebt die anderen in den Papierkorb." : " In der Profi-Ansicht lassen sich Kopien direkt löschen.") : null;
+            dups.Footer = result.Dups.Count > 0 ? "Insgesamt " + Shell.Size(result.Dups.Sum(d => d.Waste)) + " doppelt belegt." + (App.Advanced ? " „Kopien löschen“ behält die erste Datei und schiebt die anderen in den Papierkorb." : " In der Ansicht „Erweitert“ lassen sich Kopien direkt löschen.") : null;
             head.Refresh2(); Relayout();
         }
 
@@ -189,7 +189,7 @@ namespace Corenook.UI.Pages
             tips.Footer = total > 0 ? "Zusammen bis zu " + Shell.Size(total) + " – Corenook löscht nichts ohne deine Bestätigung." : null;
 
             unused.Visible = un.Count > 0;
-            unused.SetRows(un.Take(App.View == 2 ? 30 : 12).Select(u =>
+            unused.SetRows(un.Take(App.Advanced ? 30 : 12).Select(u =>
             {
                 var r = new ListRow
                 {
@@ -204,7 +204,7 @@ namespace Corenook.UI.Pages
                 else if (u.App != null) r.Right.Add(Ui2.Btn("Deinstallieren", () => { App.Main.ShowPage(Nav.Programs); Ui2.PageOf<ProgramsPage>(Nav.Programs)?.PreselectUninstall(uu.Name); }));
                 return r;
             }));
-            unused.Footer = un.Count > 0 ? "Spielstände liegen meist in der Cloud oder unter „Dokumente“ – trotzdem vor dem Deinstallieren kurz prüfen. Steam-Spiele lassen sich jederzeit kostenlos neu herunterladen." + (un.Count > unused.Rows.Count ? " Weitere " + (un.Count - unused.Rows.Count) + " Einträge in der Profi-Ansicht." : "") : null;
+            unused.Footer = un.Count > 0 ? "Spielstände liegen meist in der Cloud oder unter „Dokumente“ – trotzdem vor dem Deinstallieren kurz prüfen. Steam-Spiele lassen sich jederzeit kostenlos neu herunterladen." + (un.Count > unused.Rows.Count ? " Weitere " + (un.Count - unused.Rows.Count) + " Einträge in der Ansicht „Erweitert“." : "") : null;
             Relayout();
         }
 
@@ -282,7 +282,7 @@ namespace Corenook.UI.Pages
         }
         public void Refresh2() { back.Enabled = Node?.Parent != null; var sh = Parent; while (sh != null && !(sh is ScrollHost)) sh = sh.Parent; (sh as ScrollHost)?.Relayout(); PerformLayout(); Invalidate(); }
 
-        int Limit => App.View == 2 ? 30 : 15;
+        int Limit => App.Advanced ? 30 : 15;
         List<SpaceNode> Items => Node == null ? new List<SpaceNode>() : Node.Children.Where(c => c.Size > 0).Take(Limit).ToList();
         public int MeasureHeight(int width)
         {

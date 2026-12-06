@@ -48,8 +48,8 @@ namespace Corenook.UI.Pages
             installBtn.Click += (s, e) => Install();
             gpuBtn = gpu.AddButton("Herstellerseite öffnen", ButtonKind.Secondary, Icons.External);
             Body.Add(search); Body.Add(found); Body.Add(gpu); Body.Add(installed);
-            App.ViewModeChanged += () => { installed.Visible = App.View > 0; Relayout(); };
-            installed.Visible = App.View > 0;
+            App.ViewModeChanged += () => { installed.Visible = App.Advanced; Relayout(); };
+            installed.Visible = App.Advanced;
         }
 
         public override void OnShown()
@@ -195,7 +195,7 @@ namespace Corenook.UI.Pages
             Body.AddHeader(add); Body.AddHeader(refresh);
             boot = new BootSection(Relayout);
             Body.Add(boot.Kpi); Body.Add(boot.Chart); Body.Add(boot.Slow);
-            Body.Add(kpi); Body.Add(hint); Body.Add(list); Body.Add(removed);
+            Body.Add(kpi); Body.Add(new SafetyNote("Deaktiviere nur Einträge, die du kennst – Treiber- und Sicherheitsprogramme sollten mitstarten.")); Body.Add(hint); Body.Add(list); Body.Add(removed);
             refresh.Click += (s, e) => Load();
             add.Click += (s, e) => AddProgram();
             App.ViewModeChanged += () => Fill();
@@ -215,7 +215,7 @@ namespace Corenook.UI.Pages
             kpi.Items.Add(("AKTIV", on.ToString(), "starten mit Windows", Theme.Good));
             kpi.Items.Add(("AUSGESCHALTET", (entries.Count - on).ToString(), "bleiben gespeichert", Theme.Text3));
             kpi.Items.Add(("GESAMT", entries.Count.ToString(), "Einträge gefunden", null));
-            hint.Visible = App.View < 2;
+            hint.Visible = !App.Advanced;
             list.SetRows(entries.Select(e =>
             {
                 var tg = new Toggle("", null, e.Enabled);
@@ -228,11 +228,11 @@ namespace Corenook.UI.Pages
                 {
                     Icon = Icons.Power, IconColor = e.Enabled ? Theme.Accent : Theme.Text3, Dim = !e.Enabled,
                     Title = e.Name,
-                    Sub = App.View == 2 ? e.Command : (string.IsNullOrEmpty(e.Publisher) ? "Unbekannter Herausgeber" : e.Publisher) + " · " + e.Location,
+                    Sub = App.Advanced ? e.Command : (string.IsNullOrEmpty(e.Publisher) ? "Unbekannter Herausgeber" : e.Publisher) + " · " + e.Location,
                     Badge = e.Missing ? "Datei fehlt" : e.Name.Equals("Corenook", StringComparison.OrdinalIgnoreCase) ? "Corenook" : null,
                     BadgeColor = e.Missing ? Theme.Critical : Theme.Accent,
                 };
-                if (e.CanDelete && App.View > 0)
+                if (e.CanDelete && App.Advanced)
                 {
                     var del = new TButton("", ButtonKind.Ghost) { Icon = Icons.Trash, FontSize = 12 };
                     del.Click += (s, a) =>
@@ -282,7 +282,7 @@ namespace Corenook.UI.Pages
         public PrivacyPage() : base("Datenschutz", "KI, Telemetrie und Werbung abschalten")
         {
             Body.AddHeader(restore); Body.AddHeader(undo); Body.AddHeader(apply);
-            Body.Add(kpi); Body.Add(intro);
+            Body.Add(kpi); Body.Add(new SafetyNote("Die Schalter unten setzen Windows-Richtlinien und können Funktionen abschalten.")); Body.Add(intro);
             var safety = new ListCard("Sicherheit") { RowH = 64 };
             var rp = new Toggle("", null, Settings.Current.PrivacyRestorePoint);
             rp.CheckedChanged += v => { Settings.Current.PrivacyRestorePoint = v; Settings.Current.Save(); };
@@ -344,11 +344,11 @@ namespace Corenook.UI.Pages
             kpi.Items.Add(("AKTIV", on + " / " + vis.Count, "Einstellungen gesetzt", null));
             kpi.Items.Add(("EMPFOHLENE", recOn + " / " + rec.Count, recOn == rec.Count ? "alle aktiv" : "noch " + (rec.Count - recOn) + " offen", recOn == rec.Count ? Theme.Good : (Color?)Theme.Warn));
             kpi.Items.Add(("SYSTEM", "Windows " + (Tweaks.IsWin11 ? "11" : "10"), Native.IsAdmin() || Tweaks.Demo ? "mit Administratorrechten" : "ohne Adminrechte: nur Benutzer-Einstellungen", null));
-            intro.Visible = App.View < 2;
+            intro.Visible = !App.Advanced;
             for (int i = 0; i < cards.Count; i++)
             {
                 var cat = Tweaks.Categories[i];
-                var items = vis.Where(t => t.Category == cat && (App.View > 0 || t.Level == Level.Recommended)).ToList();
+                var items = vis.Where(t => t.Category == cat && (App.Advanced || t.Level == Level.Recommended)).ToList();
                 cards[i].Visible = items.Count > 0;
                 cards[i].Subtitle = items.Count(Tweaks.IsOn) + " von " + items.Count + " aktiv";
                 cards[i].SetRows(items.Select(t =>
@@ -599,8 +599,8 @@ namespace Corenook.UI.Pages
 
         void FillHist()
         {
-            var h = SystemTools.SpeedTest.History().Take(App.View == 2 ? 10 : 4).ToList();
-            speedHist.Visible = h.Count > 0 && App.View > 0;
+            var h = SystemTools.SpeedTest.History().Take(App.Advanced ? 10 : 4).ToList();
+            speedHist.Visible = h.Count > 0 && App.Advanced;
             speedHist.SetRows(h.Select(r => new ListRow { Title = Fmt.Date(r.Time) + " Uhr", Value = "↓ " + r.DownMbps.ToString("0", AppInfo.De) + " Mbit/s   ↑ " + r.UpMbps.ToString("0", AppInfo.De) + " Mbit/s   Ping " + r.PingMs.ToString("0", AppInfo.De) + " ms" }));
             Relayout();
         }
@@ -731,7 +731,7 @@ namespace Corenook.UI.Pages
                     Icon = d.IsGateway ? (Action<Graphics, RectangleF, Color>)Icons.Sensors : d.IsSelf ? Icons.Chip : Icons.Network,
                     IconColor = d.IsGateway ? Theme.SeriesBoard : d.IsSelf ? Theme.Accent : Theme.SeriesDisk,
                     Title = (string.IsNullOrEmpty(d.Name) ? (string.IsNullOrEmpty(d.Vendor) ? "Unbekanntes Gerät" : d.Vendor) : d.Name) + (d.IsGateway ? "  · Router" : ""),
-                    Sub = string.Join("  ·  ", new[] { d.Ip.ToString(), App.View > 0 ? d.Mac : null, d.Vendor, d.Ports.Count > 0 ? string.Join(", ", d.Ports.Select(Svc)) : null }.Where(x => !string.IsNullOrEmpty(x))),
+                    Sub = string.Join("  ·  ", new[] { d.Ip.ToString(), App.Advanced ? d.Mac : null, d.Vendor, d.Ports.Count > 0 ? string.Join(", ", d.Ports.Select(Svc)) : null }.Where(x => !string.IsNullOrEmpty(x))),
                     Value = d.IsSelf ? "" : d.PingMs >= 0 ? d.PingMs + " ms" : "antwortet nicht auf Ping", ValueSub = d.IsSelf ? "" : "Antwortzeit",
                 };
                 var ip = d.Ip.ToString();
@@ -836,7 +836,7 @@ namespace Corenook.UI.Pages
         {
             var q = search.Text.Trim();
             var vis = groups.Where(g => q.Length == 0 || (g.Source + " " + g.EventId + " " + g.Sample + " " + g.Kb?.Title).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            if (App.View == 0) vis = vis.Where(g => (g.Kb?.Severity ?? 2) >= 1).ToList();
+            if (!App.Advanced) vis = vis.Where(g => (g.Kb?.Severity ?? 2) >= 1).ToList();
             list.Visible = groups.Count > 0;
             list.EmptyText = "Keine Treffer für „" + q + "“";
             list.SetRows(vis.Take(150).Select(g => new ListRow
@@ -865,7 +865,7 @@ namespace Corenook.UI.Pages
                 foreach (var l in g.Kb.Fix.Split('\n')) sb.Append("• " + l + "\n");
             }
             else sb.Append("Diese Meldung kennt Corenook nicht. Sie stammt von „" + g.Source + "“. Einzelne Fehler von Programmen sind meist harmlos – häufen sie sich, das Programm aktualisieren oder neu installieren. Eine Websuche nach Quelle und Ereignis-ID hilft meist schnell weiter.\n");
-            if (App.View > 0 && !string.IsNullOrEmpty(g.Sample)) sb.Append("\nOriginalmeldung:\n" + (g.Sample.Length > 600 ? g.Sample.Substring(0, 600) + " …" : g.Sample));
+            if (App.Advanced && !string.IsNullOrEmpty(g.Sample)) sb.Append("\nOriginalmeldung:\n" + (g.Sample.Length > 600 ? g.Sample.Substring(0, 600) + " …" : g.Sample));
             detail.Text2 = sb.ToString().TrimEnd();
             detail.Visible = true;
             Relayout();

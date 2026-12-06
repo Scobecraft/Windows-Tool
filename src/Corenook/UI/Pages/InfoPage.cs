@@ -13,14 +13,33 @@ namespace Corenook.UI.Pages
 {
     public class InfoPage : StackPage
     {
-        readonly ChipGroup tabs = new ChipGroup("Komponenten", "Akku", "Wert & Preise", "Upgrade-Berater");
+        readonly ChipGroup tabs = new ChipGroup("Komponenten", "Wert & Preise", "Upgrade-Berater");
+        /// <summary>Eigene Seite „Akku“ in der Seitenleiste (statt Reiter in PC-Info).</summary>
+        readonly bool batteryOnly;
+        readonly System.Windows.Forms.Timer battTimer = new System.Windows.Forms.Timer { Interval = 10000 };
         Inventory inv; bool loading;
         List<Bench.CoolingResult> cooling;
         // KI-Zustand bleibt beim Tab-Wechsel erhalten
         string aiAnswer = ""; string aiQuestion = ""; List<string> models; bool aiChecked; CancellationTokenSource aiCts;
 
-        public InfoPage() : base("PC-Info", "Was in deinem PC steckt – und was es wert ist")
+        public InfoPage() : this(false) { }
+        public InfoPage(bool battery) : base(battery ? "Akku" : "PC-Info", battery ? "Zustand, Kapazität und Ladezyklen deines Akkus" : "Was in deinem PC steckt – und was es wert ist")
         {
+            batteryOnly = battery;
+            if (battery)
+            {
+                // Akku-Werte alle 10 s auffrischen, solange die Seite sichtbar ist
+                battTimer.Tick += async (s, e) =>
+                {
+                    if (!Visible || inv == null || loading) return;
+                    bool demo0 = App.Hub.IsDemo;
+                    var b = await Task.Run(() => Inventory.ReadBatteryOnly(demo0));
+                    inv.Battery = b; inv.IsLaptop = b != null; int y = Host.ScrollY; Build(); Host.ScrollTo(y);
+                };
+                VisibleChanged += (s, e) => battTimer.Enabled = Visible;
+                App.ViewModeChanged += () => { if (inv != null) Build(); };
+                return;
+            }
             Body.SetTopBar(tabs);
             tabs.SelectedChanged += i => Build();
             App.ViewModeChanged += () => { if (inv != null) Build(); };
@@ -37,6 +56,12 @@ namespace Corenook.UI.Pages
             Body.Clear(); Body.Add(new TextCard("Hardware wird gelesen …", "Corenook fragt Windows nach den verbauten Komponenten. Das dauert einen Moment."));
             Relayout();
             bool demo = App.Hub.IsDemo;
+            if (batteryOnly)
+            {
+                var b = await Task.Run(() => Inventory.ReadBatteryOnly(demo));
+                inv = new Inventory { Battery = b, IsLaptop = b != null };
+                loading = false; Build(); return;
+            }
             inv = await Task.Run(() => Inventory.Read(demo));
             try
             {
@@ -52,11 +77,11 @@ namespace Corenook.UI.Pages
         {
             if (inv == null) return;
             Body.Clear();
-            switch (tabs.Selected)
+            if (batteryOnly) BuildBattery();
+            else switch (tabs.Selected)
             {
                 case 0: BuildParts(); break;
-                case 1: BuildBattery(); break;
-                case 2: BuildValue(); break;
+                case 1: BuildValue(); break;
                 default: BuildAdvisor(); break;
             }
             Host.ScrollTo(0);
@@ -116,7 +141,7 @@ namespace Corenook.UI.Pages
         {
             readonly Part p; readonly Color col; readonly Action<Graphics, RectangleF, Color> icon;
             public PartCard(Part p, Color col, Action<Graphics, RectangleF, Color> icon) : base() { this.p = p; this.col = col; this.icon = icon; Pad = 20; }
-            List<(string k, string v)> Props => App.View == 0 ? p.Props.Take(3).ToList() : App.View == 1 ? p.Props.Take(8).ToList() : p.Props;
+            List<(string k, string v)> Props => !App.Advanced ? p.Props.Take(3).ToList() : p.Props;
             int Cols(int width) => width > S(900) ? 3 : 2;
             public int MeasureHeight(int width)
             {
@@ -159,7 +184,7 @@ namespace Corenook.UI.Pages
             var b = inv.Battery;
             if (b == null)
             {
-                Body.Add(new TextCard("Kein Akku gefunden", inv.IsLaptop ? "Windows meldet keinen Akku. Eventuell ist er ausgebaut oder der Treiber fehlt." : "Das ist ein Desktop-PC – hier gibt es keinen Akku. Auf Laptops zeigt Corenook an dieser Stelle Zustand, Ladezyklen und Kapazität."));
+                Body.Add(new TextCard("Kein Akku gefunden", "Windows meldet keinen Akku. Bei einem Desktop-PC ist das normal. Bei einem Laptop ist der Akku eventuell ausgebaut oder der Akku-Treiber fehlt (Geräte-Manager → Akkus). Auf Laptops zeigt Corenook hier Zustand, Ladezyklen und Kapazität."));
                 return;
             }
             double h = b.HealthPct;
@@ -192,9 +217,9 @@ namespace Corenook.UI.Pages
                 new ListRow { Title = "Zellchemie", Value = string.IsNullOrEmpty(b.Chemistry) ? "–" : b.Chemistry },
             };
             var lc = new ListCard("Details") { RowH = 46, ValueWidth = 320 };
-            lc.SetRows(App.View == 0 ? rows.Take(3) : rows);
+            lc.SetRows(!App.Advanced ? rows.Take(3) : rows);
             Body.Add(lc);
-            if (App.View > 0) Body.Add(new TextCard("Akku schonen", "Lithium-Akkus altern am langsamsten zwischen 20 und 80 % Ladung und bei niedrigen Temperaturen. Viele Hersteller (Lenovo Vantage, ASUS Armoury Crate, Dell Power Manager …) bieten eine Ladegrenze von 80 % an – das verlängert die Lebensdauer deutlich, wenn der Laptop meist am Netzteil hängt."));
+            if (App.Advanced) Body.Add(new TextCard("Akku schonen", "Lithium-Akkus altern am langsamsten zwischen 20 und 80 % Ladung und bei niedrigen Temperaturen. Viele Hersteller (Samsung Settings „Akku schützen“, Lenovo Vantage, ASUS Armoury Crate, Dell Power Manager …) bieten eine Ladegrenze von 80–85 % an – das verlängert die Lebensdauer deutlich, wenn der Laptop meist am Netzteil hängt."));
         }
         static string Wh(double v) => double.IsNaN(v) ? "–" : v.ToString("0.0", AppInfo.De) + " Wh";
 
@@ -235,7 +260,7 @@ namespace Corenook.UI.Pages
                     Value = (double.IsNaN(v.ThenEur) ? "?" : v.ThenEur.ToString("#,0", AppInfo.De) + " €") + "  →  " + (double.IsNaN(v.NowEur) ? "?" : v.NowEur.ToString("#,0", AppInfo.De) + " €"),
                     ValueSub = v.NowIsUser ? "heute: dein Preis" : "damals → heute (Schätzung)",
                 };
-                if (App.View > 0)
+                if (App.Advanced)
                 {
                     var q = v.Part.Name;
                     var ebay = new TButton("eBay", ButtonKind.Ghost) { FontSize = 12.5f, Icon = Icons.External }; ebay.Click += (s, e) => Ui.Open(HardwareDb.EbaySoldUrl(q));
@@ -275,7 +300,7 @@ namespace Corenook.UI.Pages
             }));
             fc.EmptyText = "Keine Engpässe gefunden – dein PC ist ausgewogen.";
             Body.Add(fc);
-            if (App.View > 0 || findings.Count == 0) { }
+            if (App.Advanced || findings.Count == 0) { }
             var sug = Advisor.Suggest(inv);
             var sc = new ListCard("Upgrade-Vorschläge", "Sortiert nach Komponente – Preise sind Richtwerte zum Marktstart") { RowH = 74, ValueWidth = 130 };
             sc.SetRows(sug.Select(s =>

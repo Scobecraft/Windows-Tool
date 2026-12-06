@@ -116,7 +116,7 @@ namespace Corenook.UI.Pages
                 {
                     Icon = u.State == "ok" ? (Action<Graphics, RectangleF, Color>)Icons.Ok : u.State == "fehler" ? Icons.Warning : Icons.Package,
                     IconColor = u.State == "ok" ? Theme.Good : u.State == "fehler" ? Theme.Critical : (Color?)null,
-                    Title = u.Name, Sub = u.State == "läuft" || u.State == "fehler" ? u.Message : App.View == 2 ? u.Id : null,
+                    Title = u.Name, Sub = u.State == "läuft" || u.State == "fehler" ? u.Message : App.Advanced ? u.Id : null,
                     Value = u.State == "ok" ? u.Available : u.Version + " → " + u.Available, ValueSub = u.State == "ok" ? (u.Message ?? "aktualisiert") : u.State == "läuft" ? "wird aktualisiert" : u.State == "wartet" ? "wartet" : null,
                 };
                 if (u.State == "" || u.State == "fehler") { var uu = u; row.Right.Add(Ui2.Btn(u.State == "fehler" ? "Erneut" : "Aktualisieren", () => UpdateOne(new List<AppUpdate> { uu }))); }
@@ -184,11 +184,11 @@ namespace Corenook.UI.Pages
             if (apps == null) return;
             var q = search.Text.Trim();
             IEnumerable<InstalledApp> list = apps.Where(a => q.Length == 0 || a.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0 || a.Publisher.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0);
-            if (App.View == 0) list = list.Where(a => !a.System);
+            if (!App.Advanced) list = list.Where(a => !a.System);
             list = sort.Selected == 1 ? list.OrderByDescending(a => a.Size) : sort.Selected == 2 ? list.OrderByDescending(a => a.Installed) : sort.Selected == 3 ? list.OrderBy(a => a.LastUsed == DateTime.MinValue ? DateTime.MaxValue : a.LastUsed) : list;
             var shown = list.ToList();
             unList.Title = shown.Count == apps.Count ? apps.Count + " Programme installiert" : shown.Count + " von " + apps.Count + " Programmen";
-            unList.Subtitle = App.View > 0 ? "Sortieren: " + sort.Items[sort.Selected] : null;
+            unList.Subtitle = App.Advanced ? "Sortieren: " + sort.Items[sort.Selected] : null;
             unList.SetRows(shown.Select(a =>
             {
                 if (!unChecks.TryGetValue(a, out var chk)) { chk = new TCheck("", false); chk.CheckedChanged += v => UpdateUnGo(); unChecks[a] = chk; }
@@ -268,7 +268,7 @@ namespace Corenook.UI.Pages
         {
             foreach (var lc in bCards)
             {
-                var cat = (string)lc.Tag; var items = Bundle.Catalog.First(c => c.cat == cat).items.Where(x => App.View == 2 || !x.Pro).ToList();
+                var cat = (string)lc.Tag; var items = Bundle.Catalog.First(c => c.cat == cat).items.Where(x => App.Advanced || !x.Pro).ToList();
                 lc.Visible = tab == 2 && items.Count > 0;
                 if (!lc.Visible) continue;
                 lc.SetRows(items.Select(it =>

@@ -28,8 +28,8 @@ namespace Corenook.UI.Pages
             chart.Window = TimeSpan.FromMinutes(10);
             chart.Data = new LiveChartData(App.Hub.Live);
             Controls.AddRange(new Control[] { cpu, gpu, board, disk, chart, load, teaser, procs });
-            App.ViewModeChanged += () => { if (App.View == 2) App.Procs.Acquire(); else if (procsAcquired) App.Procs.Release(); procsAcquired = App.View == 2; PerformLayout(); };
-            if (App.View == 2) { App.Procs.Acquire(); procsAcquired = true; }
+            App.ViewModeChanged += () => { if (App.Advanced) App.Procs.Acquire(); else if (procsAcquired) App.Procs.Release(); procsAcquired = App.Advanced; PerformLayout(); };
+            if (App.Advanced) { App.Procs.Acquire(); procsAcquired = true; }
             cpu.OnUnavailableClick = () => App.Main.ShowSettings();
             board.OnUnavailableClick = () => App.Main.ShowSettings();
         }
@@ -40,9 +40,9 @@ namespace Corenook.UI.Pages
             base.OnLayout(e);
             int pad = (int)S(20), gap = (int)S(12);
             int w = Width - 2 * pad, h = Height - 2 * pad;
-            board.Visible = disk.Visible = chart.Visible = App.View > 0;
-            procs.Visible = App.View == 2;
-            if (App.View == 0)
+            board.Visible = disk.Visible = chart.Visible = App.Advanced;
+            procs.Visible = App.Advanced;
+            if (!App.Advanced)
             {
                 // Einfach: zwei große Anzeigen, Auslastung und Langzeittest
                 int gh = Math.Max((int)S(300), (int)(h * 0.6f));
@@ -60,9 +60,9 @@ namespace Corenook.UI.Pages
             int rw = Math.Max((int)S(300), (int)(w * 0.3f));
             chart.SetBounds(pad, y2, w - rw - gap, h2);
             int lh = Math.Min((int)S(204), (int)(h2 * 0.55f));
-            if (App.View == 2)
+            if (App.Advanced)
             {
-                // Profi: Auslastung + Live-Prozesse statt Langzeit-Teaser
+                // Erweitert: Auslastung + Live-Prozesse statt Langzeit-Teaser
                 chart.SetBounds(pad, y2, w - rw - gap, h2);
                 load.SetBounds(pad + w - rw, y2, rw, lh);
                 procs.SetBounds(pad + w - rw, y2 + lh + gap, rw, h2 - lh - gap);
@@ -83,11 +83,11 @@ namespace Corenook.UI.Pages
                 g.Min = hub.SessionMin[(int)m]; g.Max = hub.SessionMax[(int)m];
                 g.SetValue(c[(int)m]);
             }
-            G(cpu, Metric.CpuTemp, hub.CpuName); G(gpu, Metric.GpuTemp, hub.GpuName); G(board, Metric.BoardTemp, hub.BoardName); G(disk, Metric.DiskTemp, hub.DiskName);
+            G(cpu, Metric.CpuTemp, hub.CpuName + (hub.CpuTempApprox && !string.IsNullOrEmpty(hub.CpuName) ? " · Windows-Messwert" : "")); G(gpu, Metric.GpuTemp, hub.GpuName); G(board, Metric.BoardTemp, hub.BoardName); G(disk, Metric.DiskTemp, hub.DiskName);
             cpu.Extra1 = Fmt.Metric(Metric.CpuLoad, c[(int)Metric.CpuLoad]);
             gpu.Extra1 = Fmt.Metric(Metric.GpuLoad, c[(int)Metric.GpuLoad]);
             board.Extra1 = Fmt.Metric(Metric.Fan, c[(int)Metric.Fan]).Replace(" U/min", "");
-            bool needDriver = !hub.IsDemo && hub.HasData && !PawnIO.IsInstalledCached;
+            bool needDriver = !hub.IsDemo && hub.HasData && PawnIO.Supported && !PawnIO.IsInstalledCached && float.IsNaN(c[(int)Metric.CpuTemp]);
             cpu.Unavailable = needDriver ? "Treiber fehlt – hier einrichten" : "Nicht verfügbar";
             board.Unavailable = needDriver ? "Treiber fehlt – hier einrichten" : "Nicht verfügbar";
             cpu.OnUnavailableClick = needDriver ? () => App.Main.ShowSettings() : (Action)null;
@@ -98,7 +98,7 @@ namespace Corenook.UI.Pages
             load.Rows.Add(("Grafikkarte", Metric.GpuLoad, c[(int)Metric.GpuLoad], float.IsNaN(c[(int)Metric.GpuPower]) ? "" : Fmt.Metric(Metric.GpuPower, c[(int)Metric.GpuPower])));
             load.Rows.Add(("Arbeitsspeicher", Metric.RamLoad, c[(int)Metric.RamLoad], ""));
             load.Invalidate(); chart.Invalidate(); teaser.UpdateState();
-            if (App.View == 2)
+            if (App.Advanced)
             {
                 var ps = App.Procs.Latest;
                 int n = Math.Max(1, (int)((procs.Height - S(80)) / S(40)));
@@ -195,7 +195,7 @@ namespace Corenook.UI.Pages
             protected override bool HandlesWheel => true;
             public SensorList() { Pad = 8; }
             static int Order(HwKind k) => k switch { HwKind.Cpu => 0, HwKind.Gpu => 1, HwKind.Board => 2, HwKind.Memory => 3, HwKind.Storage => 4, _ => 5 };
-            bool Pass(SensorReading r) => !(App.View < 2 && r.Kind == SKind.Voltage) && Filter switch
+            bool Pass(SensorReading r) => !(!App.Advanced && r.Kind == SKind.Voltage) && Filter switch
             {
                 1 => r.Kind == SKind.Temperature, 2 => r.Kind == SKind.Load, 3 => r.Kind == SKind.Clock, 4 => r.Kind == SKind.Fan, 5 => r.Kind == SKind.Power,
                 _ => true
@@ -375,20 +375,24 @@ namespace Corenook.UI.Pages
             protected override void OnLayout(LayoutEventArgs e)
             {
                 base.OnLayout(e);
-                install.Visible = !PawnIO.IsInstalledCached && System.IO.File.Exists(PawnIO.SetupPath);
+                install.Visible = PawnIO.Supported && !PawnIO.IsInstalledCached && System.IO.File.Exists(PawnIO.SetupPath);
                 int w = install.PreferredWidth();
                 install.SetBounds(Width - w, (Height - (int)S(38)) / 2, w, (int)S(38));
             }
             protected override void Draw(Graphics g)
             {
-                bool ok = PawnIO.IsInstalledCached;
+                bool ok = PawnIO.IsInstalledCached || !PawnIO.Supported;
                 var ir = new RectangleF(0, (Height - S(40)) / 2, S(40), S(40));
                 Theme.FillRound(g, ir, S(12), ok ? Theme.Alpha(Theme.Good, 30) : Theme.Alpha(Theme.Warn, 45));
                 if (ok) Icons.Check(g, RectangleF.Inflate(ir, -S(8), -S(8)), Theme.Mix(Theme.Good, Color.Black, 0.2f));
                 else Icons.Warning(g, RectangleF.Inflate(ir, -S(9), -S(9)), Theme.Mix(Theme.Warn, Color.Black, 0.45f));
                 float x = S(54);
-                Theme.DrawText(g, ok ? "CPU-Sensortreiber ist installiert" : "CPU-Sensortreiber fehlt", Theme.Font(14, true), Theme.Text, new RectangleF(x, Height / 2 - S(21), Width - x - S(200), S(20)), StringAlignment.Near, StringAlignment.Far);
-                Theme.DrawText(g, ok ? "PawnIO – signierter Treiber für Prozessor- und Mainboard-Sensoren" : "Ohne PawnIO zeigt Corenook nur Grafikkarte und SSD an.", Theme.Font(12.5f), Theme.Text2, new RectangleF(x, Height / 2 + S(1), Width - x - S(200), S(20)), StringAlignment.Near, StringAlignment.Near);
+                string t1 = !PawnIO.Supported ? (Platform.IsArm ? "ARM-Prozessor: Sensoren kommen von Windows" : "32-Bit-Windows: Sensoren kommen von Windows")
+                          : ok ? "CPU-Sensortreiber ist installiert" : "CPU-Sensortreiber fehlt";
+                string t2 = !PawnIO.Supported ? "Kein Treiber nötig – Temperaturen über die Windows-Thermalzonen (Näherungswerte)"
+                          : ok ? "PawnIO – signierter Treiber für Prozessor- und Mainboard-Sensoren" : "Ohne PawnIO nutzt Corenook für den Prozessor nur Windows-Näherungswerte.";
+                Theme.DrawText(g, t1, Theme.Font(14, true), Theme.Text, new RectangleF(x, Height / 2 - S(21), Width - x - S(200), S(20)), StringAlignment.Near, StringAlignment.Far);
+                Theme.DrawText(g, t2, Theme.Font(12.5f), Theme.Text2, new RectangleF(x, Height / 2 + S(1), Width - x - S(200), S(20)), StringAlignment.Near, StringAlignment.Near);
             }
         }
 
@@ -427,14 +431,14 @@ namespace Corenook.UI.Pages
                 var theme = new ChipGroup("Dunkel", "Hell") { Selected = Theme.Dark ? 0 : 1 };
                 theme.SelectedChanged += i => App.SetDark(i == 0);
                 Theme.Changed += () => theme.Selected = Theme.Dark ? 0 : 1;
-                var view = new ChipGroup("Einfach", "Voll", "Profi") { Selected = App.View };
+                var view = new ChipGroup("Einfach", "Erweitert") { Selected = App.View };
                 view.SelectedChanged += i => App.SetView(i);
                 App.ViewModeChanged += () => view.Selected = App.View;
                 look.Add(new Row("Modus", "Dunkel ist Standard – Hell für helle Räume", theme, (int)S(200)));
                 var pal = new ThemePicker(); pal.Picked += i => App.SetPalette(i, Settings.Current.AccentColor);
                 var acc = new AccentPicker(); acc.Picked += i => App.SetPalette(Theme.PaletteIndex, i);
                 look.Add(pal); look.Add(acc);
-                look.Add(new Row("Ansicht", "Einfach: nur das Wichtigste · Voll: alles · Profi: mit Rohdaten und Statistik", view, (int)S(260)));
+                look.Add(new Row("Ansicht", "Einfach: das Wichtigste und Sicherste · Erweitert: alle Funktionen, Rohdaten und Statistik", view, (int)S(260)));
                 var animT = new Toggle("Animationen", "Weiche Übergänge beim Seitenwechsel, bei Schaltern und Knöpfen", s.Animations);
                 animT.CheckedChanged += v => { s.Animations = v; Anim.Enabled = v; s.Save(); };
                 look.Add(animT);
@@ -503,8 +507,10 @@ namespace Corenook.UI.Pages
                 logBtn.Click += (o, e) => Paths.Open(Paths.LogFile);
                 var introBtn = new TButton("Einführung", ButtonKind.Secondary) { FontSize = 13 };
                 introBtn.Click += (o, e) => { App.Main.ShowPage(Nav.Overview); App.Main.ShowIntro(); };
-                about.Add(new Row("Version " + AppInfo.Version, "Sensoren über LibreHardwareMonitor · Alle Daten bleiben auf diesem PC", null, 0));
-                var btnRow = new ButtonRow(dataBtn, logBtn, introBtn);
+                var discBtn = new TButton("Haftungsausschluss", ButtonKind.Secondary) { FontSize = 13 };
+                discBtn.Click += (o, e) => SafetyNote.ShowDisclaimer();
+                about.Add(new Row("Version " + AppInfo.Version, "Sensoren über LibreHardwareMonitor und Windows · " + Platform.Describe() + " · Alle Daten bleiben auf diesem PC", null, 0));
+                var btnRow = new ButtonRow(dataBtn, logBtn, introBtn, discBtn);
                 about.Add(btnRow);
 
                 Controls.AddRange(new Control[] { look, general, display, overlay, warn, sensors, updates, about });
@@ -562,6 +568,7 @@ namespace Corenook.UI.Pages
             ("Ein Klick: PC-Check", "Der PC-Check prüft in einer Minute Temperaturen, Laufwerke, Speicherplatz, Sicherheit und Updates und sagt dir, was zu tun ist. Dazu: Programme aktualisieren, Reparatur-Assistent und Hardware-Tests.", Icons.Stethoscope),
             ("Langzeittest im Hintergrund", "Starte einen Test und nutze deinen PC ganz normal weiter. Corenook zeichnet alles auf und zeigt dir danach Diagramme, Spitzenwerte und eine klare Bewertung.", Icons.Chart),
             ("Leise und privat", "Corenook wartet im Infobereich der Taskleiste und warnt dich, wenn etwas zu heiß wird. Alle Messwerte bleiben auf deinem PC – kein Konto, keine Cloud.", Icons.Shield),
+            ("Sicher ändern", "Lies bei Einstellungen, bei denen du dir nicht sicher bist, zuerst die Erklärung und lege vorher einen Wiederherstellungspunkt an. Fast alles lässt sich in Corenook wieder zurücksetzen. Die Nutzung erfolgt auf eigene Verantwortung – Details unter Einstellungen → Haftungsausschluss.", Icons.Warning),
         };
         public IntroOverlay()
         {

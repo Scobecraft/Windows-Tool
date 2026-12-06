@@ -179,7 +179,7 @@ namespace Corenook.UI.Pages
             shares.SetBounds(x, y, hw, (int)S(290));
             histo.SetBounds(x + hw + gap, y, w - hw - gap, (int)S(290));
             y += (int)S(290) + gap;
-            if (view == 2) Put(stats, stats.MeasureHeight(w));
+            if (view == 1) Put(stats, stats.MeasureHeight(w));
             return y + pad;
         }
 

@@ -11,7 +11,7 @@ using Corenook.UI.Pages;
 
 namespace Corenook.UI
 {
-    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools, Optimize }
+    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools, Optimize, Battery }
 
     public static class App
     {
@@ -22,11 +22,12 @@ namespace Corenook.UI
         public static AnomalyDetector Detector = new AnomalyDetector();
         public static Corenook.Bench.BenchmarkRunner Bench;
         public static event Action ViewModeChanged;
-        /// <summary>0 = Einfach, 1 = Voll, 2 = Profi</summary>
+        /// <summary>0 = Einfach (das Wichtigste und Sicherste), 1 = Erweitert (alles)</summary>
         public static int View => Settings.Current.ViewMode;
+        public static bool Advanced => Settings.Current.ViewMode >= 1;
         public static void SetView(int v)
         {
-            v = Math.Max(0, Math.Min(2, v));
+            v = Math.Max(0, Math.Min(1, v));
             if (Settings.Current.ViewMode == v) return;
             Settings.Current.ViewMode = v; Settings.Current.Save();
             ViewModeChanged?.Invoke();
@@ -110,6 +111,7 @@ namespace Corenook.UI
             factories[Nav.Tests] = () => new TestsPage();
             factories[Nav.Tools] = () => new ToolsPage();
             factories[Nav.Optimize] = () => new OptimizePage();
+            factories[Nav.Battery] = () => new InfoPage(true);
             Get(Nav.Overview); Get(Nav.LongTest); Get(Nav.History);
             ShowPage(Nav.Overview);
 
@@ -593,18 +595,18 @@ namespace Corenook.UI
     public class SideBar : TControl
     {
         readonly MainForm form;
-        // Einträge mit Gruppe und kleinster Ansicht (0 = Einfach, 1 = Voll, 2 = Profi)
+        // Einträge mit Gruppe und kleinster Ansicht (0 = Einfach, 1 = nur Erweitert)
         static readonly (Nav nav, string name, Action<Graphics, RectangleF, Color> icon, string group, int view)[] Items =
         {
             (Nav.Overview, "Übersicht", Icons.Thermo, "Überwachen", 0),
             (Nav.Sensors, "Sensoren", Icons.Sensors, "Überwachen", 1),
             (Nav.Fans, "Lüfter", Icons.Fan, "Überwachen", 1),
             (Nav.LongTest, "Langzeittest", Icons.Clock, "Überwachen", 0),
-            (Nav.Benchmark, "Benchmark", Icons.Speed, "Überwachen", 1),
+            (Nav.Benchmark, "Benchmark", Icons.Speed, "Überwachen", 0),
             (Nav.History, "Verlauf", Icons.Chart, "Überwachen", 1),
             (Nav.Check, "PC-Check", Icons.Stethoscope, "Pflege", 0),
             (Nav.Cleanup, "Aufräumen", Icons.Broom, "Pflege", 0),
-            (Nav.Space, "Speicherplatz", Icons.Pie, "Pflege", 1),
+            (Nav.Space, "Speicherplatz", Icons.Pie, "Pflege", 0),
             (Nav.Programs, "Programme", Icons.Package, "Pflege", 0),
             (Nav.Drivers, "Treiber", Icons.Download, "Pflege", 0),
             (Nav.Autostart, "Autostart", Icons.Power, "Pflege", 1),
@@ -614,6 +616,7 @@ namespace Corenook.UI
             (Nav.Repair, "Reparatur", Icons.Restore, "Schutz & Reparatur", 1),
             (Nav.Logs, "Fehlerprotokoll", Icons.Warning, "Schutz & Reparatur", 1),
             (Nav.Info, "PC-Info", Icons.Chip, "System", 0),
+            (Nav.Battery, "Akku", Icons.Battery, "System", 0),
             (Nav.Disks, "Laufwerke", Icons.Disk, "System", 0),
             (Nav.Network, "Netzwerk", Icons.Network, "System", 1),
             (Nav.Tests, "Hardware-Tests", Icons.Monitor, "System", 1),
@@ -642,7 +645,7 @@ namespace Corenook.UI
             selY = new Tween(this, 0, 15); selH = new Tween(this, 0, 15); hoverA = new Tween(this, 0, 20); viewT = new Tween(this, 0, 16);
         }
         public override Color SurfaceColor => Theme.Bg;
-        static readonly string[] ViewNames = { "Einfach", "Voll", "Profi" };
+        static readonly string[] ViewNames = { "Einfach", "Erweitert" };
 
         protected override void Draw(Graphics g)
         {
@@ -742,9 +745,9 @@ namespace Corenook.UI
             Theme.DrawText(g, "ANSICHT", Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), vy - S(26), w, S(22)));
             var vr = new RectangleF(x, vy, w, vh);
             Theme.FillRound(g, vr, S(11), Theme.Surface3);
-            float cw = (w - S(8)) / 3;
+            float cw = (w - S(8)) / ViewNames.Length;
             if (shownView != App.View) { if (shownView < 0) viewT.Set(App.View); else viewT.To(App.View); shownView = App.View; }
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < ViewNames.Length; i++)
             {
                 var cr = new RectangleF(vr.X + S(4) + i * cw, vr.Y + S(4), cw, vh - S(8));
                 viewRects.Add(cr);
@@ -753,7 +756,7 @@ namespace Corenook.UI
             var vind = new RectangleF(vr.X + S(4) + viewT.Value * cw, vr.Y + S(4), cw, vh - S(8));
             Theme.FillRound(g, new RectangleF(vind.X, vind.Y + S(1), vind.Width, vind.Height), S(8), Theme.Alpha(Theme.ShadowTint, Theme.Dark ? 40 : 14));
             Theme.FillRound(g, vind, S(8), Theme.Surface);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < ViewNames.Length; i++)
             {
                 float near = Math.Max(0, 1 - Math.Abs(i - viewT.Value));
                 Theme.DrawText(g, ViewNames[i], Theme.Font(12.5f, true), Theme.Mix(Theme.Text2, Theme.AccentText, near), viewRects[i], StringAlignment.Center);

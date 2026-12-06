@@ -25,7 +25,7 @@ namespace Corenook.UI.Pages
         public RepairPage() : base("Reparatur", "Windows-Probleme mit Bordmitteln beheben – verständlich erklärt")
         {
             head.Text2 = "Wenn Windows spinnt, helfen oft diese Werkzeuge von Microsoft. Am besten der Reihe nach: erst Systemdateien prüfen, dann Windows-Abbild reparieren. " + (Native.IsAdmin() || AppInfo.Fake ? "" : "Achtung: Corenook läuft ohne Administratorrechte – die meisten Reparaturen brauchen sie.");
-            Body.Add(head); Body.Add(log); Body.Add(steps);
+            Body.Add(head); Body.Add(new SafetyNote("Die Reparaturen greifen tief in Windows ein und können lange dauern.")); Body.Add(log); Body.Add(steps);
             rpHead.Text2 = "Ein Wiederherstellungspunkt sichert Systemdateien, Treiber und Registry. Geht nach einer Änderung etwas schief, setzt du Windows damit auf diesen Stand zurück – deine eigenen Dateien bleiben unberührt.";
             var create = rpHead.AddButton("Jetzt erstellen", ButtonKind.Primary, Icons.Plus);
             var open = rpHead.AddButton("Systemwiederherstellung öffnen", ButtonKind.Secondary, Icons.External);
@@ -49,7 +49,7 @@ namespace Corenook.UI.Pages
 
         void FillSteps()
         {
-            var list = Repair.Steps.Where(s => !s.Pro || App.View == 2).ToList();
+            var list = Repair.Steps.Where(s => !s.Pro || App.Advanced).ToList();
             steps.SetRows(list.Select(st =>
             {
                 results.TryGetValue(st.Key, out var res); resultOk.TryGetValue(st.Key, out var ok);
@@ -91,7 +91,7 @@ namespace Corenook.UI.Pages
             rpList.SetRows(pts.Select(p =>
             {
                 var row = new ListRow { Icon = Icons.Restore, Title = p.Description, Sub = RestorePoints.TypeName(p.Type), Value = p.Created.ToString("dd.MM.yyyy", AppInfo.De), ValueSub = p.Created.ToString("HH:mm", AppInfo.De) + " Uhr · " + Ui2.Ago(p.Created) };
-                if (App.View > 0)
+                if (App.Advanced)
                 {
                     var pp = p;
                     row.Right.Add(Ui2.Btn("Löschen", () =>

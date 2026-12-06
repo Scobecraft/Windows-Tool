@@ -33,7 +33,7 @@ namespace Corenook.UI.Pages
         public OptimizePage() : base("Optimieren", "Mehr Tempo für Windows und Spiele – alles mit einem Klick umkehrbar")
         {
             Body.AddHeader(undo); Body.AddHeader(apply);
-            Body.Add(kpi); Body.Add(actions); Body.Add(intro);
+            Body.Add(kpi); Body.Add(new SafetyNote("Die Schalter unten ändern Windows-Einstellungen für mehr Leistung.")); Body.Add(actions); Body.Add(intro);
             foreach (var g in Optimizer.Groups) { var c = new ListCard(g) { RowH = 64 }; cards.Add(c); Body.Add(c); }
             apply.Click += async (s, e) =>
             {
@@ -87,7 +87,7 @@ namespace Corenook.UI.Pages
             cl.Right.Add(Ui2.Btn("Öffnen", () => App.Main.ShowPage(Nav.Space), ButtonKind.Ghost)); rows.Add(cl);
             var dr = new ListRow { Icon = Icons.Download, Title = "Treiber aktualisieren", Sub = "Neue Grafiktreiber bringen oft mehr Bilder pro Sekunde in aktuellen Spielen." };
             dr.Right.Add(Ui2.Btn("Öffnen", () => App.Main.ShowPage(Nav.Drivers), ButtonKind.Ghost)); rows.Add(dr);
-            if (App.View > 0)
+            if (App.Advanced)
             {
                 var df = new ListRow { Icon = Icons.Disk, Title = "Laufwerke optimieren", Sub = "SSDs bekommen ein TRIM, Festplatten werden defragmentiert. Windows macht das sonst wöchentlich selbst." };
                 df.Right.Add(Ui2.Btn("Öffnen", () => { if (!AppInfo.Fake) Ui.Open("dfrgui.exe"); }, ButtonKind.Ghost)); rows.Add(df);
@@ -122,12 +122,12 @@ namespace Corenook.UI.Pages
             kpi.Items.Add(("ENERGIEPLAN", Optimizer.PowerPlanName(), HasBattery ? "Laptop – im Akkubetrieb lieber sparsam" : "Desktop-PC", null));
             kpi.Items.Add(("EMPFOHLENE", recOn + " / " + rec.Count, recOn == rec.Count ? "alle aktiv" : "noch " + (rec.Count - recOn) + " offen", recOn == rec.Count ? Theme.Good : (Color?)Theme.Warn));
             kpi.Items.Add(("ARBEITSSPEICHER", total > 0 ? (int)Math.Round(100 - avail * 100.0 / total) + " % belegt" : "–", total > 0 ? Shell.Size(avail) + " frei" : "", null));
-            intro.Visible = App.View < 2;
+            intro.Visible = !App.Advanced;
             FillActions();
             for (int i = 0; i < cards.Count; i++)
             {
                 var g = Optimizer.Groups[i];
-                var items = vis.Where(o => o.Group == g && (App.View > 0 || o.Level == Level.Recommended)).ToList();
+                var items = vis.Where(o => o.Group == g && (App.Advanced || o.Level == Level.Recommended)).ToList();
                 cards[i].Visible = items.Count > 0;
                 cards[i].Subtitle = items.Count(o => state[o]) + " von " + items.Count + " aktiv";
                 cards[i].SetRows(items.Select(o =>
@@ -141,7 +141,7 @@ namespace Corenook.UI.Pages
                         if (!ok) TDialog.Ask(App.Main, "Nicht möglich", "Die Einstellung konnte nicht geändert werden. Corenook braucht dafür Administratorrechte.", "OK", null);
                         Fill();
                     };
-                    var row = new ListRow { Title = o.Title, Sub = o.Desc + (o.Restart && App.View > 0 ? " (nach Neustart)" : ""), Badge = LevelName(o.Level), BadgeColor = LevelColor(o.Level) };
+                    var row = new ListRow { Title = o.Title, Sub = o.Desc + (o.Restart && App.Advanced ? " (nach Neustart)" : ""), Badge = LevelName(o.Level), BadgeColor = LevelColor(o.Level) };
                     if (o.Info != null) row.Info = () => TDialog.Ask(App.Main, o.Title, o.Info, "Verstanden", null);
                     row.Right.Add(tg);
                     return row;

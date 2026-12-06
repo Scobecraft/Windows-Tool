@@ -111,7 +111,7 @@ namespace Corenook.UI.Pages
             if (pFilter.Selected == 2) list = list.Where(p => p.Trust == ProcTrust.Suspicious || p.Trust == ProcTrust.Unsigned);
             if (q != "") list = list.Where(p => p.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || (p.Title ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || (p.Path ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
             var all = list.OrderBy(p => p.Trust == ProcTrust.Suspicious ? 0 : 1).ThenByDescending(p => p.Memory).ToList();
-            int max = App.View == 2 ? 120 : 60;
+            int max = App.Advanced ? 120 : 60;
             pList.SetRows(all.Take(max).Select(p =>
             {
                 var row = new ListRow
@@ -125,7 +125,7 @@ namespace Corenook.UI.Pages
                 };
                 var pp = p;
                 row.Info = () => TDialog.Ask(App.Main, p.Title, (p.Explain ?? "") + "\n\nDatei: " + (p.Path ?? "nicht lesbar (geschützter Prozess)") + (p.Publisher != null ? "\nHerausgeber: " + p.Publisher : "") + "\nProzess-IDs: " + string.Join(", ", p.Pids.Take(12)) + (p.Pids.Count > 12 ? " …" : ""), "OK", null);
-                if (p.Path != null && App.View > 0) row.Right.Add(Ui2.Btn("Ordner", () => Ui2.Explorer(pp.Path)));
+                if (p.Path != null && App.Advanced) row.Right.Add(Ui2.Btn("Ordner", () => Ui2.Explorer(pp.Path)));
                 if (!p.System && !p.Name.Equals("Corenook", StringComparison.OrdinalIgnoreCase))
                     row.Right.Add(Ui2.Btn("Beenden", () => KillGroup(pp), ButtonKind.Secondary));
                 return row;

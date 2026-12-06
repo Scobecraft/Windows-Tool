@@ -92,7 +92,7 @@ namespace Corenook.UI.Pages
         void Fill()
         {
             List<Finding> list; lock (found) list = found.ToList();
-            var issues = list.Where(f => f.Level == Level.Bad || f.Level == Level.Warn || f.Level == Level.Info && App.View > 0).OrderBy(f => f.Level == Level.Bad ? 0 : f.Level == Level.Warn ? 1 : 2).ToList();
+            var issues = list.Where(f => f.Level == Level.Bad || f.Level == Level.Warn || f.Level == Level.Info && App.Advanced).OrderBy(f => f.Level == Level.Bad ? 0 : f.Level == Level.Warn ? 1 : 2).ToList();
             todo.SetRows(issues.Select(f =>
             {
                 var row = new ListRow { Icon = f.Icon ?? Ui2.LevelIcon(f.Level), IconColor = Ui2.LevelColor(f.Level), Title = f.Title, Sub = f.Detail, Badge = f.Area, BadgeColor = Theme.Text3 };
@@ -105,9 +105,9 @@ namespace Corenook.UI.Pages
                 return row;
             }));
             todo.Visible = issues.Count > 0;
-            var ok = list.Where(f => f.Level == Level.Good || f.Level == Level.Unknown || f.Level == Level.Info && App.View == 0).ToList();
-            okList.SetRows(ok.Select(f => new ListRow { Icon = f.Level == Level.Good ? (Action<Graphics, RectangleF, Color>)Icons.Ok : Icons.Info, IconColor = Ui2.LevelColor(f.Level), Title = f.Title, Value = f.Area, Dim = f.Level == Level.Unknown, Sub = App.View > 0 ? f.Detail : null }));
-            okList.RowH = App.View > 0 ? 62 : 50;
+            var ok = list.Where(f => f.Level == Level.Good || f.Level == Level.Unknown || f.Level == Level.Info && !App.Advanced).ToList();
+            okList.SetRows(ok.Select(f => new ListRow { Icon = f.Level == Level.Good ? (Action<Graphics, RectangleF, Color>)Icons.Ok : Icons.Info, IconColor = Ui2.LevelColor(f.Level), Title = f.Title, Value = f.Area, Dim = f.Level == Level.Unknown, Sub = App.Advanced ? f.Detail : null }));
+            okList.RowH = App.Advanced ? 62 : 50;
             okList.Visible = ok.Count > 0;
             Relayout();
         }
@@ -238,7 +238,7 @@ namespace Corenook.UI.Pages
         void Fill()
         {
             var all = items.ToList(); if (wu != null) all.Add(wu);
-            if (App.View == 0) all = all.Where(i => i.Key != "rdp" && i.Key != "tpm" || i.Level >= Level.Warn).ToList();
+            if (!App.Advanced) all = all.Where(i => i.Key != "rdp" && i.Key != "tpm" || i.Level >= Level.Warn).ToList();
             list.SetRows(all.Select(it =>
             {
                 var row = new ListRow { Icon = Ui2.LevelIcon(it.Level), IconColor = Ui2.LevelColor(it.Level), Title = it.Title, Sub = it.Detail, Badge = it.Status, BadgeColor = Ui2.LevelColor(it.Level) };

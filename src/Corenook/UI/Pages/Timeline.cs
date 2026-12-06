@@ -49,7 +49,7 @@ namespace Corenook.UI.Pages
             cursor = Index(t); pinned = true; Invalidate();
         }
 
-        bool Profi => App.View == 2;
+        bool Profi => App.Advanced;
         bool HasFans => s != null && s.FanNames.Count > 0 && s.FanRows.Count > 0;
         public int MeasureHeight(int width)
         {
@@ -254,7 +254,7 @@ namespace Corenook.UI.Pages
                 {
                     if (l.Count == 0 || y > r.Bottom - S(40)) return;
                     Head(title);
-                    foreach (var p in l.Take(App.View == 2 ? 3 : 2)) { if (y > r.Bottom - S(22)) break; Line(p.name, unit == "MB" ? (p.v >= 1024 ? (p.v / 1024).ToString("0.0", AppInfo.De) + " GB" : p.v.ToString("0") + " MB") : p.v.ToString("0") + " %", null); }
+                    foreach (var p in l.Take(App.Advanced ? 3 : 2)) { if (y > r.Bottom - S(22)) break; Line(p.name, unit == "MB" ? (p.v >= 1024 ? (p.v / 1024).ToString("0.0", AppInfo.De) + " GB" : p.v.ToString("0") + " MB") : p.v.ToString("0") + " %", null); }
                 }
                 Procs("Größter CPU-Verbrauch", ps.Cpu, "%");
                 Procs("Größter GPU-Verbrauch", ps.Gpu, "%");
@@ -400,7 +400,7 @@ namespace Corenook.UI.Pages
                 Theme.DrawText(g, title, Theme.Font(14.5f, true), Theme.Text, new RectangleF(tx, y + S(2), ts.Width + S(4), S(22)));
                 Palette.StatusPill(g, tx + ts.Width + S(12), y + S(13), cr.Level, 11.5f);
                 Theme.Wrap(g, cr.Text, Theme.Font(13), Theme.Text2, new RectangleF(tx, y + S(26), c.Right - tx, S(40)));
-                if (App.View == 2)
+                if (App.Advanced)
                 {
                     string det = "Max. " + Fmt.Temp(cr.Max) + (float.IsNaN(cr.SlopePerMin) ? "" : " · Anstieg am Ende " + cr.SlopePerMin.ToString("0.0", AppInfo.De) + " °C/min") + (float.IsNaN(cr.ClockDropPct) ? "" : " · Taktverlust " + cr.ClockDropPct.ToString("0", AppInfo.De) + " %");
                     Theme.DrawText(g, det, Theme.Font(11.5f), Theme.Text3, new RectangleF(tx, y + S(64), c.Right - tx, S(16)));
@@ -410,7 +410,7 @@ namespace Corenook.UI.Pages
         }
     }
 
-    /// <summary>Profi-Ansicht: Statistik-Tabelle aller Messgrößen.</summary>
+    /// <summary>Ansicht Erweitert: Statistik-Tabelle aller Messgrößen.</summary>
     public class StatsTableCard : Card, IFlow
     {
         TestSession s;
