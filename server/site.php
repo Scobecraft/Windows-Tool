@@ -115,6 +115,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
     <a href="<?= $base ?>#funktionen">Funktionen</a>
     <a href="<?= $base ?>#privat">Privatsphäre</a>
     <a href="<?= $base ?>#start">Erste Schritte</a>
+    <a href="benchmarks.php">Rangliste</a>
     <a class="btn small" href="<?= $base ?>#download">Herunterladen</a>
   </div>
 </div></nav>

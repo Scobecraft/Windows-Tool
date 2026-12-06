@@ -187,3 +187,49 @@ function os_name(string $os): string
     if ((int)$m[1] === 10) return (int)$m[3] >= 22000 ? 'Windows 11' : 'Windows 10';
     return 'Windows ' . $m[1] . '.' . $m[2];
 }
+
+/* ---------------------------------------------------------------------------
+ * Benchmark-Vergleich: hochgeladene Ergebnisse (nur nach Klick auf „Hochladen“ in Corenook).
+ * data/bench.json – Liste mit name, cpu, gpu, ram, cores, os, version, scores, time, id, key (Hash).
+ */
+const BENCH_MAX = 5000;
+const BENCH_KINDS = [
+    'cpun'     => ['label' => 'Prozessor (alle Kerne)', 'short' => 'CPU Mehrkern', 'unit' => 'Punkte',   'max' => 1e8, 'dec' => 0],
+    'cpu1'     => ['label' => 'Prozessor (ein Kern)',   'short' => 'CPU Einzelkern', 'unit' => 'Punkte', 'max' => 1e8, 'dec' => 0],
+    'gpu_fps'  => ['label' => 'Grafik',                 'short' => 'Grafik',       'unit' => 'Bilder/s', 'max' => 1e6, 'dec' => 0],
+    'mem'      => ['label' => 'Arbeitsspeicher',        'short' => 'RAM',          'unit' => 'GB/s',     'max' => 2000, 'dec' => 1],
+    'combined' => ['label' => 'Kombiniert',             'short' => 'Kombiniert',   'unit' => 'Punkte',   'max' => 1e8, 'dec' => 0],
+];
+function bench_file(): string { return corenook_data() . '/bench.json'; }
+function bench_list(): array
+{
+    $f = bench_file();
+    $l = is_file($f) ? json_decode((string)file_get_contents($f), true) : [];
+    return is_array($l) ? $l : [];
+}
+/** Liest, ändert und speichert die Liste unter Sperre. $fn bekommt die Liste und gibt [neueListe, geändert] zurück. */
+function bench_update(callable $fn): bool
+{
+    $fp = fopen(bench_file(), 'c+'); if (!$fp) return false;
+    flock($fp, LOCK_EX);
+    $raw = (string)stream_get_contents($fp);
+    $list = $raw !== '' ? (json_decode($raw, true) ?: []) : [];
+    [$list, $changed] = $fn($list);
+    if ($changed) { ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode(array_values($list), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); fflush($fp); }
+    flock($fp, LOCK_UN); fclose($fp);
+    return (bool)$changed;
+}
+/** Sortiert nach einem Wert (absteigend); Einträge ohne diesen Wert fallen weg. */
+function bench_sorted(array $list, string $k): array
+{
+    $l = array_values(array_filter($list, fn($e) => isset($e['scores'][$k])));
+    usort($l, fn($a, $b) => $b['scores'][$k] <=> $a['scores'][$k] ?: strcmp($a['time'], $b['time']));
+    return $l;
+}
+function bench_rank(array $list, string $k, string $id): array
+{
+    $l = bench_sorted($list, $k);
+    foreach ($l as $i => $e) if ($e['id'] === $id) return ['place' => $i + 1, 'of' => count($l)];
+    return ['place' => 0, 'of' => count($l)];
+}
+function bench_fmt(float $v, string $k): string { return number_format($v, BENCH_KINDS[$k]['dec'], ',', '.'); }

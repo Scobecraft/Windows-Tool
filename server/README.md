@@ -11,6 +11,8 @@ Corenook ist fest mit **https://wintool.scobecraft.pro/corenook** verbunden – 
 | `latest.json` / `latest-beta.json` | Werden automatisch erstellt: aktuelle Version je Kanal. Ältere Corenook-Versionen lesen direkt `latest.json`. |
 | `files/` | Hochgeladene Setups (`Corenook-Setup-x.y.z.exe`). |
 | `feedback.php` | Nimmt Feedback und Absturzberichte inklusive Bildern aus Corenook entgegen. |
+| `bench.php` | Nimmt Benchmark-Ergebnisse entgegen, wenn jemand in Corenook auf „Ergebnis hochladen“ klickt (und entfernt sie wieder). |
+| `benchmarks.php` | Öffentliche Rangliste der hochgeladenen Benchmarks (Link „Rangliste“ oben auf der Webseite). |
 | `api.php` | Automatisches Hochladen neuer Versionen (z. B. aus GitHub Actions) mit Deploy-Schlüssel. |
 | `admin.php` | Verwaltung: Updates, Statistik, Feedback, Einstellungen. Passwortgeschützt. |
 | `index.php` | Öffentliche Webseite mit Funktionen, Screenshots und Download (`index.php?dl=1` lädt das aktuelle Setup und zählt mit). |
@@ -18,7 +20,7 @@ Corenook ist fest mit **https://wintool.scobecraft.pro/corenook** verbunden – 
 | `site.php` | Gemeinsames Layout der öffentlichen Seiten und die rechtlichen Angaben. Per `.htaccess` gesperrt. |
 | `img/` | Screenshots für die Webseite. |
 | `lib.php` | Gemeinsame Funktionen. Per `.htaccess` gesperrt. |
-| `data/` | Feedback, Statistik, Download-Zähler (`downloads.json`), Passwort- und Schlüssel-Hash. Per `.htaccess` gesperrt. |
+| `data/` | Feedback, Statistik, Download-Zähler (`downloads.json`), Benchmark-Rangliste (`bench.json`), Passwort- und Schlüssel-Hash. Per `.htaccess` gesperrt. |
 | `config.php` | Grenzen und optionale E-Mail-Benachrichtigung. |
 
 ## 1. Installieren (z. B. Proxmox-Container mit Debian/Ubuntu)
@@ -97,7 +99,7 @@ Wichtig: Die Service-URL beginnt mit **`http://`** (nicht https – die Verschl�
 Der Pfad kommt automatisch aus der Adresse: `https://wintool.scobecraft.pro/admin` → `http://192.168.178.69/admin`.
 
 HTTPS übernimmt Cloudflare. Der Server erkennt das über `X-Forwarded-Proto`; der Server-Check zeigt dann HTTPS ✓.
-Optional: `admin.php` mit **Cloudflare Access** (E-Mail-Code) zusätzlich schützen. Nicht `check.php`, `feedback.php`, `api.php` oder `files/` schützen – die braucht Corenook bzw. GitHub.
+Optional: `admin.php` mit **Cloudflare Access** (E-Mail-Code) zusätzlich schützen. Nicht `check.php`, `feedback.php`, `bench.php`, `benchmarks.php`, `api.php` oder `files/` schützen – die braucht Corenook bzw. GitHub.
 
 ## 3. Passwort festlegen
 

@@ -156,7 +156,7 @@ namespace Corenook.UI.Pages
         readonly List<(RectangleF r, SpaceNode n)> hits = new List<(RectangleF, SpaceNode)>();
         int hot = -1, hotCrumb = -1; SpaceNode hotSub;
         float RowH => S(50);
-        float Top => S(Pad) + S(52);
+        float BodyTop => S(Pad) + S(52);
 
         public FolderCard() : base()
         {
@@ -171,9 +171,9 @@ namespace Corenook.UI.Pages
         public int MeasureHeight(int width)
         {
             if (Node == null) return (int)S(120);
-            if (mode.Selected == 1) return (int)(Top + S(380) + S(Pad));
+            if (mode.Selected == 1) return (int)(BodyTop + S(380) + S(Pad));
             int n = Items.Count + (Node.OwnFiles > 0 ? 1 : 0) + (Node.Children.Count(c => c.Size > 0) > Limit ? 1 : 0);
-            return (int)(Top + Math.Max(1, n) * RowH + S(Pad));
+            return (int)(BodyTop + Math.Max(1, n) * RowH + S(Pad));
         }
         protected override void OnLayout(LayoutEventArgs e)
         {
@@ -190,7 +190,7 @@ namespace Corenook.UI.Pages
             if (Node == null) return;
             var r = CardRect; float p = S(Pad);
             DrawCrumbs(g, new RectangleF(back.Right + S(14), r.Y + p, mode.Left - back.Right - S(28), S(34)));
-            var area = new RectangleF(r.X + p, r.Y + Top, r.Width - 2 * p, r.Height - Top - p);
+            var area = new RectangleF(r.X + p, r.Y + BodyTop, r.Width - 2 * p, r.Height - BodyTop - p);
             if (mode.Selected == 1) DrawMap(g, area); else DrawList(g, area);
         }
 

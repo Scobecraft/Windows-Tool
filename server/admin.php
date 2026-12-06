@@ -157,6 +157,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
         redirect('tab=feedback');
     }
+    if ($a === 'bench-delete') {
+        $bid = (string)($_POST['id'] ?? '');
+        $ok = preg_match('/^[0-9a-f]{10}$/', $bid) && bench_update(function (array $l) use ($bid) { $n = count($l); $l = array_values(array_filter($l, fn($e) => ($e['id'] ?? '') !== $bid)); return [$l, $n !== count($l)]; });
+        flash($ok ? 'Ergebnis gelöscht.' : 'Ergebnis nicht gefunden.', !$ok); redirect('tab=bench');
+    }
+    if ($a === 'bench-clearname') {
+        $bid = (string)($_POST['id'] ?? '');
+        $ok = preg_match('/^[0-9a-f]{10}$/', $bid) && bench_update(function (array $l) use ($bid) { $c = false; foreach ($l as &$e) if (($e['id'] ?? '') === $bid) { $e['name'] = ''; $c = true; } return [$l, $c]; });
+        flash($ok ? 'Name entfernt – das Ergebnis steht jetzt als „Anonym“ in der Rangliste.' : 'Ergebnis nicht gefunden.', !$ok); redirect('tab=bench');
+    }
     if ($a === 'site-save') {
         $s = site_settings();
         foreach (['name' => 120, 'street' => 120, 'zip_city' => 120, 'country' => 60, 'email' => 160, 'phone' => 60, 'vat_id' => 40, 'responsible' => 200, 'authority' => 300] as $k => $max)
@@ -191,6 +201,7 @@ page_head('Verwaltung');
   <nav>
     <a href="?tab=updates" class="<?= $tab === 'updates' ? 'on' : '' ?>">Updates</a>
     <a href="?tab=stats" class="<?= $tab === 'stats' ? 'on' : '' ?>">Statistik</a>
+    <a href="?tab=bench" class="<?= $tab === 'bench' ? 'on' : '' ?>">Benchmarks</a>
     <a href="?tab=feedback" class="<?= $tab === 'feedback' ? 'on' : '' ?>">Feedback<?php if ($unread): ?> <span class="pill"><?= $unread ?></span><?php endif; ?></a>
     <a href="?tab=settings" class="<?= $tab === 'settings' ? 'on' : '' ?>">Einstellungen</a>
     <a href="?logout=1" class="muted">Abmelden</a>
@@ -332,6 +343,32 @@ page_head('Verwaltung');
     <section class="card"><h2>Update-Kanal <span class="muted small">7 Tage</span></h2><?php $bars($channels, count($ids7)); ?></section>
     <section class="card"><h2>Feedback <span class="muted small">insgesamt</span></h2><?php arsort($fbAllCats); $bars($fbAllCats, count($fbAll)); ?></section>
   </div>
+
+<?php elseif ($tab === 'bench'):
+    $bl = bench_list(); usort($bl, fn($a, $b) => strcmp($b['time'], $a['time']));
+    $bq = trim((string)($_GET['q'] ?? ''));
+    if ($bq !== '') $bl = array_values(array_filter($bl, fn($e) => mb_stripos($e['name'] . ' ' . $e['cpu'] . ' ' . $e['gpu'], $bq) !== false));
+    $bAll = bench_list(); $bNamed = count(array_filter($bAll, fn($e) => $e['name'] !== ''));
+    $b7 = count(array_filter($bAll, fn($e) => strtotime($e['time']) > time() - 7 * 86400)); ?>
+  <section class="card">
+    <h2>Benchmark-Ergebnisse <span class="muted small">öffentlich unter <a href="benchmarks.php" target="_blank">benchmarks.php</a></span></h2>
+    <div class="kpis"><div><span>Insgesamt</span><b><?= count($bAll) ?></b></div><div><span>Letzte 7 Tage</span><b><?= $b7 ?></b></div><div><span>Mit Namen</span><b><?= $bNamed ?></b></div></div>
+    <form method="get" class="row"><input type="hidden" name="tab" value="bench"><input name="q" value="<?= corenook_h($bq) ?>" placeholder="Name, Prozessor oder Grafikkarte suchen" style="flex:1"><button class="btn">Suchen</button></form>
+    <p class="muted small">Unpassende Namen kannst du entfernen (das Ergebnis bleibt anonym stehen) oder den ganzen Eintrag löschen.</p>
+    <?php if (!$bl): ?><p class="muted">Noch keine Ergebnisse.</p><?php endif; ?>
+    <?php foreach (array_slice($bl, 0, 300) as $e): ?>
+      <div class="fbrow">
+        <span class="t"><b><?= $e['name'] !== '' ? corenook_h($e['name']) : '<span class="muted">Anonym</span>' ?></b>
+          <span class="muted"><?= corenook_h($e['cpu']) ?><?= $e['gpu'] !== '' ? ' · ' . corenook_h($e['gpu']) : '' ?><?= $e['ram'] ? ' · ' . (int)$e['ram'] . ' GB' : '' ?> · <?= corenook_h($e['os']) ?> · Corenook <?= corenook_h($e['version']) ?></span>
+          <span class="muted"><?php $parts = []; foreach (BENCH_KINDS as $k => $d) if (isset($e['scores'][$k])) $parts[] = $d['short'] . ' ' . bench_fmt((float)$e['scores'][$k], $k); echo corenook_h(implode(' · ', $parts)); ?></span></span>
+        <span class="meta muted small"><?= corenook_h(date('d.m. H:i', strtotime($e['time']))) ?></span>
+        <form method="post" class="row" style="margin:0"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="id" value="<?= corenook_h($e['id']) ?>">
+          <a class="btn small" href="benchmarks.php?id=<?= rawurlencode($e['id']) ?>" target="_blank">Ansehen</a>
+          <?php if ($e['name'] !== ''): ?><button class="btn small" name="action" value="bench-clearname">Name entfernen</button><?php endif; ?>
+          <button class="btn small danger" name="action" value="bench-delete" onclick="return confirm('Dieses Ergebnis löschen?')">Löschen</button></form>
+      </div>
+    <?php endforeach; ?>
+  </section>
 
 <?php elseif ($tab === 'feedback'):
     $open = isset($_GET['fb']) ? fb_dir((string)$_GET['fb']) : null;

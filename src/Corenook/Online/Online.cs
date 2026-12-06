@@ -249,4 +249,147 @@ namespace Corenook.Online
             }
         }
     }
+
+    /// <summary>Ergebnis eines Hochladens: Platz je Wertung und Link zur Rangliste.</summary>
+    public sealed class BenchRank
+    {
+        public string Id = "", Url = "";
+        public readonly Dictionary<string, (int place, int of)> Ranks = new Dictionary<string, (int, int)>();
+    }
+
+    /// <summary>Lädt ein Benchmark-Ergebnis (nur auf Wunsch) auf die Webseite hoch, damit man es mit anderen vergleichen kann.</summary>
+    public static class BenchUpload
+    {
+        /// <summary>Wertungen auf dem Server: Schlüssel, Benchmark-Phase, Umrechnung.</summary>
+        public static readonly (string key, string phase, string label)[] Kinds =
+        {
+            ("cpun", "CpuMulti", "Prozessor (alle Kerne)"), ("cpu1", "CpuSingle", "Prozessor (ein Kern)"),
+            ("gpu_fps", "Gpu", "Grafik"), ("mem", "Memory", "Arbeitsspeicher"), ("combined", "Combined", "Kombiniert"),
+        };
+        public static string BoardUrl => Server.Url + "/benchmarks.php";
+
+        /// <summary>Kann dieses Ergebnis hochgeladen werden? (fertig, echte Messung, mindestens ein Wert)</summary>
+        public static bool CanUpload(Recording.TestSession s, out string why)
+        {
+            why = "";
+            var ini = s?.BenchIni;
+            if (ini == null) { why = "Kein Ergebnis vorhanden."; return false; }
+            if (s.Simulated && !Server.DemoServer) { why = "Simulierte Messungen können nicht hochgeladen werden."; return false; }
+            if (ini.Get("abort", "") != "") { why = "Der Benchmark wurde vorzeitig beendet – nur vollständige Läufe kommen in die Rangliste."; return false; }
+            foreach (var k in Kinds) if (!float.IsNaN(Value(ini, k))) return true;
+            why = "Das Ergebnis enthält keine Werte."; return false;
+        }
+        static float Value(Ini ini, (string key, string phase, string label) k)
+        {
+            if (ini.GetBool("skipped_" + k.phase, false)) return float.NaN;
+            var v = ini.GetFloat("score_" + k.phase, float.NaN);
+            if (float.IsNaN(v) || v <= 0) return float.NaN;
+            return k.key == "gpu_fps" ? v / 10 : v;
+        }
+        public static bool Uploaded(Recording.TestSession s) => (s?.BenchIni?.Get("upload_id", "") ?? "") != "";
+        static string IniPath(Recording.TestSession s) => Path.Combine(s.Dir, "benchmark.ini");
+
+        public static int RamGb()
+        {
+            try
+            {
+                if (AppInfo.IsWindows) { var m = new MEMORYSTATUSEX(); m.dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf(m); if (GlobalMemoryStatusEx(ref m)) return (int)Math.Round(m.ullTotalPhys / 1073741824.0); }
+                else if (File.Exists("/proc/meminfo")) { var l = File.ReadLines("/proc/meminfo").First(); return (int)Math.Round(long.Parse(new string(l.Where(char.IsDigit).ToArray())) / 1048576.0); }
+            }
+            catch { }
+            return 0;
+        }
+        public static string OsName()
+        {
+            var v = Environment.OSVersion.Version;
+            if (!AppInfo.IsWindows) return "Windows 11";
+            return v.Major >= 10 ? (v.Build >= 22000 ? "Windows 11" : "Windows 10") : "Windows " + v.Major + "." + v.Minor;
+        }
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct MEMORYSTATUSEX { public uint dwLength, dwMemoryLoad; public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual; }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
+
+        static string Key(Recording.TestSession s)
+        {
+            var ini = s.BenchIni; var k = ini.Get("upload_key", "");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(k, "^[0-9a-f]{32}$")) { k = Guid.NewGuid().ToString("N"); ini.Set("upload_key", k); try { ini.Save(IniPath(s)); } catch { } }
+            return k;
+        }
+
+        /// <summary>Lädt hoch (oder ersetzt ein früheres Hochladen desselben Laufs, z. B. mit neuem Namen).</summary>
+        public static async Task<BenchRank> UploadAsync(Recording.TestSession s, string name, CancellationToken ct)
+        {
+            if (!CanUpload(s, out var why)) throw new InvalidOperationException(why);
+            var ini = s.BenchIni; name = (name ?? "").Trim(); if (name.Length > 30) name = name.Substring(0, 30);
+            var key = Key(s);
+            BenchRank r;
+            if (Server.DemoServer)
+            {
+                await Task.Delay(1200, ct);
+                r = new BenchRank { Id = "demo000001", Url = BoardUrl + "?id=demo000001" };
+                int n = 0; foreach (var k in Kinds) if (!float.IsNaN(Value(ini, k))) r.Ranks[k.key] = (37 + 11 * n++, 412);
+            }
+            else
+            {
+                var f = new Dictionary<string, string>
+                {
+                    ["key"] = key, ["name"] = name, ["cpu"] = s.CpuName ?? "", ["gpu"] = s.GpuName ?? "",
+                    ["ram"] = RamGb().ToString(), ["cores"] = ini.GetInt("cores", Environment.ProcessorCount).ToString(),
+                    ["os"] = OsName(), ["version"] = AppInfo.Version,
+                };
+                foreach (var k in Kinds) { var v = Value(ini, k); if (!float.IsNaN(v)) f[k.key] = v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); }
+                using (var c = Server.Http(TimeSpan.FromSeconds(30)))
+                {
+                    var resp = await c.PostAsync(Server.Url + "/bench.php", new FormUrlEncodedContent(f), ct);
+                    var body = await resp.Content.ReadAsStringAsync();
+                    if (!resp.IsSuccessStatusCode) throw new HttpRequestException(string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith("<") ? "Server antwortet mit " + (int)resp.StatusCode : body.Length > 200 ? body.Substring(0, 200) : body);
+                    r = Parse(body);
+                }
+            }
+            ini.Set("upload_id", r.Id); ini.Set("upload_name", name); ini.Set("upload_url", r.Url);
+            ini.Set("upload_time", DateTime.Now.ToString("s"));
+            ini.Set("upload_ranks", string.Join(";", r.Ranks.Select(x => x.Key + "=" + x.Value.place + "/" + x.Value.of)));
+            try { ini.Save(IniPath(s)); } catch (Exception ex) { Log.Write("Benchmark speichern: " + ex.Message); }
+            return r;
+        }
+
+        static BenchRank Parse(string json)
+        {
+            var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+            var r = new BenchRank { Id = Convert.ToString(d["id"]), Url = d.TryGetValue("url", out var u) ? Convert.ToString(u) : "" };
+            if (!System.Text.RegularExpressions.Regex.IsMatch(r.Id, "^[0-9a-f]{10}$")) throw new HttpRequestException("Unerwartete Antwort vom Server.");
+            if (!r.Url.StartsWith(Server.Url)) r.Url = BoardUrl + "?id=" + r.Id;
+            if (d.TryGetValue("ranks", out var ro) && ro is Dictionary<string, object> rd)
+                foreach (var kv in rd) if (kv.Value is Dictionary<string, object> x) r.Ranks[kv.Key] = (Convert.ToInt32(x["place"]), Convert.ToInt32(x["of"]));
+            return r;
+        }
+
+        /// <summary>Gespeicherter Stand des letzten Hochladens (ohne Server-Anfrage).</summary>
+        public static BenchRank Saved(Recording.TestSession s)
+        {
+            var ini = s?.BenchIni; if (ini == null || ini.Get("upload_id", "") == "") return null;
+            var r = new BenchRank { Id = ini.Get("upload_id"), Url = ini.Get("upload_url", BoardUrl) };
+            foreach (var part in ini.Get("upload_ranks", "").Split(';'))
+            {
+                var kv = part.Split('='); if (kv.Length != 2) continue; var po = kv[1].Split('/');
+                if (po.Length == 2 && int.TryParse(po[0], out var p) && int.TryParse(po[1], out var o)) r.Ranks[kv[0]] = (p, o);
+            }
+            return r;
+        }
+
+        /// <summary>Entfernt das hochgeladene Ergebnis wieder von der Webseite.</summary>
+        public static async Task RemoveAsync(Recording.TestSession s, CancellationToken ct)
+        {
+            var ini = s.BenchIni; var key = ini.Get("upload_key", "");
+            if (!Server.DemoServer && key != "")
+                using (var c = Server.Http(TimeSpan.FromSeconds(30)))
+                {
+                    var resp = await c.PostAsync(Server.Url + "/bench.php", new FormUrlEncodedContent(new Dictionary<string, string> { ["key"] = key, ["action"] = "delete" }), ct);
+                    if (!resp.IsSuccessStatusCode) { var body = await resp.Content.ReadAsStringAsync(); throw new HttpRequestException(string.IsNullOrWhiteSpace(body) || body.TrimStart().StartsWith("<") ? "Server antwortet mit " + (int)resp.StatusCode : body); }
+                }
+            else await Task.Delay(800, ct);
+            foreach (var k in new[] { "upload_id", "upload_name", "upload_url", "upload_time", "upload_ranks" }) ini.Remove(k);
+            try { ini.Save(IniPath(s)); } catch { }
+        }
+    }
 }

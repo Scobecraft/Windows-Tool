@@ -30,6 +30,7 @@ namespace Corenook.UI.Pages
         readonly TimelineCard timeline = new TimelineCard();
         readonly ListCard events = new ListCard("Auffälligkeiten", "Klicke auf einen Eintrag, um auf der Zeitachse dorthin zu springen") { RowH = 66, ValueWidth = 90 };
         readonly BenchResultCard bench = new BenchResultCard();
+        readonly BenchShareCard share = new BenchShareCard();
         readonly StatsTableCard stats = new StatsTableCard();
         int lastEventCount = -1;
         public override Color SurfaceColor => Theme.Bg;
@@ -41,7 +42,7 @@ namespace Corenook.UI.Pages
             temps.FixedStart = loads.FixedStart = () => Session.Start;
             temps.FixedEnd = loads.FixedEnd = () => Mode == ReportMode.Running && Session.PlannedMinutes > 0 ? Session.PlannedEnd : (Session.End > Session.Start.AddSeconds(30) ? Session.End : Session.Start.AddSeconds(30));
             temps.EmptyText = loads.EmptyText = "Die ersten Messwerte kommen gleich …";
-            Controls.AddRange(new Control[] { backBtn, header, verdict, temps, loads, shares, histo, timeline, events, bench, stats });
+            Controls.AddRange(new Control[] { backBtn, header, verdict, temps, loads, shares, histo, timeline, events, bench, share, stats });
             Controls.AddRange(tiles);
             backBtn.Click += (s, e) => Back?.Invoke();
             header.Action += OnHeaderAction;
@@ -56,7 +57,7 @@ namespace Corenook.UI.Pages
             temps.Data = loads.Data = s;
             shares.Session = histo.Session = s;
             timeline.SetSession(s); stats.Set(s);
-            if (s.IsBenchmark && mode != ReportMode.Running) bench.Set(s);
+            if (s.IsBenchmark && mode != ReportMode.Running) { bench.Set(s); share.Set(s); }
             lastEventCount = -1;
             RefreshData();
         }
@@ -154,13 +155,13 @@ namespace Corenook.UI.Pages
             if (backBtn.Visible) { backBtn.SetBounds(x, y - (int)S(6), backBtn.PreferredWidth() + (int)S(8), (int)S(36)); y += (int)S(36); }
             header.SetBounds(x, y, w, (int)S(Mode == ReportMode.Running ? 172 : 136)); y += header.Height + gap;
             void Put(Control c, int h) { c.Visible = true; c.SetBounds(x, y, w, h); c.PerformLayout(); y += h + gap; }
-            foreach (Control c in new Control[] { verdict, temps, loads, shares, histo, timeline, events, bench, stats }) c.Visible = false;
+            foreach (Control c in new Control[] { verdict, temps, loads, shares, histo, timeline, events, bench, share, stats }) c.Visible = false;
             foreach (var t in tiles) t.Visible = true;
             int tw = (w - 3 * gap) / 4;
             if (view == 0)
             {
                 Put(verdict, (int)S(104));
-                if (isBench) Put(bench, bench.MeasureHeight(w));
+                if (isBench) { Put(bench, bench.MeasureHeight(w)); if (share.Available) { share.Visible = true; Put(share, share.MeasureHeight(w)); } }
                 for (int i = 0; i < 4; i++) tiles[i].SetBounds(x + i * (tw + gap), y, i == 3 ? w - 3 * (tw + gap) : tw, (int)S(150));
                 y += (int)S(150) + gap;
                 Put(temps, (int)S(340));
@@ -170,7 +171,7 @@ namespace Corenook.UI.Pages
             for (int i = 0; i < 4; i++) tiles[i].SetBounds(x + i * (tw + gap), y, i == 3 ? w - 3 * (tw + gap) : tw, (int)S(150));
             y += (int)S(150) + gap;
             Put(verdict, (int)S(104));
-            if (isBench) Put(bench, bench.MeasureHeight(w));
+            if (isBench) { Put(bench, bench.MeasureHeight(w)); if (share.Available) { share.Visible = true; Put(share, share.MeasureHeight(w)); } }
             Put(timeline, timeline.MeasureHeight(w));
             Put(events, events.MeasureHeight(w));
             int hw = (w - gap) / 2;
