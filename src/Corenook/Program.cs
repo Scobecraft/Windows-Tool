@@ -13,6 +13,27 @@ namespace Corenook
 {
     static class Program
     {
+        /// <summary>Lädt LibreHardwareMonitorLib passend zur Architektur (x64, ARM64, x86) aus lhm\win-…\.</summary>
+        static Program()
+        {
+            try
+            {
+                var dir = AppDomain.CurrentDomain.BaseDirectory;
+                // Ältere Versionen lagen direkt im Programmordner (immer x64) – die würde Windows sonst zuerst laden
+                var stale = System.IO.Path.Combine(dir, "LibreHardwareMonitorLib.dll");
+                if (System.IO.File.Exists(stale) && System.IO.Directory.Exists(System.IO.Path.Combine(dir, "lhm"))) try { System.IO.File.Delete(stale); } catch { }
+                AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
+                {
+                    if (!e.Name.StartsWith("LibreHardwareMonitorLib", StringComparison.OrdinalIgnoreCase)) return null;
+                    var a = Platform.Proc;
+                    string rid = a == Platform.Arch.Arm64 ? "win-arm64" : a == Platform.Arch.X86 ? "win-x86" : "win-x64";
+                    var f = System.IO.Path.Combine(dir, "lhm", rid, "LibreHardwareMonitorLib.dll");
+                    return System.IO.File.Exists(f) ? System.Reflection.Assembly.LoadFrom(f) : null;
+                };
+            }
+            catch { }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {

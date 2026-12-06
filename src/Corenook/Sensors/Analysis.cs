@@ -57,7 +57,7 @@ namespace Corenook.Sensors
 
         public ProcessMonitor(bool demo) { this.demo = demo; }
 
-        /// <summary>Messung wird gebraucht (Langzeittest oder Profi-Ansicht).</summary>
+        /// <summary>Messung wird gebraucht (Langzeittest oder Ansicht Erweitert).</summary>
         public void Acquire() { if (Interlocked.Increment(ref users) == 1) StartThread(); }
         public void Release() { if (Interlocked.Decrement(ref users) <= 0) { users = 0; running = false; wake.Set(); } }
 

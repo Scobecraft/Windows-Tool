@@ -87,29 +87,43 @@ namespace Corenook.Sensors
     public sealed class LhmSource : ISensorSource
     {
         LibreHardwareMonitor.Hardware.Computer pc;
-        public string Description => "LibreHardwareMonitor";
+        readonly WinFallback win = new WinFallback();
+        public string Description => (pc != null ? "LibreHardwareMonitor" : "ohne LibreHardwareMonitor") + " + Windows-Sensoren (" + Platform.Describe() + ")";
         public void Open()
         {
-            pc = new LibreHardwareMonitor.Hardware.Computer
+            // CPU- und Mainboard-Sensoren lesen x86-Register (CPUID, MSR, Super-I/O). Auf ARM64 (z. B. Snapdragon)
+            // gibt es die nicht – unter Emulation kämen dort falsche Werte heraus. Dann übernehmen die Windows-Sensoren.
+            bool x86 = Platform.X86Hardware;
+            try
             {
-                IsCpuEnabled = true, IsGpuEnabled = true, IsMotherboardEnabled = true,
-                IsStorageEnabled = true, IsMemoryEnabled = true, IsControllerEnabled = true,
-            };
-            pc.Open();
+                pc = new LibreHardwareMonitor.Hardware.Computer
+                {
+                    IsCpuEnabled = x86, IsGpuEnabled = true, IsMotherboardEnabled = x86,
+                    IsStorageEnabled = true, IsMemoryEnabled = true, IsControllerEnabled = x86,
+                };
+                pc.Open();
+            }
+            catch (Exception ex) { Log.Write("LibreHardwareMonitor konnte nicht starten: " + ex.Message); try { pc?.Close(); } catch { } pc = null; }
+            try { win.Open(); } catch (Exception ex) { Log.Write("Windows-Sensoren: " + ex.Message); }
         }
         public void Read(List<SensorReading> into)
         {
-            foreach (var hw in pc.Hardware)
-            {
-                try { hw.Update(); } catch { }
-                Collect(hw, hw, into);
-                foreach (var sub in hw.SubHardware)
+            if (pc != null)
+                foreach (var hw in pc.Hardware)
                 {
-                    try { sub.Update(); } catch { }
-                    Collect(hw, sub, into);
+                    try { hw.Update(); } catch { }
+                    Collect(hw, hw, into);
+                    foreach (var sub in hw.SubHardware)
+                    {
+                        try { sub.Update(); } catch { }
+                        Collect(hw, sub, into);
+                    }
                 }
-            }
+            // Fehlende oder unmögliche Werte aus Windows-eigenen Quellen ergänzen
+            try { win.Fill(into); } catch (Exception ex) { Log.Write("Windows-Sensoren: " + ex.Message); }
         }
+        /// <summary>Kamen Werte aus den Windows-Sensoren (Näherung statt Hardware-Register)?</summary>
+        public bool UsesWindowsSensors(string what) => win.Used.Contains(what);
         static void Collect(LibreHardwareMonitor.Hardware.IHardware root, LibreHardwareMonitor.Hardware.IHardware hw, List<SensorReading> into)
         {
             var t = root.HardwareType;
@@ -209,7 +223,7 @@ namespace Corenook.Sensors
             if (percent.HasValue) found.Control.SetSoftware(Math.Max(0, Math.Min(100, percent.Value))); else found.Control.SetDefault();
             return true;
         }
-        public void Dispose() { try { SetFans(null); } catch { } try { pc?.Close(); } catch { } }
+        public void Dispose() { try { SetFans(null); } catch { } try { pc?.Close(); } catch { } try { win.Dispose(); } catch { } }
     }
 
     /// <summary>Simulierte Werte für Vorschau/Entwicklung (Start mit --demo).</summary>
@@ -324,6 +338,8 @@ namespace Corenook.Sensors
         public readonly float[] SessionMin = Metrics.NewRow(), SessionMax = Metrics.NewRow();
         public string CpuName = "", GpuName = "", BoardName = "", DiskName = "";
         public bool IsDemo { get; }
+        /// <summary>CPU-Temperatur stammt aus einer Windows-Thermalzone (Näherung, z. B. auf ARM-Laptops oder ohne Treiber).</summary>
+        public bool CpuTempApprox => source is LhmSource l && l.UsesWindowsSensors("cpu-temp");
         public string Error { get; private set; }
         public bool HasData { get; private set; }
 

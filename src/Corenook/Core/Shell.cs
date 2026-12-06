@@ -29,7 +29,7 @@ namespace Corenook.Core
             var sb = new StringBuilder();
             try
             {
-                var psi = new ProcessStartInfo(exe, args)
+                var psi = new ProcessStartInfo(Platform.SystemExe(exe), args)
                 {
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
                     StandardOutputEncoding = enc ?? Oem, StandardErrorEncoding = enc ?? Oem,

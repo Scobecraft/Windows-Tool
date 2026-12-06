@@ -133,6 +133,7 @@ namespace Corenook.Info
             {
                 var p = new Part { Kind = PartKind.Os, Title = "Betriebssystem", Name = S(os, "Caption").Replace("Microsoft ", "") };
                 p.Props.Add(("Build", S(os, "BuildNumber") + DisplayVersion()));
+                p.Props.Add(("Architektur", Platform.Describe()));
                 var d = WmiDate(S(os, "InstallDate")); if (d > DateTime.MinValue) p.Props.Add(("Installiert am", d.ToString("d. MMMM yyyy", AppInfo.De)));
                 inv.Os = p.Name;
                 inv.Parts.Add(p);
@@ -178,6 +179,13 @@ namespace Corenook.Info
             catch { return ""; }
         }
 
+        static BatteryInfo DemoBattery() => new BatteryInfo { Name = "Demo-Akku (simuliert)", Maker = "Simuliert", Chemistry = "Lithium-Ionen", DesignWh = 80, FullWh = 66.4, RemainingWh = 51.2, Cycles = 312, ChargePct = 77, RateW = -14.6, VoltageV = 15.8, RuntimeMin = 210 };
+        /// <summary>Nur den Akku lesen (schnell, für die Akku-Seite mit Aktualisierung).</summary>
+        public static BatteryInfo ReadBatteryOnly(bool demo)
+        {
+            if (demo || !AppInfo.IsWindows) return DemoBattery();
+            try { return ReadBattery(); } catch (Exception ex) { Log.Write("Akku: " + ex.Message); return null; }
+        }
         static BatteryInfo ReadBattery()
         {
             var wb = Query(@"root\CIMV2", "SELECT Name, EstimatedChargeRemaining, EstimatedRunTime, BatteryStatus, Chemistry, DeviceID FROM Win32_Battery").FirstOrDefault();
@@ -230,9 +238,9 @@ namespace Corenook.Info
             var bios = new Part { Kind = PartKind.Bios, Title = "BIOS/UEFI", Name = "American Megatrends 7D75v1H" }; bios.Props.Add(("Stand", "12. März 2024"));
             var ssd = new Part { Kind = PartKind.Storage, Title = "Laufwerk", Name = "Samsung SSD 990 PRO 2TB", SizeGb = 2000, Detail = "NVMe-SSD" }; ssd.Props.Add(("Typ", "NVMe-SSD")); ssd.Props.Add(("Größe", "2 TB")); ssd.Props.Add(("Windows-Laufwerk", "ja"));
             var hdd = new Part { Kind = PartKind.Storage, Title = "Laufwerk", Name = "WDC WD40EZAZ", SizeGb = 4000, Detail = "HDD" }; hdd.Props.Add(("Typ", "HDD")); hdd.Props.Add(("Größe", "4 TB"));
-            var os = new Part { Kind = PartKind.Os, Title = "Betriebssystem", Name = "Windows 11 Pro" }; os.Props.Add(("Build", "26100 (24H2)"));
+            var os = new Part { Kind = PartKind.Os, Title = "Betriebssystem", Name = "Windows 11 Pro" }; os.Props.Add(("Build", "26100 (24H2)")); os.Props.Add(("Architektur", "x64 (64 Bit)"));
             inv.Parts.AddRange(new[] { cpu, gpu, ram, board, ssd, hdd, os, bios });
-            inv.Battery = new BatteryInfo { Name = "Demo-Akku (simuliert)", Maker = "Simuliert", Chemistry = "Lithium-Ionen", DesignWh = 80, FullWh = 66.4, RemainingWh = 51.2, Cycles = 312, ChargePct = 77, RateW = -14.6, VoltageV = 15.8, RuntimeMin = 210 };
+            inv.Battery = DemoBattery();
             foreach (var p in inv.Parts) p.Db = HardwareDb.Match(p);
             return inv;
         }

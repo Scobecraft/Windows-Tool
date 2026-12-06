@@ -8,13 +8,14 @@
     <AssemblyName>Corenook</AssemblyName>
     <ApplicationIcon>..\..\assets\corenook.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.2.0</Version>
+    <Version>2.3.0</Version>
     <Product>Corenook</Product>
     <Company>Corenook</Company>
     <Copyright>© 2026 Corenook</Copyright>
     <Description>Corenook – Dein PC. Alles im Blick.</Description>
-    <PlatformTarget>x64</PlatformTarget>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- AnyCPU: läuft auf x64 als 64 Bit, auf 32-Bit-Windows als x86 und auf ARM64 (mit .NET Framework 4.8.1) nativ als ARM64 -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <SelfContained>false</SelfContained>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
@@ -26,6 +27,14 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
+  <!-- LibreHardwareMonitor gibt es je Architektur als eigene DLL. Alle drei mitliefern, Program.cs lädt die passende. -->
+  <Target Name="CopyLhmPerArch" AfterTargets="Build">
+    <ItemGroup>
+      <LhmArch Include="win-x64;win-arm64;win-x86" />
+    </ItemGroup>
+    <Copy SourceFiles="$(NuGetPackageRoot)librehardwaremonitorlib/0.9.6/runtimes/%(LhmArch.Identity)/lib/net472/LibreHardwareMonitorLib.dll" DestinationFolder="$(OutDir)lhm/%(LhmArch.Identity)" SkipUnchangedFiles="true" />
+    <Delete Files="$(OutDir)LibreHardwareMonitorLib.dll" />
+  </Target>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />

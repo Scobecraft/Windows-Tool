@@ -209,7 +209,7 @@ namespace Corenook.Online
         {
             var sb = new StringBuilder();
             sb.AppendLine("Corenook " + AppInfo.Version);
-            sb.AppendLine(Environment.OSVersion.VersionString + (Environment.Is64BitOperatingSystem ? " 64 Bit" : ""));
+            sb.AppendLine(Environment.OSVersion.VersionString + " · " + Platform.Describe());
             try
             {
                 var h = Corenook.UI.App.Hub;

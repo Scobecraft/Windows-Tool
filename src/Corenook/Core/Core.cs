@@ -12,12 +12,89 @@ namespace Corenook.Core
     public static class AppInfo
     {
         public const string Name = "Corenook";
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.0";
         public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
         /// <summary>Demo-Modus (--demo) oder kein Windows: Funktionen liefern Beispieldaten statt echte Eingriffe.</summary>
         public static bool Demo;
         public static bool Fake => Demo || !IsWindows;
+        /// <summary>Haftungsausschluss – gleicher Wortlaut wie im Setup und auf der Webseite.</summary>
+        public const string Disclaimer =
+            "Corenook wird kostenlos und ohne Gewähr bereitgestellt. Die Nutzung erfolgt auf eigene Verantwortung. Viele Funktionen ändern Windows-Einstellungen, Treiber, Programme oder Dateien.\n" +
+            "Lies bei allem, wo du dir nicht sicher bist, zuerst die Erklärung (das „i“ bzw. die Beschreibung) und lege vor Änderungen einen Wiederherstellungspunkt und eine Sicherung deiner wichtigen Dateien an.\n" +
+            "Für Schäden an Hardware, Software oder Daten, für Datenverlust oder Ausfälle, die durch die Nutzung von Corenook entstehen, wird keine Haftung übernommen. Das gilt nicht bei Vorsatz oder grober Fahrlässigkeit, bei Verletzung von Leben, Körper oder Gesundheit und in anderen Fällen, in denen die Haftung gesetzlich nicht ausgeschlossen werden kann (z. B. nach dem Produkthaftungsgesetz).";
+    }
+
+    /// <summary>Prozessor-Architektur von Windows und von Corenook selbst (x64, ARM64, 32 Bit).</summary>
+    public static class Platform
+    {
+        public enum Arch { X86, X64, Arm64, Unknown }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool IsWow64Process2(IntPtr process, out ushort processMachine, out ushort nativeMachine);
+        static Arch? os;
+        /// <summary>Echte Architektur von Windows – auch wenn Corenook emuliert läuft.</summary>
+        public static Arch Os
+        {
+            get
+            {
+                if (os.HasValue) return os.Value;
+                var a = Arch.Unknown;
+                if (AppInfo.IsWindows)
+                {
+                    try
+                    {
+                        // ab Windows 10 1709: liefert die echte Maschine, auch unter x86/x64-Emulation auf ARM
+                        if (IsWow64Process2(Process.GetCurrentProcess().Handle, out _, out var native))
+                            a = native == 0xAA64 ? Arch.Arm64 : native == 0x8664 ? Arch.X64 : native == 0x014C ? Arch.X86 : Arch.Unknown;
+                    }
+                    catch { }
+                    if (a == Arch.Unknown)
+                    {
+                        var env = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432") ?? Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") ?? "").ToUpperInvariant();
+                        a = env == "ARM64" ? Arch.Arm64 : env == "AMD64" ? Arch.X64 : env == "X86" ? Arch.X86 : Environment.Is64BitOperatingSystem ? Arch.X64 : Arch.X86;
+                    }
+                }
+                else
+                {
+                    var m = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture;
+                    a = m == System.Runtime.InteropServices.Architecture.Arm64 ? Arch.Arm64 : m == System.Runtime.InteropServices.Architecture.X86 ? Arch.X86 : Arch.X64;
+                }
+                os = a; return a;
+            }
+        }
+        /// <summary>Architektur, in der Corenook gerade läuft (unter ARM64 ohne .NET 4.8.1 z. B. emuliert als x64).</summary>
+        public static Arch Proc
+        {
+            get
+            {
+                try
+                {
+                    var p = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+                    return p == System.Runtime.InteropServices.Architecture.Arm64 ? Arch.Arm64 : p == System.Runtime.InteropServices.Architecture.X86 ? Arch.X86 : p == System.Runtime.InteropServices.Architecture.X64 ? Arch.X64 : Arch.Unknown;
+                }
+                catch { return IntPtr.Size == 8 ? Arch.X64 : Arch.X86; }
+            }
+        }
+        public static bool IsArm => Os == Arch.Arm64;
+        public static bool Is32BitOs => Os == Arch.X86;
+        /// <summary>Kernel-Treiber wie PawnIO gibt es nur für x64-Windows.</summary>
+        public static bool DriverSupported => Os == Arch.X64;
+        /// <summary>Direkte Hardware-Zugriffe (CPUID, Super-I/O-Chip) gibt es nur auf x86/x64-Prozessoren.</summary>
+        public static bool X86Hardware => Os == Arch.X64 || Os == Arch.X86;
+        public static string Name(Arch a) => a == Arch.Arm64 ? "ARM64" : a == Arch.X64 ? "x64 (64 Bit)" : a == Arch.X86 ? "x86 (32 Bit)" : "unbekannt";
+        public static string Describe() => Name(Os) + (Proc != Os && Proc != Arch.Unknown ? ", Corenook läuft emuliert als " + Name(Proc) : "");
+        /// <summary>Programm aus System32 – ein 32-Bit-Prozess auf 64-Bit-Windows landet sonst in SysWOW64, wo z. B. pnputil oder manage-bde fehlen.</summary>
+        public static string SystemExe(string exe)
+        {
+            if (!AppInfo.IsWindows || exe.IndexOfAny(new[] { '\\', '/' }) >= 0) return exe;
+            if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
+            {
+                var name = exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe : exe + ".exe";
+                var p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Sysnative", name);
+                if (File.Exists(p)) return p;
+            }
+            return exe;
+        }
     }
 
     public static class Paths
@@ -123,7 +200,7 @@ namespace Corenook.Core
         public bool TestMinimizeToTray = true;
         public bool Dark = true;
         public int Palette = 0, AccentColor = -1;
-        public int ViewMode = 1;            // 0 = Einfach, 1 = Voll, 2 = Profi
+        public int ViewMode = 0;            // 0 = Einfach, 1 = Erweitert
         // In-Game-Overlay
         public bool OverlayEnabled;
         public int OverlayCorner;           // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts, 4 frei
@@ -168,7 +245,8 @@ namespace Corenook.Core
             s.TestMinimizeToTray = i.GetBool("test_minimize", true);
             s.Dark = i.GetBool("dark", true);
             s.Palette = i.GetInt("theme", 0); s.AccentColor = i.GetInt("accent", -1);
-            s.ViewMode = Math.Max(0, Math.Min(2, i.GetInt("view_mode", 1)));
+            // Früher drei Ansichten (0 Einfach, 1 Voll, 2 Profi) unter „view_mode“ – Voll und Profi werden zu „Erweitert“
+            s.ViewMode = i.Get("view") != "" ? Math.Max(0, Math.Min(1, i.GetInt("view", 0))) : i.Get("view_mode") != "" ? (i.GetInt("view_mode", 1) >= 1 ? 1 : 0) : 0;
             s.OverlayEnabled = i.GetBool("overlay", false);
             s.OverlayCorner = i.GetInt("overlay_corner", 0);
             s.OverlayX = i.GetInt("overlay_x", 40); s.OverlayY = i.GetInt("overlay_y", 40);
@@ -218,7 +296,7 @@ namespace Corenook.Core
                 i.Set("test_duration_min", TestDurationMin);
                 i.Set("test_interval_s", TestIntervalSec);
                 i.Set("test_minimize", TestMinimizeToTray);
-                i.Set("dark", Dark); i.Set("theme", Palette); i.Set("accent", AccentColor); i.Set("view_mode", ViewMode);
+                i.Set("dark", Dark); i.Set("theme", Palette); i.Set("accent", AccentColor); i.Set("view", ViewMode);
                 i.Set("overlay", OverlayEnabled); i.Set("overlay_corner", OverlayCorner);
                 i.Set("overlay_x", OverlayX); i.Set("overlay_y", OverlayY); i.Set("overlay_margin", OverlayMargin);
                 i.Set("overlay_size", OverlaySize); i.Set("overlay_bg", OverlayBg);
@@ -305,7 +383,7 @@ namespace Corenook.Core
         {
             try
             {
-                var p = Process.Start(new ProcessStartInfo("schtasks.exe", args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true });
+                var p = Process.Start(new ProcessStartInfo(Platform.SystemExe("schtasks.exe"), args) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true });
                 p.StandardOutput.ReadToEnd(); p.StandardError.ReadToEnd();
                 p.WaitForExit(10000);
                 return p.ExitCode;
@@ -334,9 +412,11 @@ namespace Corenook.Core
         public static string SetupPath => Path.Combine(Paths.AppDir, "driver", "PawnIO_setup.exe");
 
         /// <summary>Installiert PawnIO still. Gibt true zurück, wenn es danach installiert ist.</summary>
+        /// <summary>PawnIO ist ein x64-Kerneltreiber – auf ARM64 und 32-Bit-Windows nicht installierbar.</summary>
+        public static bool Supported => Platform.DriverSupported;
         public static bool Install()
         {
-            if (!File.Exists(SetupPath)) return false;
+            if (!Supported || !File.Exists(SetupPath)) return false;
             try
             {
                 var p = Process.Start(new ProcessStartInfo(SetupPath, "-install -silent") { UseShellExecute = true, Verb = "runas" });

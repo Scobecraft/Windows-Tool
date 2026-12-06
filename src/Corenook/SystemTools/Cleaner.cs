@@ -212,13 +212,21 @@ namespace Corenook.SystemTools
         }
 
         // ---------------- Papierkorb ----------------
-        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct SHQUERYRBINFO { public int cbSize; public long i64Size; public long i64NumItems; }
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
+        // shellapi.h packt die Struktur unter 32 Bit auf 1 Byte, unter 64 Bit (x64, ARM64) auf 8 Byte
+        [StructLayout(LayoutKind.Sequential, Pack = 1)] struct SHQUERYRBINFO32 { public int cbSize; public long i64Size; public long i64NumItems; }
+        [StructLayout(LayoutKind.Sequential, Pack = 8)] struct SHQUERYRBINFO64 { public int cbSize; public long i64Size; public long i64NumItems; }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHQueryRecycleBinW")] static extern int SHQueryRecycleBin32(string root, ref SHQUERYRBINFO32 info);
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHQueryRecycleBinW")] static extern int SHQueryRecycleBin64(string root, ref SHQUERYRBINFO64 info);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHEmptyRecycleBin(IntPtr hwnd, string root, int flags);
         public static long RecycleBinSize()
         {
-            var i = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
-            return SHQueryRecycleBin(null, ref i) == 0 ? i.i64Size : 0;
+            if (IntPtr.Size == 8)
+            {
+                var i = new SHQUERYRBINFO64 { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO64)) };
+                return SHQueryRecycleBin64(null, ref i) == 0 ? i.i64Size : 0;
+            }
+            var j = new SHQUERYRBINFO32 { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO32)) };
+            return SHQueryRecycleBin32(null, ref j) == 0 ? j.i64Size : 0;
         }
         public static long EmptyRecycleBin()
         {

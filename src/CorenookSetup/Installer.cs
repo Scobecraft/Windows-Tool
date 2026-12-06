@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -22,7 +23,7 @@ namespace CorenookSetup
     /// <summary>Installation pro Benutzer nach %LOCALAPPDATA%\Programs\Corenook – ohne Adminrechte.</summary>
     public static class Installer
     {
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.0";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Corenook";
         public const string ExeName = "Corenook.exe";
         public const string UninstallerName = "Corenook-Deinstallation.exe";
@@ -100,6 +101,26 @@ namespace CorenookSetup
             {
                 try { using (var s = Resource("payload.zip")) using (var z = new ZipArchive(s, ZipArchiveMode.Read)) return z.Entries.Sum(e => e.Length); }
                 catch { return 0; }
+            }
+        }
+
+        [DllImport("kernel32.dll")] static extern bool IsWow64Process2(IntPtr process, out ushort processMachine, out ushort nativeMachine);
+        /// <summary>PawnIO ist ein x64-Kerneltreiber: auf ARM64 (z. B. Snapdragon) und 32-Bit-Windows nicht installierbar.
+        /// Corenook liest die Sensoren dort über Windows selbst.</summary>
+        /// <summary>Gleicher Wortlaut wie in Corenook (AppInfo.Disclaimer) und auf der Webseite.</summary>
+        public const string Disclaimer =
+            "Corenook wird kostenlos und ohne Gewähr bereitgestellt. Die Nutzung erfolgt auf eigene Verantwortung. Viele Funktionen ändern Windows-Einstellungen, Treiber, Programme oder Dateien.\n" +
+            "Lies bei allem, wo du dir nicht sicher bist, zuerst die Erklärung (das „i“ bzw. die Beschreibung) und lege vor Änderungen einen Wiederherstellungspunkt und eine Sicherung deiner wichtigen Dateien an.\n" +
+            "Für Schäden an Hardware, Software oder Daten, für Datenverlust oder Ausfälle, die durch die Nutzung von Corenook entstehen, wird keine Haftung übernommen. Das gilt nicht bei Vorsatz oder grober Fahrlässigkeit, bei Verletzung von Leben, Körper oder Gesundheit und in anderen Fällen, in denen die Haftung gesetzlich nicht ausgeschlossen werden kann (z. B. nach dem Produkthaftungsgesetz).";
+
+        public static bool DriverSupported
+        {
+            get
+            {
+                if (Demo) return true;
+                try { if (IsWow64Process2(Process.GetCurrentProcess().Handle, out _, out var native)) return native == 0x8664; } catch { }
+                var a = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432") ?? Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") ?? "").ToUpperInvariant();
+                return a == "AMD64";
             }
         }
 
@@ -198,7 +219,7 @@ namespace CorenookSetup
             }
 
             // Sensortreiber
-            if (o.InstallDriver && !DriverInstalled())
+            if (o.InstallDriver && DriverSupported && !DriverInstalled())
             {
                 var drv = Path.Combine(dir, "driver", "PawnIO_setup.exe");
                 if (File.Exists(drv) && !Demo)

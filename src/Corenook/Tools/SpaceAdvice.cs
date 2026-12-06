@@ -309,7 +309,7 @@ namespace Corenook.Tools
             if (AppInfo.Fake) { Thread.Sleep(600); return true; }
             try
             {
-                var psi = new System.Diagnostics.ProcessStartInfo("powercfg.exe", "/hibernate off") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+                var psi = new System.Diagnostics.ProcessStartInfo(Corenook.Core.Platform.SystemExe("powercfg.exe"), "/hibernate off") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
                 using (var p = System.Diagnostics.Process.Start(psi))
                 {
                     var err = p.StandardError.ReadToEnd() + p.StandardOutput.ReadToEnd();
