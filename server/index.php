@@ -4,7 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/site.php';
 $cur = latest('stable');
 $has = $cur && !empty($cur['version']) && is_file(__DIR__ . '/' . ($cur['url'] ?? ''));
-if ($has && isset($_GET['dl'])) { try { stats_count_download(); } catch (Throwable $e) {} header('Location: ' . $cur['url']); exit; }
+if ($has && isset($_GET['dl'])) { try { stats_count_download((string)$cur['version']); } catch (Throwable $e) {} header('Location: ' . $cur['url']); exit; }
 
 /** Kleine Linien-Icons (24×24, Strich in Weiß). */
 function ico(string $n): string

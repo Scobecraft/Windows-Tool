@@ -120,7 +120,7 @@ function stats_record(string $id, string $ver, string $ch, string $os): void
     // Alte Tage nach einem Jahr wegräumen (selten prüfen)
     if (random_int(1, 200) === 1) foreach (glob(corenook_data('stats') . '/*.json') ?: [] as $old) if (filemtime($old) < time() - 400 * 86400) @unlink($old);
 }
-function stats_count_download(): void
+function stats_count_download(string $ver = ''): void
 {
     $f = stats_day_file(date('Y-m-d'));
     $fp = fopen($f, 'c+'); if (!$fp) return;
@@ -129,6 +129,45 @@ function stats_count_download(): void
     $d['downloads'] = ($d['downloads'] ?? 0) + 1;
     ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($d)); fflush($fp);
     flock($fp, LOCK_UN); fclose($fp);
+    downloads_add($ver);
+}
+/**
+ * Dauerhafter Download-Zähler (die Tagesdateien werden nach gut einem Jahr gelöscht).
+ * Beim ersten Mal werden die schon vorhandenen Tagesdateien übernommen.
+ */
+function downloads_file(): string { return corenook_data() . '/downloads.json'; }
+function downloads_initial(): array
+{
+    $t = 0; $first = '';
+    foreach (glob(corenook_data('stats') . '/*.json') ?: [] as $f)
+    {
+        $n = (int)((json_decode((string)file_get_contents($f), true) ?: [])['downloads'] ?? 0);
+        if ($n <= 0) continue;
+        $t += $n; $day = basename($f, '.json'); if ($first === '' || $day < $first) $first = $day;
+    }
+    return ['total' => $t, 'versions' => $t > 0 ? ['ältere Downloads' => $t] : [], 'since' => $first ?: date('Y-m-d')];
+}
+function downloads_add(string $ver): void
+{
+    $fp = fopen(downloads_file(), 'c+'); if (!$fp) return;
+    flock($fp, LOCK_EX);
+    $raw = (string)stream_get_contents($fp);
+    // Erster Zähler: die heute schon gezählten Downloads stecken bereits in der Tagesdatei
+    $d = $raw !== '' ? (json_decode($raw, true) ?: []) : ($init = downloads_initial());
+    if ($raw === '' && $d['total'] > 0) { $d['total']--; $d['versions']['ältere Downloads']--; if ($d['versions']['ältere Downloads'] <= 0) unset($d['versions']['ältere Downloads']); }
+    $ver = preg_match('/^\d+\.\d+\.\d+[\w.-]*$/', $ver) ? $ver : 'unbekannt';
+    $d['total'] = (int)($d['total'] ?? 0) + 1;
+    $d['versions'][$ver] = (int)($d['versions'][$ver] ?? 0) + 1;
+    $d['since'] = $d['since'] ?? date('Y-m-d');
+    $d['last'] = date('c');
+    ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($d, JSON_UNESCAPED_UNICODE)); fflush($fp);
+    flock($fp, LOCK_UN); fclose($fp);
+}
+function downloads_info(): array
+{
+    $f = downloads_file();
+    if (is_file($f) && ($d = json_decode((string)file_get_contents($f), true))) return $d + ['total' => 0, 'versions' => [], 'since' => '', 'last' => ''];
+    return downloads_initial() + ['last' => ''];
 }
 function stats_days(int $n): array
 {

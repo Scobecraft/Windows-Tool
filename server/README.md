@@ -18,7 +18,7 @@ Corenook ist fest mit **https://wintool.scobecraft.pro/corenook** verbunden – 
 | `site.php` | Gemeinsames Layout der öffentlichen Seiten und die rechtlichen Angaben. Per `.htaccess` gesperrt. |
 | `img/` | Screenshots für die Webseite. |
 | `lib.php` | Gemeinsame Funktionen. Per `.htaccess` gesperrt. |
-| `data/` | Feedback, Statistik, Passwort- und Schlüssel-Hash. Per `.htaccess` gesperrt. |
+| `data/` | Feedback, Statistik, Download-Zähler (`downloads.json`), Passwort- und Schlüssel-Hash. Per `.htaccess` gesperrt. |
 | `config.php` | Grenzen und optionale E-Mail-Benachrichtigung. |
 
 ## 1. Installieren (z. B. Proxmox-Container mit Debian/Ubuntu)

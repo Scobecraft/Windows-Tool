@@ -275,6 +275,12 @@ page_head('Verwaltung');
     $i = 0; foreach ($days as $day => $d) { $i++; foreach (($d['ids'] ?? []) as $h => $v) { $ids30[$h] = $v; if ($i > 23) $ids7[$h] = $v; } }
     $activeToday = count($days[$today]['ids'] ?? []);
     $dl30 = array_sum(array_map(fn($d) => (int)($d['downloads'] ?? 0), $days));
+    $dl7 = array_sum(array_map(fn($d) => (int)($d['downloads'] ?? 0), array_slice($days, -7)));
+    $dlToday = (int)($days[$today]['downloads'] ?? 0);
+    $dlInfo = downloads_info();
+    $dlVers = array_filter(array_map('intval', (array)$dlInfo['versions']), fn($n) => $n > 0);
+    uksort($dlVers, fn($a, $b) => version_compare((string)$b, (string)$a));
+    $maxDl = max(1, ...array_map(fn($d) => (int)($d['downloads'] ?? 0), array_values($days)));
     $group = function (array $ids, int $k, ?callable $fmt = null) { $o = []; foreach ($ids as $v) { $key = $fmt ? $fmt((string)($v[$k] ?? '')) : (string)($v[$k] ?? ''); if ($key === '') $key = 'Unbekannt'; $o[$key] = ($o[$key] ?? 0) + 1; } arsort($o); return $o; };
     $versions = $group($ids7, 0); uksort($versions, fn($a, $b) => version_compare($b, $a));
     $channels = $group($ids7, 1, fn($c) => CORENOOK_CHANNELS[$c] ?? 'Stabil');
@@ -291,8 +297,24 @@ page_head('Verwaltung');
       <div><span>Aktiv 7 Tage</span><b><?= count($ids7) ?></b></div>
       <div><span>Aktiv 30 Tage</span><b><?= count($ids30) ?></b></div>
       <div><span>Update-Prüfungen heute</span><b><?= $checksToday ?></b></div>
-      <div><span>Downloads 30 Tage</span><b><?= $dl30 ?></b></div>
     </div>
+  </section>
+  <section class="card">
+    <h2>Downloads <span class="muted small">Klicks auf „Setup herunterladen“ auf der Webseite<?= $dlInfo['since'] ? ' · gezählt seit ' . corenook_h(date('d.m.Y', strtotime((string)$dlInfo['since']))) : '' ?></span></h2>
+    <div class="kpis">
+      <div><span>Insgesamt</span><b><?= number_format((int)$dlInfo['total'], 0, ',', '.') ?></b></div>
+      <div><span>Heute</span><b><?= $dlToday ?></b></div>
+      <div><span>7 Tage</span><b><?= $dl7 ?></b></div>
+      <div><span>30 Tage</span><b><?= $dl30 ?></b></div>
+      <?php if (!empty($dlInfo['last'])): ?><div><span>Letzter Download</span><b class="small-b"><?= corenook_h(date('d.m.Y H:i', strtotime((string)$dlInfo['last']))) ?></b></div><?php endif; ?>
+    </div>
+    <div class="days dl">
+      <?php foreach ($days as $day => $d): $n = (int)($d['downloads'] ?? 0); ?>
+        <div class="day" title="<?= corenook_h(date('d.m.', strtotime($day))) ?>: <?= $n ?> Downloads"><i style="height:<?= $n ? max(2, round($n * 100 / $maxDl)) : 1 ?>%"></i><span><?= date('j', strtotime($day)) ?></span></div>
+      <?php endforeach; ?>
+    </div>
+    <h3 class="sub">Nach Version</h3>
+    <?php $bars($dlVers, array_sum($dlVers)); ?>
   </section>
   <section class="card">
     <h2>Aktive Installationen pro Tag <span class="muted small">letzte 30 Tage</span></h2>
@@ -476,6 +498,7 @@ select{display:block;width:100%;margin-top:6px;padding:10px 12px;background:var(
 .hbar{display:grid;grid-template-columns:120px 1fr 90px;align-items:center;gap:10px;margin:8px 0;font-size:14px}.hbar .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hbar .t{background:var(--s3);height:10px;border-radius:5px;overflow:hidden}.hbar i{display:block;height:100%;background:linear-gradient(90deg,var(--al),var(--a));border-radius:5px}.hbar .n{color:var(--t2);text-align:right;font-size:13px}
 .days{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:6px}.day{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}
+.days.dl{height:110px;margin:14px 0 6px}.small-b{font-size:17px!important}h3.sub{font-size:14px;margin:16px 0 8px;color:var(--t2)}
 .day i{display:block;width:100%;background:linear-gradient(180deg,var(--al),var(--a));border-radius:4px 4px 0 0;min-height:2px}.day span{font-size:10.5px;color:var(--t3);margin-top:4px}
 </style></head><body>
 <?php }
