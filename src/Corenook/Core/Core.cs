@@ -15,6 +15,9 @@ namespace Corenook.Core
         public const string Version = "2.0.0";
         public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
+        /// <summary>Demo-Modus (--demo) oder kein Windows: Funktionen liefern Beispieldaten statt echte Eingriffe.</summary>
+        public static bool Demo;
+        public static bool Fake => Demo || !IsWindows;
     }
 
     public static class Paths

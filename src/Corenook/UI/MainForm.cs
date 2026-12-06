@@ -11,7 +11,7 @@ using Corenook.UI.Pages;
 
 namespace Corenook.UI
 {
-    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup }
+    public enum Nav { Overview, Sensors, LongTest, Benchmark, History, Info, Drivers, Autostart, Privacy, Feedback, Settings, Network, Logs, Disks, Cleanup, Check, Programs, Space, Security, Repair, Fans, Tests, Tools }
 
     public static class App
     {
@@ -100,6 +100,10 @@ namespace Corenook.UI
             factories[Nav.Privacy] = () => new PrivacyPage();
             factories[Nav.Feedback] = () => new FeedbackPage();
             factories[Nav.Settings] = () => new SettingsPage();
+            factories[Nav.Check] = () => new CheckPage();
+            factories[Nav.Programs] = () => new ProgramsPage();
+            factories[Nav.Space] = () => new SpacePage();
+            factories[Nav.Security] = () => new SecurityPage();
             Get(Nav.Overview); Get(Nav.LongTest); Get(Nav.History);
             ShowPage(Nav.Overview);
 
@@ -110,7 +114,7 @@ namespace Corenook.UI
             Theme.Changed += OnThemeChanged;
             App.ViewModeChanged += () =>
             {
-                if (App.View == 0 && CurrentNav == Nav.Sensors) ShowPage(Nav.Overview);
+                if (!SideBar.IsShown(CurrentNav)) ShowPage(Nav.Overview);
                 side.Invalidate();
                 foreach (var pg in pages.Values) { pg.PerformLayout(); pg.OnShown(); pg.Invalidate(true); }
             };
@@ -122,6 +126,8 @@ namespace Corenook.UI
             if (!startHidden && Environment.GetEnvironmentVariable("CORENOOK_NO_SPLASH") != "1") Splash.Play(this);
         }
 
+        public Page PageOf(Nav n) => Get(n);
+        public bool Has(Nav n) => factories.ContainsKey(n);
         Page Get(Nav n)
         {
             if (pages.TryGetValue(n, out var p)) return p;
@@ -575,24 +581,42 @@ namespace Corenook.UI
     public class SideBar : TControl
     {
         readonly MainForm form;
-        static readonly (Nav nav, string name, Action<Graphics, RectangleF, Color> icon, string group)[] Items =
+        // Einträge mit Gruppe und kleinster Ansicht (0 = Einfach, 1 = Voll, 2 = Profi)
+        static readonly (Nav nav, string name, Action<Graphics, RectangleF, Color> icon, string group, int view)[] Items =
         {
-            (Nav.Overview, "Übersicht", Icons.Thermo, "Überwachen"),
-            (Nav.Sensors, "Sensoren", Icons.Sensors, "Überwachen"),
-            (Nav.LongTest, "Langzeittest", Icons.Clock, "Überwachen"),
-            (Nav.Benchmark, "Benchmark", Icons.Speed, "Überwachen"),
-            (Nav.History, "Verlauf", Icons.Chart, "Überwachen"),
-            (Nav.Info, "PC-Info", Icons.Chip, "System"),
-            (Nav.Disks, "Laufwerke", Icons.Disk, "System"),
-            (Nav.Cleanup, "Aufräumen", Icons.Broom, "System"),
-            (Nav.Drivers, "Treiber", Icons.Download, "System"),
-            (Nav.Autostart, "Autostart", Icons.Power, "System"),
-            (Nav.Network, "Netzwerk", Icons.Network, "System"),
-            (Nav.Logs, "Fehlerprotokoll", Icons.Warning, "System"),
-            (Nav.Privacy, "Datenschutz", Icons.Shield, "System"),
-            (Nav.Feedback, "Feedback", Icons.Chat, ""),
-            (Nav.Settings, "Einstellungen", Icons.Gear, ""),
+            (Nav.Overview, "Übersicht", Icons.Thermo, "Überwachen", 0),
+            (Nav.Sensors, "Sensoren", Icons.Sensors, "Überwachen", 1),
+            (Nav.Fans, "Lüfter", Icons.Fan, "Überwachen", 2),
+            (Nav.LongTest, "Langzeittest", Icons.Clock, "Überwachen", 0),
+            (Nav.Benchmark, "Benchmark", Icons.Speed, "Überwachen", 1),
+            (Nav.History, "Verlauf", Icons.Chart, "Überwachen", 1),
+            (Nav.Check, "PC-Check", Icons.Stethoscope, "Pflege", 0),
+            (Nav.Cleanup, "Aufräumen", Icons.Broom, "Pflege", 0),
+            (Nav.Space, "Speicherplatz", Icons.Pie, "Pflege", 1),
+            (Nav.Programs, "Programme", Icons.Package, "Pflege", 0),
+            (Nav.Drivers, "Treiber", Icons.Download, "Pflege", 0),
+            (Nav.Autostart, "Autostart", Icons.Power, "Pflege", 1),
+            (Nav.Security, "Sicherheit", Icons.Lock, "Schutz & Reparatur", 0),
+            (Nav.Privacy, "Datenschutz", Icons.Shield, "Schutz & Reparatur", 0),
+            (Nav.Repair, "Reparatur", Icons.Restore, "Schutz & Reparatur", 1),
+            (Nav.Logs, "Fehlerprotokoll", Icons.Warning, "Schutz & Reparatur", 1),
+            (Nav.Info, "PC-Info", Icons.Chip, "System", 0),
+            (Nav.Disks, "Laufwerke", Icons.Disk, "System", 0),
+            (Nav.Network, "Netzwerk", Icons.Network, "System", 1),
+            (Nav.Tests, "Hardware-Tests", Icons.Monitor, "System", 1),
+            (Nav.Tools, "Werkzeuge", Icons.Wrench, "System", 2),
+            (Nav.Feedback, "Feedback", Icons.Chat, "", 0),
+            (Nav.Settings, "Einstellungen", Icons.Gear, "", 0),
         };
+        /// <summary>Ist die Seite in der aktuellen Ansicht sichtbar?</summary>
+        public static bool IsShown(Nav n) { foreach (var i in Items) if (i.nav == n) return App.View >= i.view; return true; }
+        float scroll, contentH, listTop, listBottom, bottomY; Nav shownNav = (Nav)(-1);
+        RectangleF topClip, bottomClip;
+        readonly HashSet<Nav> bottomNavs = new HashSet<Nav> { Nav.Feedback, Nav.Settings };
+        void ClipFor(Graphics g, RectangleF r, Nav n) => g.SetClip(bottomNavs.Contains(n) ? bottomClip : topClip);
+        protected override bool HandlesWheel => true;
+        protected override void OnMouseWheel(MouseEventArgs e) { scroll -= e.Delta * 0.4f; Invalidate(); }
+        bool Clickable(RectangleF r, Nav n) => bottomNavs.Contains(n) || r.Bottom > listTop + S(4) && r.Y < listBottom - S(4);
         readonly List<(RectangleF r, Nav n)> rects = new List<(RectangleF, Nav)>();
         readonly List<RectangleF> viewRects = new List<RectangleF>();
         int hot = -1, hotView = -1;
@@ -610,32 +634,62 @@ namespace Corenook.UI
         protected override void Draw(Graphics g)
         {
             rects.Clear(); viewRects.Clear();
-            var visible = Items.Where(i => !(i.nav == Nav.Sensors && App.View == 0)).ToList();
-            int groups = visible.Select(i => i.group).Where(gr => gr != "").Distinct().Count();
-            float fixedH = S(10) + groups * S(30) + S(30) + S(36) + S(18) + S(14) + S(10);
-            float x = S(14), w = Width - S(26), y = S(10), ih = Math.Max(S(30), Math.Min(S(40), (Height - fixedH) / visible.Count - S(2)));
-            string group = null;
-            // Ansicht unten
+            var visible = Items.Where(i => App.View >= i.view && form.Has(i.nav)).ToList();
+            var topItems = visible.Where(i => i.group != "").ToList(); var bottomItems = visible.Where(i => i.group == "").ToList();
+            int groups = topItems.Select(i => i.group).Distinct().Count();
+            float x = S(14), w = Width - S(26), gh = S(28);
+            // Ansicht unten, darüber Feedback/Einstellungen, darüber die scrollbare Liste
             float vh = S(36), vy = Height - S(18) - vh;
-            float bottomStart = vy - S(30) - 2 * (ih + S(2)) - S(14);
+            float ihb = S(36);
+            float bottomStart = vy - S(30) - bottomItems.Count * (ihb + S(2)) - S(8);
+            listTop = S(8); listBottom = bottomStart - S(6);
+            float avail = Math.Max(S(60), listBottom - listTop);
+            float ih = Math.Max(S(31), Math.Min(S(38), (avail - groups * gh) / Math.Max(1, topItems.Count) - S(2)));
+            contentH = groups * gh + topItems.Count * (ih + S(2)) + S(4);
+            float maxScroll = Math.Max(0, contentH - avail);
+            // Gewählte Seite ins Bild holen
+            if (form.CurrentNav != shownNav)
+            {
+                shownNav = form.CurrentNav;
+                int ti = topItems.FindIndex(i => i.nav == shownNav);
+                if (ti >= 0)
+                {
+                    float iy = topItems.Take(ti + 1).Select(i => i.group).Distinct().Count() * gh + ti * (ih + S(2));
+                    if (iy - scroll < 0) scroll = iy - gh; else if (iy + ih - scroll > avail) scroll = iy + ih - avail + S(8);
+                }
+            }
+            scroll = Math.Max(0, Math.Min(maxScroll, scroll));
+            topClip = new RectangleF(0, listTop, Width, avail); bottomClip = new RectangleF(0, bottomStart - S(2), Width, Height - bottomStart + S(2)); bottomY = bottomStart - S(1);
+            g.SetClip(topClip);
+            float y = listTop - scroll;
+            string group = null;
             var layout = new List<(RectangleF r, int idx)>();
             for (int k = 0; k < visible.Count; k++)
             {
                 var it = visible[k];
-                if (it.group == "" && y < bottomStart) y = bottomStart;
-                if (it.group != group && it.group != "")
+                if (it.group == "") { if (group != "") { y = bottomStart; group = ""; } }
+                else if (it.group != group)
                 {
-                    Theme.DrawText(g, it.group.ToUpperInvariant(), Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), y + S(6), w, S(22)));
-                    y += S(30);
+                    g.SetClip(topClip);
+                    Theme.DrawText(g, it.group.ToUpperInvariant(), Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), y + S(4), w, S(22)));
+                    y += gh; group = it.group;
                 }
-                group = it.group;
-                var r = new RectangleF(x, y, w, ih);
+                float h = it.group == "" ? ihb : ih;
+                var r = new RectangleF(x, y, w, h);
                 rects.Add((r, it.nav)); layout.Add((r, k));
-                y += ih + S(2);
+                y += h + S(2);
+            }
+            // Hinweis, dass die Liste weitergeht (weicher Rand)
+            if (maxScroll > 0)
+            {
+                if (scroll > 1) using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, listTop - 1, Width, S(22)), Theme.Bg, Color.FromArgb(0, Theme.Bg), 90f)) g.FillRectangle(lb, 0, listTop, Width, S(20));
             }
             // Hover-Hintergrund (eingeblendet)
             if (hot >= 0 && hot < rects.Count && Enabled && rects[hot].n != form.CurrentNav && hoverA.Value > 0.01f)
+            {
+                ClipFor(g, rects[hot].r, rects[hot].n);
                 Theme.FillRound(g, rects[hot].r, S(10), Theme.Alpha(Theme.Surface3, (int)(150 * hoverA.Value)));
+            }
             // Auswahl-Anzeiger
             int selIdx = rects.FindIndex(rr => rr.n == form.CurrentNav);
             if (selIdx >= 0 && Enabled)
@@ -643,6 +697,7 @@ namespace Corenook.UI
                 var target = rects[selIdx].r;
                 if (!selInit) { selY.Set(target.Y); selH.Set(target.Height); selInit = true; }
                 else { selY.To(target.Y); selH.To(target.Height); }
+                ClipFor(g, target, rects[selIdx].n);
                 var sr = new RectangleF(x, selY.Value, w, selH.Value);
                 Theme.FillRound(g, new RectangleF(sr.X, sr.Y + S(1), sr.Width, sr.Height), S(10), Theme.Alpha(Theme.ShadowTint, Theme.Dark ? 34 : 12));
                 Theme.FillRound(g, sr, S(10), Theme.Surface); Theme.StrokeRound(g, sr, S(10), Theme.Border);
@@ -652,18 +707,23 @@ namespace Corenook.UI
             foreach (var (r, k) in layout)
             {
                 var it = visible[k];
+                ClipFor(g, r, it.nav);
                 int ri = layout.FindIndex(l => l.idx == k);
                 // Wie nah ist der gleitende Anzeiger an diesem Eintrag? (für weichen Farbwechsel)
-                float near = selIdx >= 0 && Enabled ? Math.Max(0, 1 - Math.Abs(selY.Value - r.Y) / Math.Max(1, ih)) : 0;
+                float near = selIdx >= 0 && Enabled ? Math.Max(0, 1 - Math.Abs(selY.Value - r.Y) / Math.Max(1, r.Height)) : 0;
                 bool hv = hot == ri && Enabled;
                 var baseCol = !Enabled ? Theme.Text3 : hv ? Theme.Mix(Theme.Text2, Theme.Text, hoverA.Value) : Theme.Text2;
                 var col = Theme.Mix(baseCol, Theme.AccentText, near);
-                it.icon(g, new RectangleF(r.X + S(14), r.Y + (ih - S(19)) / 2, S(19), S(19)), col);
-                Theme.DrawText(g, it.name, Theme.Font(14, near > 0.5f), col, new RectangleF(r.X + S(44), r.Y, r.Width - S(50), ih));
+                it.icon(g, new RectangleF(r.X + S(14), r.Y + (r.Height - S(19)) / 2, S(19), S(19)), col);
+                Theme.DrawText(g, it.name, Theme.Font(14, near > 0.5f), col, new RectangleF(r.X + S(44), r.Y, r.Width - S(50), r.Height));
                 // Statuspunkte
                 if (it.nav == Nav.LongTest && App.Recorder.Running || it.nav == Nav.Benchmark && App.Bench != null && App.Bench.Running)
-                    using (var b = new SolidBrush(Theme.Critical)) g.FillEllipse(b, r.Right - S(20), r.Y + ih / 2 - S(4), S(8), S(8));
+                    using (var b = new SolidBrush(Theme.Critical)) g.FillEllipse(b, r.Right - S(20), r.Y + r.Height / 2 - S(4), S(8), S(8));
             }
+            g.SetClip(topClip);
+            if (maxScroll > 0 && scroll < maxScroll - 1)
+                using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, listBottom - S(22), Width, S(23)), Color.FromArgb(0, Theme.Bg), Theme.Bg, 90f)) g.FillRectangle(lb, 0, listBottom - S(20), Width, S(20));
+            g.ResetClip();
             // Ansichtswahl
             Theme.DrawText(g, "ANSICHT", Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), vy - S(26), w, S(22)));
             var vr = new RectangleF(x, vy, w, vh);
@@ -688,7 +748,7 @@ namespace Corenook.UI
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int h = rects.FindIndex(r => r.r.Contains(e.Location)), hv = viewRects.FindIndex(r => r.Contains(e.Location));
+            int h = rects.FindIndex(r => r.r.Contains(e.Location) && Clickable(r.r, r.n)), hv = viewRects.FindIndex(r => r.Contains(e.Location));
             Cursor = (h >= 0 || hv >= 0) && Enabled ? Cursors.Hand : Cursors.Default;
             if (h != hot) { hot = h; hoverA.Set(0); if (h >= 0) hoverA.To(1); }
             if (hv != hotView) { hotView = hv; Invalidate(); }
@@ -698,7 +758,7 @@ namespace Corenook.UI
         {
             base.OnMouseClick(e);
             if (!Enabled) return;
-            int h = rects.FindIndex(r => r.r.Contains(e.Location));
+            int h = rects.FindIndex(r => r.r.Contains(e.Location) && Clickable(r.r, r.n));
             if (h >= 0) { form.ShowPage(rects[h].n); return; }
             int v = viewRects.FindIndex(r => r.Contains(e.Location));
             if (v >= 0) App.SetView(v);

@@ -65,7 +65,8 @@ namespace Corenook.UI
         public void To(float target)
         {
             Target = target;
-            if (!Anim.Enabled) { Set(target); return; }
+            // Ohne Animation nur bei echter Änderung neu zeichnen (sonst Endlosschleife, wenn To() im Zeichnen aufgerufen wird)
+            if (!Anim.Enabled) { if (Value != target) Set(target); else Target = target; return; }
             if (Moving) Anim.Add(this);
         }
         /// <summary>Sofort setzen, ohne Animation.</summary>

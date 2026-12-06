@@ -780,5 +780,155 @@ namespace Corenook.UI
                 g.DrawLine(p, r.X + r.Width * 0.24f, r.Y + r.Height * 0.78f, r.X + r.Width * 0.76f, r.Y + r.Height * 0.78f);
             }
         }
+
+        // ---- Symbole für die neuen Werkzeuge (2.1) ----
+        public static void Stethoscope(Graphics g, RectangleF r, Color c)
+        {
+            // PC-Check: Häkchen in einem Kreis mit Puls
+            using (var p = P(c, W(r)))
+            {
+                var a = RectangleF.Inflate(r, -r.Width * 0.12f, -r.Height * 0.12f);
+                g.DrawArc(p, a, -60, 300);
+                g.DrawLines(p, new[] { new PointF(a.X + a.Width * 0.22f, a.Y + a.Height * 0.52f), new PointF(a.X + a.Width * 0.42f, a.Y + a.Height * 0.7f), new PointF(a.Right, a.Y + a.Height * 0.12f) });
+            }
+        }
+        public static void Package(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                float cx = r.X + r.Width / 2, t = r.Y + r.Height * 0.14f, b = r.Bottom - r.Height * 0.12f, l = r.X + r.Width * 0.14f, rr = r.Right - r.Width * 0.14f, m = r.Y + r.Height * 0.32f;
+                g.DrawPolygon(p, new[] { new PointF(cx, t), new PointF(rr, m), new PointF(rr, b - r.Height * 0.18f), new PointF(cx, b), new PointF(l, b - r.Height * 0.18f), new PointF(l, m) });
+                g.DrawLines(p, new[] { new PointF(l, m), new PointF(cx, m + r.Height * 0.18f), new PointF(rr, m) });
+                g.DrawLine(p, cx, m + r.Height * 0.18f, cx, b);
+            }
+        }
+        public static void Wrench(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r) * 1.1f))
+            {
+                float k = r.Width;
+                var hc = new PointF(r.X + k * 0.66f, r.Y + k * 0.34f); float hr = k * 0.2f;
+                g.DrawArc(p, hc.X - hr, hc.Y - hr, hr * 2, hr * 2, 100, 250);
+                g.DrawLine(p, hc.X - hr * 0.7f, hc.Y + hr * 0.7f, r.X + k * 0.18f, r.Bottom - k * 0.18f);
+            }
+        }
+        public static void Lock(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var body = new RectangleF(r.X + r.Width * 0.2f, r.Y + r.Height * 0.44f, r.Width * 0.6f, r.Height * 0.44f);
+                using (var path = Theme.Round(body, r.Width * 0.08f)) g.DrawPath(p, path);
+                g.DrawArc(p, r.X + r.Width * 0.32f, r.Y + r.Height * 0.12f, r.Width * 0.36f, r.Height * 0.62f, 180, 180);
+                g.DrawLine(p, r.X + r.Width * 0.32f, r.Y + r.Height * 0.43f, r.X + r.Width * 0.32f, r.Y + r.Height * 0.44f);
+            }
+        }
+        public static void Monitor(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var s = new RectangleF(r.X + r.Width * 0.1f, r.Y + r.Height * 0.16f, r.Width * 0.8f, r.Height * 0.52f);
+                using (var path = Theme.Round(s, r.Width * 0.06f)) g.DrawPath(p, path);
+                g.DrawLine(p, r.X + r.Width * 0.5f, s.Bottom, r.X + r.Width * 0.5f, r.Bottom - r.Height * 0.14f);
+                g.DrawLine(p, r.X + r.Width * 0.32f, r.Bottom - r.Height * 0.14f, r.X + r.Width * 0.68f, r.Bottom - r.Height * 0.14f);
+            }
+        }
+        public static void Keyboard(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            using (var b = new SolidBrush(c))
+            {
+                var s = new RectangleF(r.X + r.Width * 0.08f, r.Y + r.Height * 0.26f, r.Width * 0.84f, r.Height * 0.48f);
+                using (var path = Theme.Round(s, r.Width * 0.07f)) g.DrawPath(p, path);
+                float d = r.Width * 0.07f;
+                for (int i = 0; i < 4; i++) g.FillEllipse(b, s.X + s.Width * (0.2f + i * 0.2f) - d / 2, s.Y + s.Height * 0.34f - d / 2, d, d);
+                g.DrawLine(p, s.X + s.Width * 0.3f, s.Y + s.Height * 0.7f, s.X + s.Width * 0.7f, s.Y + s.Height * 0.7f);
+            }
+        }
+        public static void Mic(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var cap = new RectangleF(r.X + r.Width * 0.36f, r.Y + r.Height * 0.1f, r.Width * 0.28f, r.Height * 0.46f);
+                using (var path = Theme.Round(cap, cap.Width / 2)) g.DrawPath(p, path);
+                g.DrawArc(p, r.X + r.Width * 0.24f, r.Y + r.Height * 0.22f, r.Width * 0.52f, r.Height * 0.48f, 0, 180);
+                g.DrawLine(p, r.X + r.Width / 2, r.Y + r.Height * 0.7f, r.X + r.Width / 2, r.Bottom - r.Height * 0.1f);
+            }
+        }
+        public static void Rocket(Graphics g, RectangleF r, Color c)
+        {
+            // Startzeit: Stoppuhr mit Pfeil
+            using (var p = P(c, W(r)))
+            {
+                var a = new RectangleF(r.X + r.Width * 0.16f, r.Y + r.Height * 0.22f, r.Width * 0.68f, r.Height * 0.68f);
+                g.DrawEllipse(p, a);
+                float cx = a.X + a.Width / 2, cy = a.Y + a.Height / 2;
+                g.DrawLine(p, cx, cy, cx + a.Width * 0.2f, cy - a.Height * 0.2f);
+                g.DrawLine(p, cx - r.Width * 0.1f, r.Y + r.Height * 0.1f, cx + r.Width * 0.1f, r.Y + r.Height * 0.1f);
+                g.DrawLine(p, cx, r.Y + r.Height * 0.1f, cx, a.Y);
+            }
+        }
+        public static void Pie(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var a = RectangleF.Inflate(r, -r.Width * 0.14f, -r.Height * 0.14f);
+                g.DrawArc(p, a, 0, 270);
+                float cx = a.X + a.Width / 2, cy = a.Y + a.Height / 2;
+                g.DrawLines(p, new[] { new PointF(a.Right + r.Width * 0.05f, cy - r.Height * 0.05f), new PointF(cx + r.Width * 0.05f, cy - r.Height * 0.05f), new PointF(cx + r.Width * 0.05f, a.Y - r.Height * 0.05f) });
+            }
+        }
+        public static void Globe(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var a = RectangleF.Inflate(r, -r.Width * 0.12f, -r.Height * 0.12f);
+                g.DrawEllipse(p, a);
+                g.DrawEllipse(p, a.X + a.Width * 0.28f, a.Y, a.Width * 0.44f, a.Height);
+                g.DrawLine(p, a.X, a.Y + a.Height / 2, a.Right, a.Y + a.Height / 2);
+            }
+        }
+        public static void Phone(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var a = new RectangleF(r.X + r.Width * 0.28f, r.Y + r.Height * 0.08f, r.Width * 0.44f, r.Height * 0.84f);
+                using (var path = Theme.Round(a, r.Width * 0.08f)) g.DrawPath(p, path);
+                g.DrawLine(p, a.X + a.Width * 0.38f, a.Bottom - a.Height * 0.12f, a.Right - a.Width * 0.38f, a.Bottom - a.Height * 0.12f);
+            }
+        }
+        public static void Key(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                float d = r.Width * 0.34f;
+                g.DrawEllipse(p, r.X + r.Width * 0.12f, r.Y + r.Height * 0.33f, d, d);
+                float y = r.Y + r.Height * 0.33f + d / 2;
+                g.DrawLine(p, r.X + r.Width * 0.12f + d, y, r.Right - r.Width * 0.1f, y);
+                g.DrawLine(p, r.Right - r.Width * 0.14f, y, r.Right - r.Width * 0.14f, y + r.Height * 0.16f);
+                g.DrawLine(p, r.Right - r.Width * 0.3f, y, r.Right - r.Width * 0.3f, y + r.Height * 0.12f);
+            }
+        }
+        public static void Memory(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var a = new RectangleF(r.X + r.Width * 0.08f, r.Y + r.Height * 0.3f, r.Width * 0.84f, r.Height * 0.34f);
+                using (var path = Theme.Round(a, r.Width * 0.05f)) g.DrawPath(p, path);
+                for (int i = 0; i < 3; i++) g.DrawRectangle(p, a.X + a.Width * (0.12f + i * 0.28f), a.Y + a.Height * 0.25f, a.Width * 0.18f, a.Height * 0.5f);
+                for (int i = 0; i < 6; i++) { float x = a.X + a.Width * (0.1f + i * 0.16f); g.DrawLine(p, x, a.Bottom, x, a.Bottom + r.Height * 0.12f); }
+            }
+        }
+        public static void Restore(Graphics g, RectangleF r, Color c)
+        {
+            using (var p = P(c, W(r)))
+            {
+                var a = RectangleF.Inflate(r, -r.Width * 0.16f, -r.Height * 0.16f);
+                g.DrawArc(p, a, 200, 300);
+                float x0 = a.X + a.Width * 0.03f, y0 = a.Y + a.Height * 0.32f;
+                g.DrawLines(p, new[] { new PointF(x0 - r.Width * 0.02f, y0 - r.Height * 0.2f), new PointF(x0, y0), new PointF(x0 + r.Width * 0.2f, y0 + r.Height * 0.01f) });
+                float cx = a.X + a.Width / 2, cy = a.Y + a.Height / 2;
+                g.DrawLines(p, new[] { new PointF(cx, cy - a.Height * 0.24f), new PointF(cx, cy), new PointF(cx + a.Width * 0.16f, cy + a.Height * 0.12f) });
+            }
+        }
     }
 }

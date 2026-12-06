@@ -51,7 +51,7 @@ namespace Corenook
                 SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
                 Theme.Dark = Settings.Current.Dark; Theme.PaletteIndex = Math.Max(0, Math.Min(Theme.Palettes.Length - 1, Settings.Current.Palette)); Theme.AccentOverride = Settings.Current.AccentColor;
                 Corenook.SystemTools.Drivers.Demo = demo; Corenook.SystemTools.Startup.Demo = demo; Corenook.SystemTools.NetScan.Demo = demo; Corenook.SystemTools.EventLogs.Demo = demo; Corenook.SystemTools.SpeedTest.Demo = demo && Environment.GetEnvironmentVariable("CORENOOK_REAL_SPEEDTEST") != "1";
-                Corenook.Privacy.Tweaks.Demo = demo;
+                Corenook.Privacy.Tweaks.Demo = demo; AppInfo.Demo = demo;
                 Corenook.SystemTools.Disks.Demo = demo; Corenook.SystemTools.Cleaner.Demo = demo && Environment.GetEnvironmentVariable("CORENOOK_REAL_CLEAN") != "1";
                 Corenook.Bench.DiskBench.Demo = demo && Environment.GetEnvironmentVariable("CORENOOK_REAL_DISKBENCH") != "1";
                 Corenook.Online.Server.DemoServer = demo && Environment.GetEnvironmentVariable("CORENOOK_REAL_SERVER") != "1";

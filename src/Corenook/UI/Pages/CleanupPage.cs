@@ -43,7 +43,7 @@ namespace Corenook.UI.Pages
             ScanAll();
         }
 
-        static string Size(long b) => b <= 0 ? "0 MB" : b >= 1_000_000_000 ? (b / 1e9).ToString("0.0", AppInfo.De) + " GB" : b >= 1_000_000 ? (b / 1e6).ToString("0", AppInfo.De) + " MB" : Math.Max(1, b / 1000).ToString("0", AppInfo.De) + " KB";
+        static string SizeText(long b) => b <= 0 ? "0 MB" : b >= 1_000_000_000 ? (b / 1e9).ToString("0.0", AppInfo.De) + " GB" : b >= 1_000_000 ? (b / 1e6).ToString("0", AppInfo.De) + " MB" : Math.Max(1, b / 1000).ToString("0", AppInfo.De) + " KB";
         static long FreeSystem() { try { return new DriveInfo(Path.GetPathRoot(AppInfo.IsWindows ? Environment.SystemDirectory : Path.GetTempPath())).AvailableFreeSpace; } catch { return -1; } }
 
         async void ScanAll()
@@ -95,7 +95,7 @@ namespace Corenook.UI.Pages
                     {
                         Icon = kv.Key == "Browser" ? (Action<Graphics, RectangleF, Color>)Icons.Network : c.Key == "bin" ? Icons.Trash : kv.Key == "Programme" ? Icons.Chip : Icons.Folder,
                         Title = c.Name, Sub = c.Desc,
-                        Value = !c.Scanned ? "…" : cleaned && c.Freed > 0 ? "− " + Size(c.Freed) : Size(c.Size),
+                        Value = !c.Scanned ? "…" : cleaned && c.Freed > 0 ? "− " + SizeText(c.Freed) : SizeText(c.Size),
                         ValueSub = !c.Scanned ? "wird geprüft" : cleaned && checks[c.Key].Checked ? (c.Failed > 0 ? c.Failed + " in Benutzung" : "entfernt") : c.Files > 0 ? c.Files.ToString("N0", AppInfo.De) + " Dateien" : "",
                         Dim = c.Scanned && c.Size == 0,
                         Badge = c.Risk >= 2 ? "Vorsicht" : c.Risk == 1 ? "Hinweis" : null,
@@ -119,9 +119,9 @@ namespace Corenook.UI.Pages
             long free = FreeSystem();
             if (!cleaned)
             {
-                head.Heading = total > 0 ? Size(total) + " können freigegeben werden" : "Alles sauber";
+                head.Heading = total > 0 ? SizeText(total) + " können freigegeben werden" : "Alles sauber";
                 head.Text2 = (total > 0 ? "Ausgewählt: " + sel.Count(c => c.Size > 0) + (sel.Count(c => c.Size > 0) == 1 ? " Bereich. " : " Bereiche. ") : "In den ausgewählten Bereichen gibt es nichts zu löschen. ") +
-                             (free >= 0 ? "Frei auf dem Systemlaufwerk: " + Size(free) + ". " : "") +
+                             (free >= 0 ? "Frei auf dem Systemlaufwerk: " + SizeText(free) + ". " : "") +
                              "Dateien, die gerade benutzt werden, überspringt Corenook automatisch. Schließe am besten vorher deine Browser.";
             }
             cleanBtn.Enabled = total > 0;
@@ -149,10 +149,10 @@ namespace Corenook.UI.Pages
             foreach (var c in sel) { c.Size = Math.Max(0, c.Size - c.Freed); }
             cleaned = true; busy = false;
             head.Progress.Visible = false; head.ProgressText = null;
-            head.Heading = Size(freed) + " freigegeben";
+            head.Heading = SizeText(freed) + " freigegeben";
             long after = FreeSystem();
             head.Text2 = (failed > 0 ? failed.ToString("N0", AppInfo.De) + " Dateien wurden gerade benutzt und übersprungen – nach einem Neustart lassen sie sich meist löschen. " : "Alle ausgewählten Dateien wurden entfernt. ") +
-                         (after >= 0 ? "Jetzt frei auf dem Systemlaufwerk: " + Size(after) + "." : "");
+                         (after >= 0 ? "Jetzt frei auf dem Systemlaufwerk: " + SizeText(after) + "." : "");
             foreach (var k in checks.Values) k.Enabled = true;
             scanBtn.Enabled = true; cleanBtn.Enabled = false;
             Fill(); head.Refresh2();
