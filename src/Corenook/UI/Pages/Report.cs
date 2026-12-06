@@ -488,7 +488,7 @@ namespace Corenook.UI.Pages
                     Theme.DrawText(g, sub, Theme.Font(13), Theme.Text2, new RectangleF(x, r.Y + S(46), S(420), S(20)));
                     // Spitzenwerte
                     float cx = r.Right - p - S(30);
-                    foreach (var m in Metrics.Temps.Reverse())
+                    foreach (var m in Enumerable.Reverse(Metrics.Temps))
                     {
                         var v = s.SummaryMax[(int)m];
                         if (float.IsNaN(v)) continue;
