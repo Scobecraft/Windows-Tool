@@ -79,6 +79,13 @@ namespace Corenook.UI.Pages
         public static async void Install()
         {
             if (Available == null || Busy) return;
+            if (!AppInfo.IsWindows && !App.Hub.IsDemo)
+            {
+                // Linux/macOS: kein Setup – das neue Paket gibt es auf der Download-Seite
+                Status = "Lade Corenook " + Available.Version + " für " + AppInfo.OsName + " von der Download-Seite und ersetze den Programmordner.";
+                try { System.Diagnostics.Process.Start(AppInfo.IsMac ? "open" : "xdg-open", Server.Url + "/#download"); } catch (Exception ex) { Log.Write("Download-Seite öffnen: " + ex.Message); }
+                Changed?.Invoke(); return;
+            }
             if (App.Recorder.Running && TDialog.Ask(App.Main, "Langzeittest läuft", "Für das Update wird Corenook beendet und der laufende Test gestoppt.", "Trotzdem aktualisieren", "Abbrechen", true) != DialogResult.OK) return;
             Busy = true; Progress = 0; Status = "Update wird heruntergeladen …"; Changed?.Invoke();
             try

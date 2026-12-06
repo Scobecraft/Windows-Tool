@@ -9,6 +9,7 @@ Corenook ist fest mit **https://wintool.scobecraft.pro/corenook** verbunden – 
 |---|---|
 | `check.php` | Corenook fragt hier nach Updates (Kanal Stabil/Beta) und zählt anonym mit. |
 | `latest.json` / `latest-beta.json` | Werden automatisch erstellt: aktuelle Version je Kanal. Ältere Corenook-Versionen lesen direkt `latest.json`. |
+| `latest-mac.json` / `latest-linux.json` / `latest-portable.json` | Werden automatisch erstellt: aktuelles Paket für macOS, Linux und Windows ohne Installation. |
 | `files/` | Hochgeladene Setups (`Corenook-Setup-x.y.z.exe`). |
 | `feedback.php` | Nimmt Feedback und Absturzberichte inklusive Bildern aus Corenook entgegen. |
 | `bench.php` | Nimmt Benchmark-Ergebnisse entgegen, wenn jemand in Corenook auf „Ergebnis hochladen“ klickt (und entfernt sie wieder). |
@@ -124,6 +125,10 @@ Die Texte beschreiben genau, was Server und Programm verarbeiten. Sie sind eine 
    git tag v1.2.0 && git push origin v1.2.0
    ```
    Für eine Beta: Tag `v1.3.0-beta`. GitHub baut, signiert (falls Zertifikat hinterlegt), legt ein Release an und lädt das Setup auf den Server.
+
+**macOS, Linux und Windows ohne Installation:** `./build.sh` legt die Pakete mit in `dist/` ab. In `admin.php` unter **macOS, Linux und Windows ohne Installation** Plattform wählen und `Corenook-x.y.z-macOS.zip`, `Corenook-x.y.z-Linux.tar.gz` bzw. `Corenook-x.y.z-Windows-Portable.zip` hochladen. Die Version kommt aus dem Dateinamen, das alte Paket wird gelöscht. Per API: Feld `platform=mac|linux|portable`.
+
+**Download als ZIP:** Beim Hochladen eines Setups packt der Server es zusätzlich in `Corenook-Setup-x.y.z.zip` (braucht die PHP-Erweiterung `zip`: `apt install php-zip`). Die Webseite bietet dann das ZIP an (`?dl=1`), das Setup direkt unter `?dl=exe`. Ohne `php-zip` gibt es nur die EXE.
 
 **Kanäle:** Nutzer wählen in Corenook unter Einstellungen „Stabil“ oder „Beta“. Beta-Nutzer bekommen jeweils die neueste Version aus beiden Kanälen.
 

@@ -80,14 +80,15 @@ namespace Corenook.Online
                 bool beta = st.UpdateChannel == 1;
                 string q = "?v=" + Uri.EscapeDataString(AppInfo.Version) + "&ch=" + (beta ? "beta" : "stable") + "&os=" + Uri.EscapeDataString(Environment.OSVersion.Version.ToString());
                 if (st.ShareStats && st.InstallId.Length == 32) q += "&id=" + st.InstallId; // zufällige ID, ohne Bezug zu Person oder Hardware
+                if (!AppInfo.IsWindows) q += "&platform=" + AppInfo.PlatformId;  // Linux/macOS: eigenes Paket
                 var resp = await c.GetAsync(Server.Url + "/check.php" + q, ct);
                 bool isJson = resp.Content.Headers.ContentType?.MediaType?.Contains("json") ?? false;
                 if (resp.StatusCode == HttpStatusCode.NotFound && !isJson || (int)resp.StatusCode >= 500)
                 {
                     // Älterer Server ohne check.php: statische Datei
                     resp.Dispose();
-                    resp = await c.GetAsync(Server.Url + (beta ? "/latest-beta.json" : "/latest.json") + "?v=" + AppInfo.Version, ct);
-                    if (beta && resp.StatusCode == HttpStatusCode.NotFound) { resp.Dispose(); resp = await c.GetAsync(Server.Url + "/latest.json?v=" + AppInfo.Version, ct); }
+                    resp = await c.GetAsync(Server.Url + (!AppInfo.IsWindows ? "/latest-" + AppInfo.PlatformId + ".json" : beta ? "/latest-beta.json" : "/latest.json") + "?v=" + AppInfo.Version, ct);
+                    if (beta && AppInfo.IsWindows && resp.StatusCode == HttpStatusCode.NotFound) { resp.Dispose(); resp = await c.GetAsync(Server.Url + "/latest.json?v=" + AppInfo.Version, ct); }
                 }
                 if (resp.StatusCode == HttpStatusCode.NotFound) throw new InvalidDataException("Auf dem Server ist noch keine Version veröffentlicht.");
                 resp.EnsureSuccessStatusCode();
@@ -294,6 +295,7 @@ namespace Corenook.Online
             try
             {
                 if (AppInfo.IsWindows) { var m = new MEMORYSTATUSEX(); m.dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf(m); if (GlobalMemoryStatusEx(ref m)) return (int)Math.Round(m.ullTotalPhys / 1073741824.0); }
+                else if (AppInfo.IsMac) return (int)Math.Round(long.Parse(Corenook.Sensors.UnixSource.Run("sysctl", "-n hw.memsize").Trim()) / 1073741824.0);
                 else if (File.Exists("/proc/meminfo")) { var l = File.ReadLines("/proc/meminfo").First(); return (int)Math.Round(long.Parse(new string(l.Where(char.IsDigit).ToArray())) / 1048576.0); }
             }
             catch { }
@@ -302,7 +304,7 @@ namespace Corenook.Online
         public static string OsName()
         {
             var v = Environment.OSVersion.Version;
-            if (!AppInfo.IsWindows) return "Windows 11";
+            if (!AppInfo.IsWindows) return AppInfo.Demo ? "Windows 11" : AppInfo.OsName;
             return v.Major >= 10 ? (v.Build >= 22000 ? "Windows 11" : "Windows 10") : "Windows " + v.Major + "." + v.Minor;
         }
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]

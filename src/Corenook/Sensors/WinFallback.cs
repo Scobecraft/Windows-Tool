@@ -24,6 +24,7 @@ namespace Corenook.Sensors
         DateTime gpuEnum = DateTime.MinValue, diskRead = DateTime.MinValue;
         List<(string name, float temp)> diskTemps = new List<(string, float)>();
         bool opened;
+        volatile bool diskBusy;
         /// <summary>Welche Werte zuletzt aus Windows-Quellen kamen (für die Anzeige der Quelle).</summary>
         public readonly HashSet<string> Used = new HashSet<string>();
 
@@ -165,7 +166,12 @@ namespace Corenook.Sensors
             // ---- SSD-Temperatur über die Windows-Speicherverwaltung (alle 30 s) ----
             if (!list.Any(r => r.HwKind == HwKind.Storage && r.Kind == SKind.Temperature && Ok(r.Value, 5, 100)))
             {
-                if ((DateTime.Now - diskRead).TotalSeconds > 30) { diskRead = DateTime.Now; diskTemps = ReadDiskTemps(); }
+                // Im Hintergrund lesen: die Abfragen (v. a. PowerShell beim ersten Mal) dürfen die Live-Werte nicht aufhalten
+                if ((DateTime.Now - diskRead).TotalSeconds > 30 && !diskBusy)
+                {
+                    diskRead = DateTime.Now; diskBusy = true;
+                    System.Threading.Tasks.Task.Run(() => { try { diskTemps = ReadDiskTemps(); } catch { } finally { diskBusy = false; } });
+                }
                 foreach (var d in diskTemps) Add(d.name, HwKind.Storage, SKind.Temperature, "Temperature", d.temp);
                 if (diskTemps.Count > 0) Used.Add("disk-temp");
             }
@@ -218,90 +224,142 @@ namespace Corenook.Sensors
             int end = off; while (end < b.Length && b[end] != 0) end++;
             return System.Text.Encoding.ASCII.GetString(b, off, end - off).Trim();
         }
-        /// <summary>NVMe-Gesundheitswerte (SMART-Logseite 2) über StorageDeviceProtocolSpecificProperty – so liest auch CrystalDiskInfo.
-        /// Byte 1–2 der Logseite: Gesamttemperatur in Kelvin.</summary>
-        static float NvmeTemp(Microsoft.Win32.SafeHandles.SafeFileHandle h)
+        /// <summary>NVMe-Gesundheitswerte (SMART-Logseite 2) über die Protokoll-Abfrage von Windows – so liest auch CrystalDiskInfo.
+        /// propertyId 49 = Adapter (stornvme, häufigster Weg), 50 = Gerät. Byte 1–2 der Logseite: Gesamttemperatur in Kelvin.</summary>
+        static float NvmeTemp(Microsoft.Win32.SafeHandles.SafeFileHandle h, int propertyId)
         {
             const int hdr = 8, spec = 40, log = 512;
             var buf = new byte[hdr + spec + log];
-            BitConverter.GetBytes(50).CopyTo(buf, 0);      // PropertyId = StorageDeviceProtocolSpecificProperty
+            BitConverter.GetBytes(propertyId).CopyTo(buf, 0);
             BitConverter.GetBytes(0).CopyTo(buf, 4);       // QueryType = PropertyStandardQuery
             BitConverter.GetBytes(3).CopyTo(buf, 8);       // ProtocolType = NVMe
             BitConverter.GetBytes(2).CopyTo(buf, 12);      // DataType = Logseite
             BitConverter.GetBytes(2).CopyTo(buf, 16);      // Logseite 2 = SMART/Gesundheit
-            BitConverter.GetBytes(spec).CopyTo(buf, 24);   // ProtocolDataOffset
+            BitConverter.GetBytes(spec).CopyTo(buf, 24);   // ProtocolDataOffset (ab Beginn von STORAGE_PROTOCOL_SPECIFIC_DATA)
             BitConverter.GetBytes(log).CopyTo(buf, 28);    // ProtocolDataLength
             if (!DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, buf, buf.Length, buf, buf.Length, out int n, IntPtr.Zero) || n < hdr + spec) return float.NaN;
             int off = BitConverter.ToInt32(buf, hdr + 16), len = BitConverter.ToInt32(buf, hdr + 20);
             int at = hdr + off;
             if (off <= 0 || len < 3 || at + 3 > buf.Length) return float.NaN;
             int kelvin = BitConverter.ToUInt16(buf, at + 1);
-            return kelvin > 273 ? kelvin - 273 : float.NaN;
+            return kelvin > 273 && kelvin < 400 ? kelvin - 273 : float.NaN;
+        }
+
+        /// <summary>Temperatur aus der allgemeinen Abfrage (52 = Gerät, 51 = Adapter).</summary>
+        static float TempProperty(Microsoft.Win32.SafeHandles.SafeFileHandle h, int propertyId)
+        {
+            var t = Query(h, propertyId, 512);
+            if (t == null || BitConverter.ToUInt16(t, 12) == 0) return float.NaN;
+            float c = BitConverter.ToInt16(t, 26); // erstes STORAGE_TEMPERATURE_INFO.Temperature in °C
+            return c > 5 && c < 100 ? c : float.NaN;
         }
 
         static bool diskLogged;
+        /// <summary>Name des ersten Laufwerks – wird auch angezeigt, wenn keine Temperatur lesbar ist.</summary>
+        public static string DiskName;
 
-        /// <summary>Temperatur aller physischen Laufwerke: erst die allgemeine Temperaturabfrage, dann die NVMe-Gesundheitswerte.</summary>
-        public static List<(string, float)> ReadDiskTempsIoctl()
+        /// <summary>Temperatur aller physischen Laufwerke: mehrere Treiber-Abfragen nacheinander.</summary>
+        public static List<(string, float)> ReadDiskTempsIoctl(List<string> log)
         {
             var res = new List<(string, float)>();
-            var log = new List<string>();
-            for (int i = 0; i < 16; i++)
+            int missing = 0;
+            for (int i = 0; i < 32 && missing < 4; i++)
             {
-                bool exists = true, found = false;
+                bool found = false, opened = false;
                 string name = "";
-                // Erst ohne Zugriffsrechte (reicht meist), dann mit Lesezugriff, dann Lesen+Schreiben (für NVMe-Abfragen nötig)
+                // Erst ohne Zugriffsrechte, dann Lesen, dann Lesen+Schreiben (NVMe-Abfragen verlangen das bei manchen Treibern)
                 foreach (uint access in new uint[] { 0, 0x80000000, 0xC0000000 })
                 {
                     if (found) break;
                     try
                     {
-                        using (var h = CreateFile(@"\\.\PhysicalDrive" + i, access, 3 /*Lesen+Schreiben teilen*/, IntPtr.Zero, 3 /*OPEN_EXISTING*/, 0, IntPtr.Zero))
+                        using (var h = CreateFile(@"\\.\PhysicalDrive" + i, access, 3, IntPtr.Zero, 3 /*OPEN_EXISTING*/, 0, IntPtr.Zero))
                         {
-                            if (h.IsInvalid) { int err = Marshal.GetLastWin32Error(); if (err == 2) exists = false; else log.Add("Laufwerk " + i + ": Öffnen fehlgeschlagen (" + err + ")"); if (!exists) break; continue; }
-                            if (name.Length == 0) { var d = Query(h, 0 /*StorageDeviceProperty*/, 1024); name = d != null ? (Str(d, 12) + " " + Str(d, 16)).Trim() : ""; }
-                            float c = float.NaN;
-                            var t = Query(h, 52 /*StorageDeviceTemperatureProperty*/, 512);
-                            if (t != null && BitConverter.ToUInt16(t, 12) > 0) c = BitConverter.ToInt16(t, 26); // erstes STORAGE_TEMPERATURE_INFO.Temperature in °C
-                            string how = "Temperaturabfrage";
-                            if (!(c > 5 && c < 100)) { c = NvmeTemp(h); how = "NVMe-Gesundheitswerte"; }
-                            if (c > 5 && c < 100)
+                            if (h.IsInvalid) { int err = Marshal.GetLastWin32Error(); if (err != 2) log.Add("Laufwerk " + i + ": Öffnen mit Rechten " + access.ToString("X") + " fehlgeschlagen (Fehler " + err + ")"); continue; }
+                            opened = true;
+                            if (name.Length == 0) { var d = Query(h, 0 /*StorageDeviceProperty*/, 1024); name = d != null ? (Str(d, 12) + " " + Str(d, 16)).Trim() : ""; if (name.Length > 0 && DiskName == null) DiskName = name; }
+                            foreach (var (how, read) in new (string, Func<float>)[]
                             {
-                                res.Add((name.Length > 0 ? name : "Laufwerk " + i, c));
-                                log.Add("Laufwerk " + i + " (" + name + "): " + c + " °C über " + how);
-                                found = true;
+                                ("Temperaturabfrage Gerät", () => TempProperty(h, 52)),
+                                ("Temperaturabfrage Adapter", () => TempProperty(h, 51)),
+                                ("NVMe-Gesundheitswerte (Adapter)", () => NvmeTemp(h, 49)),
+                                ("NVMe-Gesundheitswerte (Gerät)", () => NvmeTemp(h, 50)),
+                            })
+                            {
+                                float c = float.NaN;
+                                try { c = read(); } catch { }
+                                if (c > 5 && c < 100)
+                                {
+                                    res.Add((name.Length > 0 ? name : "Laufwerk " + i, c));
+                                    log.Add("Laufwerk " + i + " (" + name + "): " + c + " °C über " + how);
+                                    found = true; break;
+                                }
                             }
-                            else if (access == 0xC0000000) log.Add("Laufwerk " + i + " (" + name + "): keine Temperatur (Fehler " + Marshal.GetLastWin32Error() + ")");
+                            if (!found && access == 0xC0000000) log.Add("Laufwerk " + i + " (" + name + "): Treiber liefert keine Temperatur (Fehler " + Marshal.GetLastWin32Error() + ")");
                         }
                     }
                     catch (Exception ex) { log.Add("Laufwerk " + i + ": " + ex.Message); }
                 }
-                if (!exists) break;
+                missing = opened ? 0 : missing + 1;
             }
-            if (!diskLogged) { diskLogged = true; Log.Write("SSD-Temperatur: " + (log.Count == 0 ? "keine Laufwerke gefunden" : string.Join("; ", log))); }
+            return res;
+        }
+
+        /// <summary>Windows-Speicherverwaltung über PowerShell (Get-StorageReliabilityCounter) – derselbe Weg wie „Einstellungen → Datenträger“.</summary>
+        static List<(string, float)> ReadDiskTempsPowerShell(List<string> log)
+        {
+            var res = new List<(string, float)>();
+            var r = Shell.PowerShell("Get-PhysicalDisk | ForEach-Object { $c = $_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; $_.FriendlyName + '|' + $c.Temperature }", 20000);
+            foreach (var line in (r.Output ?? "").Split('\n'))
+            {
+                var p = line.Trim().Split('|');
+                if (p.Length < 2) continue;
+                if (DiskName == null && p[0].Length > 0) DiskName = p[0];
+                if (float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var c) && c > 5 && c < 100) res.Add((p[0], c));
+            }
+            log.Add("PowerShell: " + (res.Count > 0 ? string.Join(", ", res.Select(x => x.Item1 + " " + x.Item2 + " °C")) : "keine Temperatur" + (string.IsNullOrWhiteSpace(r.Output) ? " (keine Ausgabe, Exit " + r.Exit + ")" : " (" + r.Output.Trim().Replace("\r", "").Replace("\n", "; ") + ")")));
             return res;
         }
 
         static List<(string, float)> ReadDiskTemps()
         {
+            var log = new List<string>();
             var res = new List<(string, float)>();
-            try { res = ReadDiskTempsIoctl(); if (res.Count > 0) return res; }
-            catch (Exception ex) { Log.Write("SSD-Temperatur (Treiber): " + ex.Message); }
-            try
+            try { res = ReadDiskTempsIoctl(log); } catch (Exception ex) { log.Add("Treiber: " + ex.Message); }
+            if (res.Count == 0)
             {
-                var scope = new System.Management.ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
-                using (var s = new System.Management.ManagementObjectSearcher(scope, new System.Management.ObjectQuery("SELECT * FROM MSFT_PhysicalDisk")))
-                    foreach (System.Management.ManagementObject d in s.Get())
-                    {
-                        string name = (d["FriendlyName"] as string ?? "Datenträger").Trim();
-                        foreach (System.Management.ManagementObject rc in d.GetRelated("MSFT_StorageReliabilityCounter"))
+                try
+                {
+                    var scope = new System.Management.ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
+                    using (var s = new System.Management.ManagementObjectSearcher(scope, new System.Management.ObjectQuery("SELECT * FROM MSFT_PhysicalDisk")))
+                        foreach (System.Management.ManagementObject d in s.Get())
                         {
-                            var t = rc["Temperature"];
-                            if (t != null) { float c = Convert.ToSingle(t); if (c > 5 && c < 100) res.Add((name, c)); }
+                            string name = (d["FriendlyName"] as string ?? "Datenträger").Trim();
+                            if (DiskName == null) DiskName = name;
+                            foreach (System.Management.ManagementObject rc in d.GetRelated("MSFT_StorageReliabilityCounter"))
+                            {
+                                var t = rc["Temperature"];
+                                if (t != null) { float c = Convert.ToSingle(t); if (c > 5 && c < 100) res.Add((name, c)); }
+                            }
                         }
-                    }
+                    log.Add("Speicherverwaltung (WMI): " + (res.Count > 0 ? "ok" : "keine Temperatur"));
+                }
+                catch (Exception ex) { log.Add("Speicherverwaltung (WMI): " + ex.Message); }
             }
-            catch (Exception ex) { Log.Write("SSD-Temperatur (Windows): " + ex.Message); }
+            if (res.Count == 0 && !diskLogged) // PowerShell nur einmal versuchen – braucht ein paar Sekunden
+            {
+                try { res = ReadDiskTempsPowerShell(log); } catch (Exception ex) { log.Add("PowerShell: " + ex.Message); }
+            }
+            if (DiskName == null)
+            {
+                try
+                {
+                    using (var s = new System.Management.ManagementObjectSearcher("SELECT Model FROM Win32_DiskDrive"))
+                        foreach (System.Management.ManagementObject o in s.Get()) { DiskName = (o["Model"] as string)?.Trim(); if (!string.IsNullOrEmpty(DiskName)) break; }
+                }
+                catch { }
+            }
+            if (!diskLogged) { diskLogged = true; Log.Write("SSD-Temperatur: " + (log.Count == 0 ? "keine Laufwerke gefunden" : string.Join("; ", log)) + " | Laufwerk: " + (DiskName ?? "unbekannt")); }
             return res;
         }
 

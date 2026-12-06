@@ -112,6 +112,10 @@ namespace Corenook.UI
             factories[Nav.Tools] = () => new ToolsPage();
             factories[Nav.Optimize] = () => new OptimizePage();
             factories[Nav.Battery] = () => new InfoPage(true);
+            // Linux/macOS: nur Bereiche, die dort echte Werte liefern
+            if (!AppInfo.IsWindows && !App.Hub.IsDemo)
+                foreach (var n in new[] { Nav.Fans, Nav.Check, Nav.Space, Nav.Programs, Nav.Drivers, Nav.Autostart, Nav.Optimize, Nav.Security, Nav.Privacy, Nav.Repair, Nav.Logs, Nav.Tools })
+                    factories.Remove(n);
             Get(Nav.Overview); Get(Nav.LongTest); Get(Nav.History);
             ShowPage(Nav.Overview);
 
@@ -150,6 +154,7 @@ namespace Corenook.UI
         public void ShowSettings() => ShowPage(Nav.Settings);
         public void ShowPage(Nav n)
         {
+            if (!factories.ContainsKey(n)) n = Nav.Overview; // Bereich gibt es auf diesem System nicht (z. B. unter Linux/macOS)
             var p = Get(n);
             CurrentNav = n;
             if (current == p) { side.Invalidate(); return; }
@@ -290,6 +295,8 @@ namespace Corenook.UI
 
         public void HideToTray(bool fromTest = false)
         {
+            // Linux/macOS: Infobereich gibt es nicht überall – dort nur minimieren, damit das Fenster erreichbar bleibt
+            if (!AppInfo.IsWindows) { WindowState = FormWindowState.Minimized; return; }
             Hide();
             if (!Settings.Current.TrayHintShown || fromTest)
             {
@@ -301,7 +308,7 @@ namespace Corenook.UI
 
         public void CloseRequested()
         {
-            if (Settings.Current.CloseToTray) { HideToTray(); return; }
+            if (Settings.Current.CloseToTray && AppInfo.IsWindows) { HideToTray(); return; }
             ExitApp();
         }
 

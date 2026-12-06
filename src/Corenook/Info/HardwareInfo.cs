@@ -61,7 +61,8 @@ namespace Corenook.Info
 
         public static Inventory Read(bool demo)
         {
-            if (demo || !AppInfo.IsWindows) return Demo();
+            if (demo) return Demo();
+            if (!AppInfo.IsWindows) return UnixInfo.Read();
             var inv = new Inventory();
             const string cim = @"root\CIMV2";
             var cs = Query(cim, "SELECT Manufacturer, Model, PCSystemType FROM Win32_ComputerSystem").FirstOrDefault();
@@ -183,7 +184,8 @@ namespace Corenook.Info
         /// <summary>Nur den Akku lesen (schnell, für die Akku-Seite mit Aktualisierung).</summary>
         public static BatteryInfo ReadBatteryOnly(bool demo)
         {
-            if (demo || !AppInfo.IsWindows) return DemoBattery();
+            if (demo) return DemoBattery();
+            if (!AppInfo.IsWindows) return UnixInfo.ReadBattery();
             try { return ReadBattery(); } catch (Exception ex) { Log.Write("Akku: " + ex.Message); return null; }
         }
         static BatteryInfo ReadBattery()

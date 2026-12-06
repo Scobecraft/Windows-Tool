@@ -339,9 +339,12 @@ namespace Corenook.Sensors
         public string CpuName = "", GpuName = "", BoardName = "", DiskName = "";
         public bool IsDemo { get; }
         /// <summary>CPU-Temperatur stammt aus einer Windows-Thermalzone (Näherung, z. B. auf ARM-Laptops oder ohne Treiber).</summary>
-        public bool CpuTempApprox => source is LhmSource l && l.UsesWindowsSensors("cpu-temp");
+        public bool CpuTempApprox => AppInfo.IsWindows && LhmFlag("cpu-temp");
         /// <summary>Grafik-Temperatur ist die Chip-Temperatur (integrierte Grafik ohne eigenen Sensor).</summary>
-        public bool GpuTempShared => source is LhmSource l && l.UsesWindowsSensors("gpu-temp-shared");
+        public bool GpuTempShared => AppInfo.IsWindows && LhmFlag("gpu-temp-shared");
+        // Eigene Methode: Unter Linux/macOS darf der Typ LhmSource (und damit LibreHardwareMonitorLib) nie geladen werden
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        bool LhmFlag(string what) => source is LhmSource l && l.UsesWindowsSensors(what);
         public string Error { get; private set; }
         public bool HasData { get; private set; }
 
@@ -355,8 +358,9 @@ namespace Corenook.Sensors
         {
             IsDemo = demo;
             ui = SynchronizationContext.Current ?? new SynchronizationContext();
-            source = demo ? (ISensorSource)new DemoSource() : CreateLhm();
+            source = demo ? (ISensorSource)new DemoSource() : AppInfo.IsWindows ? CreateLhm() : new UnixSource();
         }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static ISensorSource CreateLhm() => new LhmSource();
 
         public void Start()
@@ -502,6 +506,7 @@ namespace Corenook.Sensors
             var disks = list.Where(r => r.HwKind == HwKind.Storage && r.Kind == SKind.Temperature && Valid(r.Value, 5, 100))
                             .GroupBy(r => r.Hardware).Select(g => g.OrderBy(r => r.Name.Length).First()).OrderByDescending(r => r.Value).ToList();
             if (disks.Count > 0) { row[(int)Metric.DiskTemp] = disks[0].Value; names[3] = disks[0].Hardware; }
+            else if (!string.IsNullOrEmpty(WinFallback.DiskName)) names[3] = WinFallback.DiskName + " · Temperatur nicht lesbar";
 
             var mem = list.FirstOrDefault(r => r.HwKind == HwKind.Memory && r.Kind == SKind.Load && r.Name == "Memory");
             if (mem != null) row[(int)Metric.RamLoad] = mem.Value;

@@ -571,7 +571,7 @@ namespace Corenook.UI.Pages
             BuildIfaces();
             Body.Add(scan); Body.Add(list);
             dns = new DnsSection(Relayout); wifi = new WifiSection(Relayout);
-            Body.Add(dns.Head); Body.Add(dns.List); Body.Add(wifi.Head); Body.Add(wifi.List);
+            if (AppInfo.IsWindows || App.Hub.IsDemo) { Body.Add(dns.Head); Body.Add(dns.List); Body.Add(wifi.Head); Body.Add(wifi.List); } // DNS-Wechsel und WLAN-Passwörter nur unter Windows
             start.Click += (s, e) => Scan();
             stop.Click += (s, e) => cts?.Cancel();
         }

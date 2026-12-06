@@ -53,8 +53,6 @@ site_head($titles[$page] . ' · Corenook', $titles[$page] . ' von Corenook');
   <h2>Haftung für Inhalte und Links</h2>
   <p>Die Inhalte dieser Seiten wurden mit Sorgfalt erstellt. Für die Richtigkeit, Vollständigkeit und Aktualität können wir jedoch keine Gewähr übernehmen. Für Inhalte verlinkter externer Seiten sind ausschließlich deren Betreiber verantwortlich. Zum Zeitpunkt der Verlinkung waren keine Rechtsverstöße erkennbar; bei Bekanntwerden entfernen wir solche Links umgehend.</p>
 
-  <h2>Urheberrecht</h2>
-  <p>Die Inhalte dieser Seiten und das Programm Corenook unterliegen dem deutschen Urheberrecht. Bestandteile von Drittanbietern sind in den <a href="legal.php?p=nutzung">Nutzungsbedingungen</a> aufgeführt.</p>
 
   <?= $s['imprint_extra'] !== '' ? '<h2>Weitere Angaben</h2>' . site_paras($s['imprint_extra']) : '' ?>
 

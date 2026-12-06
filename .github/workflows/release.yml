@@ -48,7 +48,7 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Werkzeuge installieren
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode imagemagick zip
 
       - name: Version und Kanal bestimmen
         id: meta
@@ -77,7 +77,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Corenook-Setup-${{ steps.meta.outputs.version }}
-          path: dist/Corenook-Setup-${{ steps.meta.outputs.version }}.exe
+          path: |
+            dist/Corenook-Setup-${{ steps.meta.outputs.version }}.exe
+            dist/Corenook-${{ steps.meta.outputs.version }}-*
 
       - name: GitHub-Release anlegen
         if: startsWith(github.ref, 'refs/tags/')
@@ -86,7 +88,9 @@ jobs:
           name: Corenook ${{ steps.meta.outputs.version }}${{ steps.meta.outputs.channel == 'beta' && ' (Beta)' || '' }}
           body_path: notes.txt
           prerelease: ${{ steps.meta.outputs.channel == 'beta' }}
-          files: dist/Corenook-Setup-${{ steps.meta.outputs.version }}.exe
+          files: |
+            dist/Corenook-Setup-${{ steps.meta.outputs.version }}.exe
+            dist/Corenook-${{ steps.meta.outputs.version }}-*
 
       - name: Auf dem Corenook-Server veröffentlichen
         env:
@@ -103,3 +107,12 @@ jobs:
             -F "notes=<notes.txt")
           cat resp.json; echo
           [ "$HTTP" = "200" ] || { echo "::error::Server antwortet mit $HTTP"; exit 1; }
+          # macOS, Linux und Windows ohne Installation (nur im stabilen Kanal)
+          if [ "${{ steps.meta.outputs.channel }}" = "stable" ]; then
+            for P in mac:macOS.zip linux:Linux.tar.gz portable:Windows-Portable.zip; do
+              F="dist/Corenook-$V-${P#*:}"; [ -f "$F" ] || continue
+              curl -sS -o resp.json -w '%{http_code}\n' -X POST "$SERVER/api.php" -H "Authorization: Bearer $DEPLOY_KEY" \
+                -F "setup=@$F" --form-string "version=$V" --form-string "platform=${P%%:*}"
+              cat resp.json; echo
+            done
+          fi

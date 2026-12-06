@@ -76,4 +76,60 @@ cat > "$DIST/latest.json" <<JSON
   "notes": "Siehe Änderungsprotokoll in Corenook."
 }
 JSON
+# Windows ohne Installation: dieselben Programmdateien als ZIP (ohne Sensortreiber-Setup)
+PORT="$ROOT/build/portable"; rm -rf "$PORT" && mkdir -p "$PORT/Corenook"
+cp -r "$STAGE/." "$PORT/Corenook/"; rm -rf "$PORT/Corenook/driver" "$PORT/Corenook"/*.pdb
+printf 'Corenook %s – Windows ohne Installation\r\n\r\n1. Den Ordner „Corenook“ entpacken (z. B. nach Dokumente).\r\n2. Corenook.exe starten.\r\n\r\nOhne Installation fehlt der Sensortreiber: Prozessor- und Mainboard-Temperaturen\r\nsind dann eventuell nicht lesbar. Dafür das Setup nutzen.\r\n\r\nNutzung auf eigene Verantwortung – siehe Haftungsausschluss in Corenook.\r\n' "$VERSION" > "$PORT/Corenook/LIESMICH.txt"
+PORT_OUT="$DIST/Corenook-$VERSION-Windows-Portable.zip"
+rm -f "$PORT_OUT"; (cd "$PORT" && zip -qr -9 "$PORT_OUT" Corenook)
 echo "== Fertig: $OUTFILE ($(numfmt --to=iec "$SIZE"), SHA-256 $SHA)"
+echo "   ohne Installation: $PORT_OUT ($(du -h "$PORT_OUT" | cut -f1))"
+
+# ---- Linux und macOS (Corenook läuft dort über Mono) ----
+echo "== Linux- und macOS-Paket"
+UNIX="$ROOT/build/unix"; rm -rf "$UNIX" && mkdir -p "$UNIX"
+APPSRC="$UNIX/app"; mkdir -p "$APPSRC"
+cp -r "$ROOT/src/Corenook/bin/Release/net48/." "$APPSRC/"
+rm -rf "$APPSRC/lhm" "$APPSRC/server.txt" "$APPSRC"/*.pdb   # LibreHardwareMonitor und Sensortreiber gibt es nur unter Windows
+README_UNIX="Corenook $VERSION für Linux und macOS
+
+Corenook läuft hier mit Mono. Es zeigt Temperaturen, Auslastung, Akku, PC-Info und Laufwerke,
+misst mit dem Benchmark, räumt auf und scannt dein Netzwerk. Windows-Funktionen wie Treiber,
+Datenschutz oder Lüftersteuerung gibt es hier nicht.
+
+Nutzung auf eigene Verantwortung – siehe Haftungsausschluss in Corenook (Einstellungen)."
+# Linux: tar.gz mit Startskript und Installation für den eigenen Benutzer
+L="$UNIX/linux/corenook-$VERSION"; mkdir -p "$L"
+cp -r "$APPSRC" "$L/app"
+cp "$ROOT/tools/unix/corenook-linux.sh" "$L/corenook"; cp "$ROOT/tools/unix/install-linux.sh" "$L/install.sh"; cp "$ROOT/tools/unix/uninstall-linux.sh" "$L/uninstall.sh"
+cp "$ROOT/assets/corenook-256.png" "$L/corenook.png"; chmod +x "$L/corenook" "$L/install.sh" "$L/uninstall.sh"
+printf '%s\n\nSo geht es:\n1. Mono installieren (falls noch nicht da): sudo apt install mono-complete\n   (Fedora: sudo dnf install mono-complete · Arch: sudo pacman -S mono)\n2. Im entpackten Ordner: ./install.sh   – danach ist Corenook im Startmenü\n   oder ohne Installation direkt starten: ./corenook\n3. Entfernen: ./uninstall.sh\n\nFür SSD-Gesundheitswerte: sudo apt install smartmontools\n' "$README_UNIX" > "$L/LIESMICH.txt"
+LINUX_OUT="$DIST/Corenook-$VERSION-Linux.tar.gz"
+tar -czf "$LINUX_OUT" -C "$UNIX/linux" "corenook-$VERSION"
+# macOS: Corenook.app als ZIP
+M="$UNIX/mac/Corenook.app/Contents"; mkdir -p "$M/MacOS" "$M/Resources"
+cp -r "$APPSRC" "$M/Resources/app"
+cp "$ROOT/tools/unix/corenook-mac.sh" "$M/MacOS/Corenook"; chmod +x "$M/MacOS/Corenook"
+for s in 128 256 512; do convert "$ROOT/assets/corenook.png" -resize ${s}x${s} "$UNIX/icon$s.png"; done
+python3 "$ROOT/tools/unix/make-icns.py" "$M/Resources/Corenook.icns" "$UNIX/icon128.png" "$UNIX/icon256.png" "$UNIX/icon512.png"
+cat > "$M/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Corenook</string>
+  <key>CFBundleDisplayName</key><string>Corenook</string>
+  <key>CFBundleIdentifier</key><string>pro.scobecraft.corenook</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleExecutable</key><string>Corenook</string>
+  <key>CFBundleIconFile</key><string>Corenook</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+printf '%s\n\nSo geht es:\n1. Mono installieren: https://www.mono-project.com/download/stable/ (macOS, Universal)\n2. XQuartz installieren: https://www.xquartz.org – danach einmal ab- und wieder anmelden\n3. Corenook.app in den Ordner „Programme“ ziehen\n4. Beim ersten Start: Rechtsklick auf Corenook → „Öffnen“ → „Öffnen“\n   (Corenook ist nicht von Apple beglaubigt, deshalb fragt macOS einmal nach.)\n' "$README_UNIX" > "$UNIX/mac/LIESMICH.txt"
+MAC_OUT="$DIST/Corenook-$VERSION-macOS.zip"
+rm -f "$MAC_OUT"; (cd "$UNIX/mac" && zip -qry -9 "$MAC_OUT" Corenook.app LIESMICH.txt)
+echo "== Fertig: $(basename "$LINUX_OUT") ($(numfmt --to=iec "$(stat -c %s "$LINUX_OUT")")), $(basename "$MAC_OUT") ($(numfmt --to=iec "$(stat -c %s "$MAC_OUT")"))"
+

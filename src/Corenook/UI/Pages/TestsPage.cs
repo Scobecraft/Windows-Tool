@@ -45,7 +45,8 @@ namespace Corenook.UI.Pages
 
             cam.AddButton("Kamera-App öffnen", ButtonKind.Primary, Icons.Camera).Click += (s, e) => { if (!AppInfo.Fake) Shell.Start("microsoft.windows.camera:"); };
             cam.AddButton("Datenschutz-Einstellungen", ButtonKind.Secondary, Icons.External).Click += (s, e) => { if (!AppInfo.Fake) Shell.Start("ms-settings:privacy-webcam"); };
-            Body.Add(new HRow(audio, cam) { MinCellWidth = 420 });
+            bool win = AppInfo.IsWindows || App.Hub.IsDemo;
+            if (win) Body.Add(new HRow(audio, cam) { MinCellWidth = 420 }); // Ton, Kamera und Speicherdiagnose nutzen Windows-Funktionen
 
             ram.Text2 = "Die Windows-Speicherdiagnose prüft den Arbeitsspeicher beim Neustart auf Fehler (dauert 10–30 Minuten). " +
                         "Defekter RAM führt zu Bluescreens, Abstürzen und beschädigten Dateien. Das Ergebnis erscheint nach dem Neustart unten in der Liste.";
@@ -54,7 +55,7 @@ namespace Corenook.UI.Pages
                 if (TDialog.Ask(App.Main, "Arbeitsspeicher testen", "Windows fragt gleich, ob sofort neu gestartet oder beim nächsten Start getestet werden soll.\n\nSpeichere vorher deine offenen Dateien. Während des Tests ist der PC nicht nutzbar.", "Weiter", "Abbrechen") != DialogResult.OK) return;
                 var err = MemTest.Start(); if (err != null) TDialog.Ask(App.Main, "Nicht gestartet", err, "OK", null);
             };
-            Body.Add(ram); Body.Add(ramResults);
+            if (win) { Body.Add(ram); Body.Add(ramResults); }
         }
 
         void ToggleMic()

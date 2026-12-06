@@ -12,12 +12,20 @@ namespace Corenook.Core
     public static class AppInfo
     {
         public const string Name = "Corenook";
-        public const string Version = "2.3.3";
+        public const string Version = "2.4.0";
         public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
         /// <summary>Demo-Modus (--demo) oder kein Windows: Funktionen liefern Beispieldaten statt echte Eingriffe.</summary>
         public static bool Demo;
         public static bool Fake => Demo || !IsWindows;
+        public static bool IsMac => !IsWindows && (Directory.Exists("/System/Library/CoreServices") || Directory.Exists("/Applications/Utilities"));
+        public static bool IsLinux => !IsWindows && !IsMac;
+        /// <summary>Echte Werte unter Linux/macOS (eigene Quellen statt Windows-Schnittstellen).</summary>
+        public static bool UnixLive => !IsWindows && !Demo;
+        /// <summary>Name des Betriebssystems für Anzeige, Feedback und Statistik.</summary>
+        public static string OsName => IsWindows ? "Windows" : IsMac ? "macOS" : "Linux";
+        /// <summary>Plattform-Kennung für Updates und Downloads: windows, mac, linux.</summary>
+        public static string PlatformId => IsWindows ? "windows" : IsMac ? "mac" : "linux";
         /// <summary>Haftungsausschluss – gleicher Wortlaut wie im Setup und auf der Webseite.</summary>
         public const string Disclaimer =
             "Corenook wird kostenlos und ohne Gewähr bereitgestellt. Die Nutzung erfolgt auf eigene Verantwortung. Viele Funktionen ändern Windows-Einstellungen, Treiber, Programme oder Dateien.\n" +
@@ -78,7 +86,7 @@ namespace Corenook.Core
         public static bool IsArm => Os == Arch.Arm64;
         public static bool Is32BitOs => Os == Arch.X86;
         /// <summary>Kernel-Treiber wie PawnIO gibt es nur für x64-Windows.</summary>
-        public static bool DriverSupported => Os == Arch.X64;
+        public static bool DriverSupported => AppInfo.IsWindows && Os == Arch.X64;
         /// <summary>Direkte Hardware-Zugriffe (CPUID, Super-I/O-Chip) gibt es nur auf x86/x64-Prozessoren.</summary>
         public static bool X86Hardware => Os == Arch.X64 || Os == Arch.X86;
         public static string Name(Arch a) => a == Arch.Arm64 ? "ARM64" : a == Arch.X64 ? "x64 (64 Bit)" : a == Arch.X86 ? "x86 (32 Bit)" : "unbekannt";

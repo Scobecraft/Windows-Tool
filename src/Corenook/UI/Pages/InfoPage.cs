@@ -101,11 +101,11 @@ namespace Corenook.UI.Pages
             var k = new KpiCard();
             k.Items.Add(("COMPUTER", inv.Computer, inv.IsLaptop ? "Laptop" : "Desktop-PC", null));
             k.Items.Add(("SYSTEM", inv.Os.Replace("Microsoft ", ""), "", null));
-            k.Items.Add(("ARBEITSSPEICHER", inv.RamGb.ToString("0", AppInfo.De) + " GB", (inv.RamType + " · " + (inv.RamConfiguredSpeed > 0 ? inv.RamConfiguredSpeed + " MT/s" : "") + " · " + inv.RamModules + (inv.RamModules == 1 ? " Riegel" : " Riegel")).Trim(' ', '·'), null));
+            k.Items.Add(("ARBEITSSPEICHER", inv.RamGb.ToString("0", AppInfo.De) + " GB", (inv.RamType + " · " + (inv.RamConfiguredSpeed > 0 ? inv.RamConfiguredSpeed + " MT/s" : "") + (inv.RamModules > 0 ? " · " + inv.RamModules + " Riegel" : "")).Trim(' ', '·'), null));
             Body.Add(k);
             if (inv.Simulated) Body.Add(new TextCard("Demo-Daten", "Auf diesem System kann Corenook Windows nicht abfragen. Angezeigt wird ein Beispiel-PC."));
             foreach (var p in inv.Parts) Body.Add(new PartCard(p, ColorFor(p.Kind), IconFor(p.Kind)));
-            Body.Add(LicenseCard());
+            if (AppInfo.IsWindows || App.Hub.IsDemo) Body.Add(LicenseCard());
         }
 
         LicenseInfo lic; bool showKey;
@@ -185,7 +185,7 @@ namespace Corenook.UI.Pages
             var b = inv.Battery;
             if (b == null)
             {
-                Body.Add(new TextCard("Kein Akku gefunden", "Windows meldet keinen Akku. Bei einem Desktop-PC ist das normal. Bei einem Laptop ist der Akku eventuell ausgebaut oder der Akku-Treiber fehlt (Geräte-Manager → Akkus). Auf Laptops zeigt Corenook hier Zustand, Ladezyklen und Kapazität."));
+                Body.Add(new TextCard("Kein Akku gefunden", (AppInfo.IsWindows ? "Windows" : AppInfo.OsName) + " meldet keinen Akku. Bei einem Desktop-PC ist das normal. Bei einem Laptop ist der Akku eventuell ausgebaut oder der Akku-Treiber fehlt" + (AppInfo.IsWindows ? " (Geräte-Manager → Akkus)" : "") + ". Auf Laptops zeigt Corenook hier Zustand, Ladezyklen und Kapazität."));
                 return;
             }
             double h = b.HealthPct;

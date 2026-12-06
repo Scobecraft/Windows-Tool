@@ -44,6 +44,10 @@ namespace Corenook.SystemTools
             ["do"] = (1, "Die Übermittlungsoptimierung speichert Update-Dateien, damit Windows sie an andere PCs im Netzwerk (oder im Internet) weitergeben kann. Windows verwaltet diesen Speicher selbst und leert ihn nach einiger Zeit.\n\nWas passieren kann:\n• Lädt Windows gerade ein Update herunter, beginnt dieser Download von vorn.\n• Andere PCs in deinem Heimnetz laden Updates dann direkt von Microsoft statt von deinem PC.\n• Sonst keine Nachteile."),
             ["wer"] = (1, "Gelöscht werden Fehlerberichte und Speicherabbilder (Minidumps, MEMORY.DMP), die Windows nach Programmabstürzen und Bluescreens anlegt.\n\nWas passieren kann:\n• Hattest du zuletzt Bluescreens oder Abstürze und willst die Ursache noch untersuchen (z. B. mit BlueScreenView oder für den Support), lass diesen Punkt aus – nach dem Löschen sind die Absturzdaten weg.\n• Sonst keine Nachteile: Windows braucht diese Dateien nicht."),
             ["logs"] = (0, "Gelöscht werden ältere Protokolle der Windows-Wartung (CBS und DISM), zum Beispiel von Updates und „sfc /scannow“.\n\nWas passieren kann:\n• Nichts im Alltag. Nur wer gerade ein Windows-Problem mit diesen Protokollen untersucht, sollte sie behalten."),
+            ["maclogs"] = (0, "Gelöscht werden Protokolldateien von Programmen in ~/Library/Logs, die älter als eine Woche sind.\n\nWas passieren kann:\n• Nichts im Alltag. Nur wer gerade ein Programmproblem untersucht, sollte sie behalten."),
+            ["pip"] = (1, "Gelöscht werden heruntergeladene Python-Pakete. Sie werden bei der nächsten Installation neu geladen."),
+            ["npm"] = (1, "Gelöscht werden heruntergeladene Node.js-Pakete. Sie werden bei der nächsten Installation neu geladen."),
+            ["yarn"] = (1, "Gelöscht werden heruntergeladene Yarn-Pakete. Sie werden bei der nächsten Installation neu geladen."),
             ["thumbs"] = (0, "Gelöscht wird der Speicher für Vorschaubilder, die der Explorer bei Fotos, Videos und Dokumenten anzeigt.\n\nWas passieren kann:\n• Ordner mit vielen Bildern zeigen die Vorschaubilder beim nächsten Öffnen erst nach und nach – der Explorer erstellt sie neu.\n• Dateien, die der Explorer gerade benutzt, werden übersprungen."),
             ["shader"] = (2, "Gelöscht werden die Shader-Caches von DirectX, NVIDIA und AMD. Darin speichern Grafiktreiber vorberechnete Grafikprogramme deiner Spiele, damit sie nicht jedes Mal neu berechnet werden müssen.\n\nWas passieren kann:\n• Spiele bauen den Cache beim nächsten Start neu auf. Das kann einige Minuten „Shader werden kompiliert“ bedeuten und in den ersten Spielminuten zu Rucklern führen.\n• Der Cache wächst danach wieder auf ähnliche Größe – der Platzgewinn ist nur vorübergehend.\n• Sinnvoll vor allem nach einem Grafiktreiber-Update oder wenn Spiele Grafikfehler zeigen. Sonst lieber nicht löschen."),
             ["bin"] = (2, "Leert den Papierkorb auf allen Laufwerken.\n\nWas passieren kann:\n• Die Dateien sind danach endgültig gelöscht und lassen sich nicht mehr über den Papierkorb wiederherstellen.\n• Schau vorher kurz in den Papierkorb, ob nicht doch etwas Wichtiges dabei ist."),
@@ -69,7 +73,7 @@ namespace Corenook.SystemTools
             var l = new List<CleanCategory>();
             CleanCategory C(string key, string name, string desc, string group, bool on, bool adv = false) { var c = new CleanCategory { Key = key, Name = name, Desc = desc, Group = group, DefaultOn = on, Advanced = adv }; l.Add(c); return c; }
 
-            var t = C("temp", "Temporäre Dateien", "Reste von Installationen und Programmen (älter als 1 Tag)", "Windows", true);
+            var t = C("temp", "Temporäre Dateien", "Reste von Installationen und Programmen (älter als 1 Tag)", AppInfo.OsName, true);
             t.Targets.Add((Path.GetTempPath(), "*", true, 24));
             if (AppInfo.IsWindows)
             {
@@ -116,7 +120,63 @@ namespace Corenook.SystemTools
                     else foreach (var sub in new[] { "Cache", "Code Cache", "GPUCache" }) c.Targets.Add((Path.Combine(dir, sub), "*", true, 0));
                 }
             }
+            else UnixCategories(C);
             return WithNotes(l);
+        }
+
+        /// <summary>Linux und macOS: nur Zwischenspeicher und Papierkorb im eigenen Benutzerordner.</summary>
+        static void UnixCategories(Func<string, string, string, string, bool, bool, CleanCategory> C)
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+            bool mac = AppInfo.IsMac;
+            string cache = mac ? Path.Combine(home, "Library/Caches") : (Environment.GetEnvironmentVariable("XDG_CACHE_HOME") ?? Path.Combine(home, ".cache"));
+            string sys = AppInfo.OsName;
+            if (mac)
+            {
+                C("maclogs", "Programm-Protokolle", "Alte Protokolldateien von Programmen (älter als 7 Tage)", sys, true, true).Targets.Add((Path.Combine(home, "Library/Logs"), "*.log", true, 24 * 7));
+                var bin = C("bin", "Papierkorb", "Gelöschte Dateien endgültig entfernen", sys, false, false);
+                bin.Targets.Add((Path.Combine(home, ".Trash"), "*", true, 0));
+            }
+            else
+            {
+                C("thumbs", "Miniaturansichten", "Vorschaubilder des Dateimanagers – werden bei Bedarf neu erstellt", sys, false, true).Targets.Add((Path.Combine(cache, "thumbnails"), "*", true, 0));
+                var bin = C("bin", "Papierkorb", "Gelöschte Dateien endgültig entfernen", sys, false, false);
+                string trash = Path.Combine(Environment.GetEnvironmentVariable("XDG_DATA_HOME") ?? Path.Combine(home, ".local/share"), "Trash");
+                bin.Targets.Add((Path.Combine(trash, "files"), "*", true, 0)); bin.Targets.Add((Path.Combine(trash, "info"), "*", true, 0));
+            }
+            // Browser: nur Caches
+            void Chrome(string key, string name, string dir)
+            {
+                if (!Directory.Exists(dir)) return;
+                var c = C(key, name + " – Zwischenspeicher", "Gespeicherte Webseiten-Teile (Verlauf, Passwörter und Anmeldungen bleiben)", "Browser", true, false);
+                foreach (var p in SafeDirs(dir).Where(d => { var n = Path.GetFileName(d); return n == "Default" || n.StartsWith("Profile "); }))
+                    foreach (var sub in new[] { "Cache/Cache_Data", "Cache", "Code Cache", "GPUCache" }) c.Targets.Add((Path.Combine(p, sub), "*", true, 0));
+            }
+            if (mac)
+            {
+                Chrome("chrome", "Google Chrome", Path.Combine(cache, "Google/Chrome"));
+                Chrome("edge", "Microsoft Edge", Path.Combine(cache, "Microsoft Edge"));
+                Chrome("brave", "Brave", Path.Combine(cache, "BraveSoftware/Brave-Browser"));
+            }
+            else
+            {
+                Chrome("chrome", "Google Chrome", Path.Combine(cache, "google-chrome"));
+                Chrome("chromium", "Chromium", Path.Combine(cache, "chromium"));
+                Chrome("edge", "Microsoft Edge", Path.Combine(cache, "microsoft-edge"));
+                Chrome("brave", "Brave", Path.Combine(cache, "BraveSoftware/Brave-Browser"));
+            }
+            var ff = mac ? Path.Combine(cache, "Firefox/Profiles") : Path.Combine(cache, "mozilla/firefox");
+            if (Directory.Exists(ff))
+            {
+                var c = C("firefox", "Firefox – Zwischenspeicher", "Gespeicherte Webseiten-Teile (Verlauf und Anmeldungen bleiben)", "Browser", true, false);
+                foreach (var p in SafeDirs(ff)) { c.Targets.Add((Path.Combine(p, "cache2"), "*", true, 0)); c.Targets.Add((Path.Combine(p, "startupCache"), "*", true, 0)); }
+            }
+            // Entwickler-Caches (werden bei Bedarf neu geladen)
+            foreach (var (key, name, dir) in new[] { ("pip", "Python (pip)", Path.Combine(cache, mac ? "pip" : "pip")), ("npm", "Node.js (npm)", Path.Combine(home, ".npm/_cacache")), ("yarn", "Yarn", Path.Combine(cache, "yarn")) })
+            {
+                if (!Directory.Exists(dir)) continue;
+                C(key, name + " – Zwischenspeicher", "Heruntergeladene Pakete – werden bei Bedarf neu geladen", "Programme", false, true).Targets.Add((dir, "*", true, 0));
+            }
         }
 
         static void Chromium(Func<string, string, string, string, bool, bool, CleanCategory> C, string key, string name, string root, bool single = false)

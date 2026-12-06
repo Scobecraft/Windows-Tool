@@ -4,7 +4,18 @@ declare(strict_types=1);
 require __DIR__ . '/site.php';
 $cur = latest('stable');
 $has = $cur && !empty($cur['version']) && is_file(__DIR__ . '/' . ($cur['url'] ?? ''));
-if ($has && isset($_GET['dl'])) { try { stats_count_download((string)$cur['version']); } catch (Throwable $e) {} header('Location: ' . $cur['url']); exit; }
+$zipOk = $has && !empty($cur['zip']) && is_file(__DIR__ . '/' . $cur['zip']);
+$plat = [];
+foreach (array_keys(CORENOOK_PLATFORMS) as $p) { $j = platform_latest($p); if ($j) $plat[$p] = $j; }
+if (isset($_GET['dl']))
+{
+    // ?dl=1 → ZIP mit dem Setup (wenn vorhanden), ?dl=exe → Setup direkt, ?dl=mac / linux / portable → Paket
+    $d = (string)$_GET['dl']; $to = null; $v = '';
+    if (isset($plat[$d])) { $to = $plat[$d]['url']; $v = $d . '-' . $plat[$d]['version']; }
+    elseif ($has) { $to = ($d !== 'exe' && $zipOk) ? $cur['zip'] : $cur['url']; $v = (string)$cur['version']; }
+    if ($to !== null) { try { stats_count_download($v); } catch (Throwable $e) {} header('Location: ' . $to); exit; }
+}
+$mb = fn($b) => number_format(((int)$b) / 1048576, 1, ',', '.');
 
 /** Kleine Linien-Icons (24×24, Strich in Weiß). */
 function ico(string $n): string
@@ -154,13 +165,25 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
 .verify button:hover{background:rgba(255,255,255,.16)}
 .verify a{color:#8fd3ff}
 .verify + .verify{margin-top:14px}
+.dl .alt{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-top:12px;font-size:14px}
+.dl .alt a{color:#8fd3ff}
+.plat{max-width:660px;margin:22px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px;text-align:left}
+.pcard h4{font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pcard h4 span{font-size:13px;font-weight:500;color:var(--muted)}
+.pcard p{color:var(--muted);font-size:14px;margin:2px 0 14px}
+.pcard .btn{width:100%;justify-content:center}
+.pcard ul{margin-top:14px;padding-left:18px;color:var(--muted);font-size:13.5px;display:grid;gap:6px}
+.pcard a{color:#8fd3ff}
+.pcard code{font:12.5px Consolas,"SF Mono",monospace;color:#d4ddea;background:#060910;padding:1px 5px;border-radius:5px}
+.plat .pnote{grid-column:1/-1;color:var(--muted);font-size:13.5px;text-align:center}
 .verify p + p{margin-top:8px}
 .verify .steps2{margin:10px 0 8px 20px;color:var(--muted);font-size:14.5px;display:grid;gap:4px}
 .verify.disclaimer{border-color:rgba(255,196,0,.35);background:linear-gradient(180deg,rgba(255,196,0,.07),var(--card))}
 </style>
 
 <header class="hero" id="top"><div class="wrap">
-  <div class="pill reveal"><i></i> Kostenlos · für Windows 10 &amp; 11<?= $has ? ' · Version ' . corenook_h($cur['version']) : '' ?></div>
+  <div class="pill reveal"><i></i> Kostenlos · für Windows 10 &amp; 11<?= isset($plat['mac']) || isset($plat['linux']) ? ', macOS &amp; Linux' : '' ?><?= $has ? ' · Version ' . corenook_h($cur['version']) : '' ?></div>
   <h1 class="reveal d1">Dein PC.<br><span>Alles im Blick.</span></h1>
   <p class="lead reveal d2">PC-Check, Temperaturen, Lüfter, Programme, Speicherplatz, Reparatur und Datenschutz – in einem ruhigen, schnellen Programm. Ohne Konto, ohne Cloud, ohne Werbung.</p>
   <div class="cta reveal d3">
@@ -237,14 +260,19 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
   <div class="center reveal">
     <div class="eyebrow">Herunterladen</div>
     <h2>Hol dir <span>Corenook</span>.</h2>
-    <p class="sub">Kostenlos für Windows 10 und 11. Updates kommen automatisch.</p>
+    <p class="sub">Kostenlos für Windows 10 und 11<?= isset($plat['mac']) || isset($plat['linux']) ? ' – und jetzt auch für macOS und Linux' : '' ?>. Updates kommen automatisch.</p>
   </div>
   <div class="dl reveal">
     <img class="logo" src="corenook.png" alt="">
     <?php if ($has): ?>
       <h3>Corenook <?= corenook_h($cur['version']) ?></h3>
       <div class="m">Windows 10/11 · x64, ARM64 und 32 Bit · <?= $sizeMb ?> MB · <?= corenook_h(date('d.m.Y', strtotime((string)$cur['date']))) ?></div>
-      <a class="btn" href="?dl=1"><?= ico('down') ?> Setup herunterladen</a>
+      <a class="btn" href="?dl=1"><?= ico('down') ?> <?= $zipOk ? 'Setup herunterladen (ZIP)' : 'Setup herunterladen' ?></a>
+      <div class="alt">
+        <?php if ($zipOk): ?><a href="?dl=exe">Setup direkt als .exe</a><?php endif; ?>
+        <?php if (isset($plat['portable'])): ?><a href="?dl=portable">Ohne Installation (ZIP, <?= $mb($plat['portable']['size']) ?> MB)</a><?php endif; ?>
+        <a href="#blockiert">Download blockiert?</a>
+      </div>
       <?php if (!empty($cur['notes'])): ?>
       <div class="new"><h4>Neu in dieser Version</h4><ul>
         <?php foreach (preg_split('/\n+/', trim($cur['notes'])) as $l): if (trim($l) === '') continue; ?><li><?= corenook_h(ltrim($l, "-*• ")) ?></li><?php endforeach; ?>
@@ -255,6 +283,35 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
       <div class="m">Die erste Version wird gerade vorbereitet. Schau bald wieder vorbei.</div>
     <?php endif; ?>
   </div>
+  <?php if (isset($plat['mac']) || isset($plat['linux'])): ?>
+  <div class="plat reveal">
+    <?php if (isset($plat['mac'])): $m = $plat['mac']; ?>
+    <div class="pcard">
+      <h4>macOS <span>Version <?= corenook_h($m['version']) ?></span></h4>
+      <p>Apple Silicon (M1–M4) und Intel · <?= $mb($m['size']) ?> MB</p>
+      <a class="btn ghost" href="?dl=mac"><?= ico('down') ?> Für Mac herunterladen</a>
+      <ul>
+        <li>Braucht <a href="https://www.mono-project.com/download/stable/" target="_blank" rel="noopener noreferrer">Mono</a> und <a href="https://www.xquartz.org" target="_blank" rel="noopener noreferrer">XQuartz</a> (beide kostenlos).</li>
+        <li>Corenook.app in „Programme“ ziehen. Beim ersten Start: <b>Rechtsklick → Öffnen → Öffnen</b>. macOS fragt einmal nach, weil die App nicht von Apple beglaubigt ist (Gatekeeper).</li>
+        <li>Steht da „beschädigt“: Systemeinstellungen → Datenschutz &amp; Sicherheit → <b>Dennoch öffnen</b>.</li>
+      </ul>
+    </div>
+    <?php endif; ?>
+    <?php if (isset($plat['linux'])): $l = $plat['linux']; ?>
+    <div class="pcard">
+      <h4>Linux <span>Version <?= corenook_h($l['version']) ?></span></h4>
+      <p>Ubuntu, Debian, Fedora, Arch u. a. · <?= $mb($l['size']) ?> MB</p>
+      <a class="btn ghost" href="?dl=linux"><?= ico('down') ?> Für Linux herunterladen</a>
+      <ul>
+        <li>Mono installieren: <code>sudo apt install mono-complete</code></li>
+        <li>Entpacken, dann <code>./install.sh</code> – Corenook steht danach im Startmenü.</li>
+        <li>SSD-Gesundheit: <code>sudo apt install smartmontools</code></li>
+      </ul>
+    </div>
+    <?php endif; ?>
+    <p class="pnote">Auf macOS und Linux gibt es Sensoren, Auslastung, Akku, PC-Info, Laufwerke, Aufräumen, Netzwerk, Speedtest und Benchmark. Windows-Funktionen wie Treiber, Datenschutz oder Lüftersteuerung fehlen dort.</p>
+  </div>
+  <?php endif; ?>
   <?php if ($has && !empty($cur['sha256'])): ?>
   <div class="verify reveal">
     <h4>Datei prüfen</h4>
@@ -271,6 +328,29 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
       <li>Klicke auf <b>Trotzdem ausführen</b>.</li>
     </ol>
     <p>Wer sichergehen will: Prüfsumme oben vergleichen oder die Datei bei VirusTotal prüfen lassen.</p>
+  </div>
+  <div class="verify reveal" id="blockiert">
+    <h4>Hilfe: Der Download wird blockiert</h4>
+    <p>Neue Programme ohne kostenpflichtige Signatur stuft der Browser oder Microsoft Defender manchmal vorsichtshalber als „ungewöhnlich“ ein. Das ist kein Virenfund. Prüfe im Zweifel zuerst die Prüfsumme oder VirusTotal (oben).</p>
+    <p><b>Microsoft Edge</b> („wird nicht häufig heruntergeladen“ / „wurde blockiert“):</p>
+    <ol class="steps2">
+      <li>Downloads öffnen (<b>Strg + J</b>).</li>
+      <li>Bei Corenook auf <b>…</b> (Weitere Aktionen) → <b>Beibehalten</b>.</li>
+      <li>Falls gefragt: <b>Weitere anzeigen</b> → <b>Trotzdem beibehalten</b>.</li>
+    </ol>
+    <p><b>Google Chrome</b> („Verdächtige Datei“ / „Gefährliche Datei blockiert“):</p>
+    <ol class="steps2">
+      <li>Downloads öffnen (<b>Strg + J</b>).</li>
+      <li>Bei Corenook auf <b>Trotzdem herunterladen</b> bzw. <b>Beibehalten</b> klicken.</li>
+    </ol>
+    <p><b>Microsoft Defender</b> hat die Datei entfernt („Bedrohung gefunden“):</p>
+    <ol class="steps2">
+      <li>Windows-Sicherheit öffnen → <b>Viren- &amp; Bedrohungsschutz</b> → <b>Schutzverlauf</b>.</li>
+      <li>Den Eintrag zu Corenook öffnen und den Namen der Erkennung prüfen. Nur wenn es eindeutig die Corenook-Datei von dieser Seite ist: <b>Aktionen → Zulassen</b> bzw. <b>Wiederherstellen</b>.</li>
+      <li>Alternativ die ZIP-Datei <?= isset($plat['portable']) ? 'oder die Version ohne Installation ' : '' ?>probieren – manche Filter prüfen .exe-Downloads strenger.</li>
+    </ol>
+    <p><b>Fehlalarm melden:</b> Hilf mit, dass Defender Corenook künftig richtig erkennt. Lade die Datei auf <a href="https://www.microsoft.com/en-us/wdsi/filesubmission" target="_blank" rel="noopener noreferrer">Microsoft Security Intelligence (Datei einreichen) ↗</a> hoch, wähle „Home customer“ und als Grund <b>„Incorrectly detected as malware/malicious“</b>. Microsoft prüft die Datei und nimmt die Erkennung meist innerhalb weniger Tage zurück.</p>
+    <p>Bitte schalte für Corenook nicht den Virenschutz ab – das ist nicht nötig.</p>
   </div>
   <?php endif; ?>
   <div class="verify disclaimer reveal">

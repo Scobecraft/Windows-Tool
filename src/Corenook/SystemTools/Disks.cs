@@ -67,7 +67,8 @@ namespace Corenook.SystemTools
 
         public static List<DiskInfo> Read()
         {
-            if (Demo || !AppInfo.IsWindows) return DemoDisks();
+            if (Demo) return DemoDisks();
+            if (!AppInfo.IsWindows) return ReadUnix();
             var list = new List<DiskInfo>();
             try { ReadWmi(list); } catch (Exception ex) { Log.Write("Laufwerke (WMI): " + ex.Message); }
             foreach (var d in list)
@@ -241,6 +242,64 @@ namespace Corenook.SystemTools
         }
 
         // ---------------- Bewertung ----------------
+        // ---------------- Linux / macOS ----------------
+        static string Run(string exe, string args) { try { return Corenook.Sensors.UnixSource.Run(exe, args, 15000); } catch { return ""; } }
+        static List<DiskInfo> ReadUnix()
+        {
+            var list = new List<DiskInfo>();
+            if (AppInfo.IsMac)
+            {
+                var o = Run("system_profiler", "SPNVMeDataType SPSerialATADataType");
+                int n = 0;
+                foreach (var block in System.Text.RegularExpressions.Regex.Split(o, @"\n(?=\s{8}\S[^:]*:\s*\n)"))
+                {
+                    string F(string k) { var m = System.Text.RegularExpressions.Regex.Match(block, "^\\s*" + k + ":\\s*(.+)$", System.Text.RegularExpressions.RegexOptions.Multiline); return m.Success ? m.Groups[1].Value.Trim() : ""; }
+                    var model = F("Model"); if (model.Length == 0) continue;
+                    var d = new DiskInfo { Number = n++, Model = model, Serial = F("Serial Number"), Firmware = F("Revision"), Bus = block.Contains("NVM") || o.Contains("NVMExpress") ? "NVMe" : "SATA", Ssd = true };
+                    d.Nvme = d.Bus == "NVMe";
+                    var cap = System.Text.RegularExpressions.Regex.Match(F("Capacity"), "\\(([\\d.,]+) bytes\\)"); if (cap.Success) long.TryParse(cap.Groups[1].Value.Replace(".", "").Replace(",", ""), out d.Size);
+                    var smart = F("S.M.A.R.T. [Ss]tatus"); d.WinHealth = smart == "Verified" ? "Healthy" : smart.Length > 0 ? "Warning" : "";
+                    Evaluate(d); list.Add(d);
+                }
+                return list;
+            }
+            foreach (var line in Run("lsblk", "-d -b -P -o NAME,SIZE,ROTA,TRAN,MODEL,SERIAL,RM,TYPE,REV").Split('\n'))
+            {
+                var kv = System.Text.RegularExpressions.Regex.Matches(line, "(\\w+)=\"([^\"]*)\"").Cast<System.Text.RegularExpressions.Match>().ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+                if (!kv.TryGetValue("TYPE", out var type) || type != "disk") continue;
+                var name = kv["NAME"]; if (name.StartsWith("loop") || name.StartsWith("zram") || name.StartsWith("ram")) continue;
+                var d = new DiskInfo { Number = list.Count, Model = kv.TryGetValue("MODEL", out var m2) && m2.Trim().Length > 0 ? m2.Trim() : name, Serial = kv.TryGetValue("SERIAL", out var se) ? se : "", Firmware = kv.TryGetValue("REV", out var rv) ? rv.Trim() : "",
+                    Bus = (kv.TryGetValue("TRAN", out var tr) ? tr : "").ToUpperInvariant(), Letters = "/dev/" + name };
+                long.TryParse(kv.TryGetValue("SIZE", out var sz) ? sz : "0", out d.Size);
+                if (d.Size < 1_000_000_000) continue; // Mini-Geräte (z. B. Konfigurationslaufwerke virtueller Maschinen) auslassen
+                d.Nvme = name.StartsWith("nvme"); if (d.Nvme) d.Bus = "NVMe";
+                d.Ssd = d.Nvme || (kv.TryGetValue("ROTA", out var ro) && ro == "0");
+                d.Removable = kv.TryGetValue("RM", out var rm) && rm == "1";
+                // Temperatur über hwmon (ohne Administratorrechte)
+                try
+                {
+                    // Nur feste Orte prüfen – rekursive Suche in /sys läuft über Verknüpfungen endlos
+                    var dev = "/sys/block/" + name + "/device";
+                    var cand = new List<string>();
+                    foreach (var root in new[] { dev, dev + "/hwmon", dev + "/device", dev + "/device/hwmon" })
+                        if (System.IO.Directory.Exists(root)) cand.AddRange(System.IO.Directory.GetDirectories(root, "hwmon*", System.IO.SearchOption.TopDirectoryOnly));
+                    foreach (var h in cand)
+                    {
+                        var f = System.IO.Path.Combine(h, "temp1_input");
+                        if (System.IO.File.Exists(f) && double.TryParse(System.IO.File.ReadAllText(f).Trim(), out var mc)) { d.TempC = mc / 1000; break; }
+                    }
+                }
+                catch { }
+                // Gesundheitswerte über smartctl, falls installiert und erlaubt
+                var j = Run("smartctl", "-H -A /dev/" + name);
+                if (j.Contains("PASSED")) d.WinHealth = "Healthy"; else if (j.Contains("FAILED")) d.WinHealth = "Unhealthy";
+                var poh = System.Text.RegularExpressions.Regex.Match(j, "Power On Hours:\\s*([\\d.,]+)"); if (poh.Success) long.TryParse(poh.Groups[1].Value.Replace(".", "").Replace(",", ""), out d.PowerOnHours);
+                var used = System.Text.RegularExpressions.Regex.Match(j, "Percentage Used:\\s*(\\d+)%"); if (used.Success) d.LifePercent = Math.Max(0, 100 - int.Parse(used.Groups[1].Value));
+                Evaluate(d); list.Add(d);
+            }
+            return list;
+        }
+
         public static void Evaluate(DiskInfo d)
         {
             d.Reasons.Clear();
@@ -288,7 +347,7 @@ namespace Corenook.SystemTools
                 case DiskHealth.Bad:
                     return "Achtung: " + string.Join(" ", d.Reasons) + " Sichere deine Daten jetzt und plane einen Austausch ein.";
                 default:
-                    return "Dieses Laufwerk gibt keine Gesundheitsdaten preis (häufig bei USB-Gehäusen und RAID-Controllern).";
+                    return AppInfo.IsLinux && !Demo ? "Für Gesundheitswerte braucht Corenook unter Linux das Paket „smartmontools“ und Administratorrechte (z. B. sudo apt install smartmontools, dann Corenook mit sudo starten)." : "Dieses Laufwerk gibt keine Gesundheitsdaten preis (häufig bei USB-Gehäusen und RAID-Controllern).";
             }
         }
 

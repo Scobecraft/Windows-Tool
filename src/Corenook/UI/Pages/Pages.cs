@@ -170,6 +170,7 @@ namespace Corenook.UI.Pages
         {
             Controls.AddRange(new Control[] { filter, reset, fanTest, list });
             fanTest.Click += (s, e) => FanTestDialog.Run(App.Main);
+            if (!AppInfo.IsWindows && !App.Hub.IsDemo) fanTest.Visible = false; // Lüfter lassen sich unter Linux/macOS nicht steuern
             filter.SelectedChanged += i => { list.Filter = i; list.ScrollY = 0; list.Invalidate(); };
             reset.Click += (s, e) => App.Hub.ResetMinMax();
         }
@@ -344,6 +345,7 @@ namespace Corenook.UI.Pages
                 float y = S(2) + S(Pad) + HeaderHeight + S(4);
                 foreach (var r in Rows)
                 {
+                    if (!r.Visible && r.Tag as string == "aus") continue;
                     int h = r is Toggle t && t.Description != null || r is Row rw && rw.Desc != null ? (int)S(58) : (int)S(50);
                     if (r is DriverBox) h = (int)S(64);
                     if (r is IFlow fl) h = fl.MeasureHeight(width - (int)(S(8) + 2 * S(Pad)));
@@ -514,6 +516,12 @@ namespace Corenook.UI.Pages
                 about.Add(btnRow);
 
                 Controls.AddRange(new Control[] { look, general, display, overlay, warn, sensors, updates, about });
+                if (!AppInfo.IsWindows && !App.Hub.IsDemo)
+                {
+                    // Linux/macOS: kein Windows-Autostart, kein Overlay, kein Sensortreiber
+                    foreach (var t in new Control[] { autostart, closeTray, trayTemp }) { t.Visible = false; t.Tag = "aus"; }
+                    overlay.Visible = false; sensors.Visible = false; general.Visible = false;
+                }
             }
             public void Refresh2() { autostart.SetChecked(Autostart.IsEnabled()); PawnIO.Refresh(); foreach (Control c in sensors.Controls) c.PerformLayout(); }
 
@@ -526,6 +534,7 @@ namespace Corenook.UI.Pages
                 y += (int)S(64);
                 foreach (var sec in new[] { look, general, display, overlay, warn, sensors, updates, about })
                 {
+                    if (!AppInfo.IsWindows && !App.Hub.IsDemo && (sec == overlay || sec == sensors || sec == general)) continue;
                     int h = sec.Arrange(w);
                     sec.SetBounds(x, y, w, h);
                     y += h + (int)S(10);
@@ -562,7 +571,15 @@ namespace Corenook.UI.Pages
         readonly TButton next = new TButton("Weiter");
         readonly TButton skip = new TButton("Überspringen", ButtonKind.Ghost);
         readonly TButton back = new TButton("Zurück", ButtonKind.Ghost);
-        static readonly (string title, string text, Action<Graphics, RectangleF, Color> icon)[] Steps =
+        static (string title, string text, Action<Graphics, RectangleF, Color> icon)[] Steps => AppInfo.IsWindows || App.Hub.IsDemo ? WinSteps : UnixSteps;
+        static readonly (string title, string text, Action<Graphics, RectangleF, Color> icon)[] UnixSteps =
+        {
+            ("Willkommen bei Corenook", "Corenook für " + AppInfo.OsName + " zeigt dir Temperaturen, Auslastung und Akku live, misst die Leistung mit dem Benchmark, prüft Laufwerke, räumt auf und scannt dein Netzwerk – an einem Ort.", Icons.Thermo),
+            ("Langzeittest im Hintergrund", "Starte einen Test und nutze deinen Computer ganz normal weiter. Corenook zeichnet alles auf und zeigt dir danach Diagramme, Spitzenwerte und eine klare Bewertung.", Icons.Chart),
+            ("Leise und privat", "Alle Messwerte bleiben auf deinem Computer – kein Konto, keine Cloud. Corenook braucht unter " + AppInfo.OsName + " keine Administratorrechte.", Icons.Shield),
+            ("Sicher ändern", "Lies beim Aufräumen zuerst die Erklärung (das „i“) und sichere wichtige Dateien. Die Nutzung erfolgt auf eigene Verantwortung – Details unter Einstellungen → Haftungsausschluss.", Icons.Warning),
+        };
+        static readonly (string title, string text, Action<Graphics, RectangleF, Color> icon)[] WinSteps =
         {
             ("Willkommen bei Corenook", "Corenook bündelt alles, was dein PC braucht: Temperaturen und Lüfter live, Benchmarks, Laufwerke, Aufräumen, Treiber und Datenschutz – an einem Ort.", Icons.Thermo),
             ("Ein Klick: PC-Check", "Der PC-Check prüft in einer Minute Temperaturen, Laufwerke, Speicherplatz, Sicherheit und Updates und sagt dir, was zu tun ist. Dazu: Programme aktualisieren, Reparatur-Assistent und Hardware-Tests.", Icons.Stethoscope),

@@ -1,3 +1,9 @@
+## 2.4.0 (2026-12-06)
+- Neu: Corenook für macOS (Apple Silicon und Intel) und Linux – mit Sensoren, Auslastung, Akku, PC-Info, Laufwerken, Aufräumen, Netzwerk, Speedtest, Benchmark, Feedback und Updates im gleichen Design
+- SSD-Temperatur: weitere Messwege (NVMe-Gesundheitswerte über Adapter und Laufwerk, Zuverlässigkeitswerte der Windows-Speicherverwaltung) für Laptops wie das Galaxy Book 4 Edge; der Name der SSD wird jetzt immer angezeigt, auch wenn keine Temperatur lesbar ist
+- Protokoll: eine Zeile „SSD-Temperatur:“ zeigt, welcher Messweg probiert wurde und was er ergab
+- Download: das Setup gibt es auf der Webseite jetzt als ZIP und zusätzlich ohne Installation; neue Hilfe, falls Edge, Chrome oder Defender den Download blockieren
+
 ## 2.3.3 (2026-12-06)
 - Virenscanner (z. B. Bitdefender) schlagen seltener falsch an: PowerShell-Befehle laufen jetzt im Klartext statt verschlüsselt, und der Windows-Schlüssel wird nicht mehr aus der Registrierung entschlüsselt
 - PC-Info: Vom Windows-Schlüssel werden nur noch der Schlüssel im UEFI/BIOS und die letzten 5 Zeichen des installierten Schlüssels angezeigt

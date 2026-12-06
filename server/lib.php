@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 
 const CORENOOK_CHANNELS = ['stable' => 'Stabil', 'beta' => 'Beta'];
+/** Weitere Plattformen (eigene Pakete, ohne Setup): Kennung => Name */
+const CORENOOK_PLATFORMS = ['mac' => 'macOS', 'linux' => 'Linux', 'portable' => 'Windows ohne Installation'];
 
 function channel_file(string $ch): string { return __DIR__ . ($ch === 'beta' ? '/latest-beta.json' : '/latest.json'); }
 function releases_file(): string { return corenook_data() . '/releases.json'; }
@@ -28,6 +30,7 @@ function latest(string $ch = 'stable'): ?array
 function publish(array $rel, string $ch): void
 {
     $j = ['version' => $rel['version'], 'url' => 'files/' . $rel['file'], 'sha256' => $rel['sha256'], 'size' => $rel['size'], 'date' => $rel['date'], 'notes' => $rel['notes'], 'channel' => $ch];
+    if (!empty($rel['zip']) && is_file(CORENOOK_FILES_DIR . '/' . $rel['zip'])) $j['zip'] = 'files/' . $rel['zip'];
     corenook_write(channel_file($ch), json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
 /** Das passende Update für einen Kanal: Beta bekommt die neuere von Beta und Stabil. */
@@ -96,11 +99,73 @@ function add_release(string $tmp, string $origName, string $ver, string $notes, 
     if (!$moved) return [false, 'Speichern fehlgeschlagen – hat PHP Schreibrechte auf den Ordner files/?'];
     $notes = trim(str_replace("\r\n", "\n", $notes));
     $rel = ['version' => $ver, 'file' => $file, 'sha256' => hash_file('sha256', $dest), 'size' => filesize($dest), 'date' => date('Y-m-d'), 'notes' => $notes, 'channel' => $ch];
+    // Für den Download auf der Webseite zusätzlich als ZIP: Browser blockieren unbekannte .exe-Dateien deutlich öfter
+    $zip = setup_zip($dest, $ver); if ($zip !== '') $rel['zip'] = $zip;
     $rels[] = $rel; save_releases($rels);
     $cur = latest($ch);
     $do = $publishMode === 'yes' || ($publishMode === 'auto' && (!$cur || version_compare($ver, (string)($cur['version'] ?? '0'), '>')));
     if ($do) { publish($rel, $ch); return [true, "Version $ver ist hochgeladen und im Kanal „" . CORENOOK_CHANNELS[$ch] . "“ veröffentlicht."]; }
     return [true, "Version $ver ist hochgeladen, aber nicht veröffentlicht."];
+}
+
+/** Packt das Setup in ein ZIP (gleicher Name, .zip). Gibt den Dateinamen zurück oder '' ohne ZIP-Erweiterung in PHP. */
+function setup_zip(string $exe, string $ver): string
+{
+    if (!class_exists('ZipArchive')) return '';
+    $name = 'Corenook-Setup-' . $ver . '.zip';
+    $z = new ZipArchive();
+    if ($z->open(CORENOOK_FILES_DIR . '/' . $name, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) return '';
+    $z->addFile($exe, basename($exe));
+    $z->addFromString('LIESMICH.txt', "Corenook $ver für Windows 10 und 11\r\n\r\n1. Die ZIP-Datei entpacken (Rechtsklick → Alle extrahieren).\r\n2. " . basename($exe) . " starten.\r\n3. Erscheint „Der Computer wurde durch Windows geschützt“: Weitere Informationen → Trotzdem ausführen.\r\n\r\nPrüfsumme (SHA-256) und Hilfe: " . corenook_base_url() . "/#download\r\n");
+    return $z->close() ? $name : '';
+}
+
+// ================= Weitere Plattformen (macOS, Linux) =================
+function platform_file(string $p): string { return __DIR__ . '/latest-' . $p . '.json'; }
+function platform_latest(string $p): ?array
+{
+    if (!isset(CORENOOK_PLATFORMS[$p])) return null;
+    $f = platform_file($p);
+    $j = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+    return $j && is_file(__DIR__ . '/' . ($j['url'] ?? '')) ? $j : null;
+}
+/** Speichert ein macOS- oder Linux-Paket und veröffentlicht es sofort. Gibt [ok, Meldung] zurück. */
+function add_platform_release(string $tmp, string $origName, string $p, string $ver, string $notes, bool $isUpload = true): array
+{
+    if (!isset(CORENOOK_PLATFORMS[$p])) return [false, 'Unbekannte Plattform.'];
+    if (filesize($tmp) > CORENOOK_MAX_SETUP_MB * 1024 * 1024) return [false, 'Die Datei ist zu groß.'];
+    $head = (string)file_get_contents($tmp, false, null, 0, 4);
+    if ($p === 'portable')
+    {
+        if (!preg_match('/\.zip$/i', $origName) || substr($head, 0, 2) !== 'PK') return [false, 'Für „Windows ohne Installation“ bitte die Datei Corenook-x.y.z-Windows-Portable.zip hochladen.'];
+        if (strpos((string)file_get_contents($tmp), 'Corenook.exe') === false) return [false, 'Das ZIP enthält kein Corenook.exe.'];
+        $ext = 'Windows-Portable.zip';
+    }
+    elseif ($p === 'mac')
+    {
+        if (!preg_match('/\.zip$/i', $origName) || substr($head, 0, 2) !== 'PK') return [false, 'Für macOS bitte die Datei Corenook-x.y.z-macOS.zip hochladen.'];
+        if (strpos((string)file_get_contents($tmp), 'Corenook.app/Contents/Info.plist') === false) return [false, 'Das ZIP enthält keine Corenook.app.'];
+        $ext = 'macOS.zip';
+    }
+    else
+    {
+        if (!preg_match('/\.tar\.gz$/i', $origName) || substr($head, 0, 2) !== "\x1f\x8b") return [false, 'Für Linux bitte die Datei Corenook-x.y.z-Linux.tar.gz hochladen.'];
+        $raw = @gzdecode((string)file_get_contents($tmp));
+        if ($raw === false || strpos($raw, '/app/Corenook.exe') === false) return [false, 'Das Archiv enthält kein Corenook für Linux.'];
+        $ext = 'Linux.tar.gz';
+    }
+    if ($ver === '' && preg_match('/Corenook-(\d+\.\d+(?:\.\d+)?)-/i', $origName, $m)) $ver = $m[1];
+    if (!preg_match('/^\d+\.\d+(\.\d+)?$/', $ver)) return [false, 'Version bitte als Zahl wie 2.4.0 angeben (oder den Originaldateinamen behalten).'];
+    $file = 'Corenook-' . $ver . '-' . $ext;
+    if (!is_dir(CORENOOK_FILES_DIR)) mkdir(CORENOOK_FILES_DIR, 0755, true);
+    $dest = CORENOOK_FILES_DIR . '/' . $file;
+    $old = platform_latest($p);
+    $moved = $isUpload ? move_uploaded_file($tmp, $dest) : rename($tmp, $dest);
+    if (!$moved) return [false, 'Speichern fehlgeschlagen – hat PHP Schreibrechte auf den Ordner files/?'];
+    $j = ['version' => $ver, 'url' => 'files/' . $file, 'sha256' => hash_file('sha256', $dest), 'size' => filesize($dest), 'date' => date('Y-m-d'), 'notes' => trim(str_replace("\r\n", "\n", $notes)), 'platform' => $p];
+    corenook_write(platform_file($p), json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    if ($old && $old['url'] !== $j['url']) @unlink(__DIR__ . '/' . $old['url']);   // ältere Paketversion aufräumen
+    return [true, CORENOOK_PLATFORMS[$p] . "-Version $ver ist hochgeladen und veröffentlicht."];
 }
 
 // ================= Statistik (anonym) =================

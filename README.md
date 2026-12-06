@@ -1,6 +1,6 @@
 # Corenook
 
-Corenook ist ein All-in-one-Werkzeug für Windows-PCs: PC-Check, Temperaturen, Lüftersteuerung, Benchmark, Programme, Laufwerke, Aufräumen, Reparatur, Datenschutz und mehr – mit eigenem Installer, eigener Webseite und eigenem Update-Server. Die Oberfläche ist komplett auf Deutsch.
+Corenook ist ein All-in-one-Werkzeug für Windows-PCs (mit einer kleineren Version für macOS und Linux): PC-Check, Temperaturen, Lüftersteuerung, Benchmark, Programme, Laufwerke, Aufräumen, Reparatur, Datenschutz und mehr – mit eigenem Installer, eigener Webseite und eigenem Update-Server. Die Oberfläche ist komplett auf Deutsch.
 
 ## Funktionen
 
@@ -53,7 +53,11 @@ Du brauchst das .NET SDK 8 oder neuer. Es läuft unter Windows und Linux.
 ./build.sh
 ```
 
-Das Ergebnis liegt in `dist/`: `Corenook-Setup-<Version>.exe` und eine passende `latest.json`.
+Das Ergebnis liegt in `dist/`:
+- `Corenook-Setup-<Version>.exe`: das Windows-Setup, dazu eine passende `latest.json`
+- `Corenook-<Version>-Windows-Portable.zip`: Windows ohne Installation (ohne Sensortreiber)
+- `Corenook-<Version>-Linux.tar.gz`: Linux, mit `install.sh` und Startmenü-Eintrag
+- `Corenook-<Version>-macOS.zip`: `Corenook.app` für Apple Silicon und Intel
 Der Update-Server `https://wintool.scobecraft.pro/corenook` ist fest eingebaut; mit `CORENOOK_SERVER=…` lässt er sich beim Bauen ändern.
 Optional: `CORENOOK_VERSION=1.2.0` setzt die Versionsnummer, `CORENOOK_SIGN_PFX` / `CORENOOK_SIGN_PFX_BASE64` + `CORENOOK_SIGN_PASSWORD` signieren die EXE-Dateien (braucht `osslsigncode`).
 
@@ -70,6 +74,17 @@ Corenook ist als „AnyCPU“ gebaut:
 
 LibreHardwareMonitor gibt es je Architektur als eigene DLL. Der Build legt alle drei unter `lhm\win-x64`, `lhm\win-arm64` und `lhm\win-x86` ab, und `Program.cs` lädt beim Start die passende.
 
+## macOS und Linux
+
+Corenook läuft dort mit **Mono** (dieselbe `Corenook.exe`, ohne LibreHardwareMonitor). Auf dem Mac braucht die Oberfläche zusätzlich **XQuartz**.
+- **Linux:** Temperaturen und Lüfter aus `/sys/class/hwmon` und den Thermalzonen, Auslastung aus `/proc`, NVIDIA über `nvidia-smi`, Laufwerke über `lsblk` (SMART mit `smartctl`, wenn installiert).
+- **macOS:** Temperaturen über IOHID (Apple Silicon), Auslastung über `host_statistics`, Hardware über `system_profiler`, Akku über `ioreg`.
+- Verfügbar: Übersicht, Sensoren, Langzeittest, Benchmark, Verlauf, Aufräumen, PC-Info, Akku, Laufwerke, Netzwerk (Speedtest, Scan), Hardware-Tests, Feedback, Einstellungen, Updates. Windows-Funktionen (Treiber, Datenschutz, Lüftersteuerung, Reparatur …) sind ausgeblendet.
+- Die macOS-App ist nicht von Apple beglaubigt. Beim ersten Start fragt Gatekeeper einmal nach (Rechtsklick → Öffnen).
+- Updates: Corenook fragt `check.php?platform=mac|linux` ab und öffnet bei einer neuen Version die Download-Seite.
+
+Testen ohne Mac/Linux-PC: `mono Corenook.exe --demo` zeigt Beispieldaten, `--page=Sensors` öffnet direkt eine Seite.
+
 ## SmartScreen-Warnung („Der Computer wurde durch Windows geschützt“)
 
 Die Meldung kommt, weil das Setup nicht mit einem Code-Signing-Zertifikat signiert ist. Ohne Zertifikat lässt sie sich nicht abschalten. Möglichkeiten:
@@ -78,3 +93,8 @@ Die Meldung kommt, weil das Setup nicht mit einem Code-Signing-Zertifikat signie
 3. **Microsoft Store:** Apps aus dem Store zeigen keine SmartScreen-Warnung. Das Einreichen ist für Einzelpersonen kostenlos.
 
 Ohne Signatur verschwindet die Warnung nur langsam von selbst, wenn viele Leute dieselbe Datei herunterladen.
+
+**Blockiert Defender den Download oder meldet eine Bedrohung,** hilft ohne Signatur:
+- Die Webseite liefert das Setup als ZIP aus (dazu eine Version ohne Installation), mit eindeutigem Dateityp und `nosniff`.
+- Fehlalarm bei Microsoft melden: https://www.microsoft.com/en-us/wdsi/filesubmission → „Home customer“ bzw. als Entwickler „Software developer“ → „Incorrectly detected as malware/malicious“. Nach der Prüfung nimmt Microsoft die Erkennung zurück. Das bei jeder neuen Version wiederholen, solange keine Signatur da ist.
+- Die dauerhafte Lösung ist eine Signatur mit **Azure Trusted Signing**: signierte Dateien bauen schnell Ruf auf und werden deutlich seltener blockiert.

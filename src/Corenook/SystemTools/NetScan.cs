@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -40,7 +41,7 @@ namespace Corenook.SystemTools
         public static List<NetInterface> Interfaces()
         {
             var list = new List<NetInterface>();
-            if (Demo || !AppInfo.IsWindows)
+            if (Demo)
             {
                 list.Add(Make("WLAN (Demo)", IPAddress.Parse("192.168.178.23"), IPAddress.Parse("255.255.255.0"), IPAddress.Parse("192.168.178.1")));
                 var v1 = Make("VMware Network Adapter VMnet1", IPAddress.Parse("192.168.80.1"), IPAddress.Parse("255.255.255.0"), null); v1.Virtual = true; list.Add(v1);
@@ -96,7 +97,7 @@ namespace Corenook.SystemTools
 
         public static async Task<List<NetDevice>> ScanAsync(NetInterface ni, bool ports, Action<double, NetDevice> progress, CancellationToken ct)
         {
-            if (Demo || !AppInfo.IsWindows) return await DemoScan(progress, ct);
+            if (Demo) return await DemoScan(progress, ct);
             var found = new ConcurrentBag<NetDevice>();
             uint first = U(ni.First), last = U(ni.Last); int total = (int)(last - first + 1), done = 0;
             using (var sem = new SemaphoreSlim(64))
@@ -123,6 +124,27 @@ namespace Corenook.SystemTools
             return found.OrderBy(d => d.SortKey).ToList();
         }
 
+        /// <summary>MAC-Adresse aus der ARP-Tabelle von Linux (/proc/net/arp) bzw. macOS (arp -n).</summary>
+        static string UnixArp(IPAddress ip)
+        {
+            try
+            {
+                if (File.Exists("/proc/net/arp"))
+                {
+                    foreach (var l in File.ReadLines("/proc/net/arp").Skip(1))
+                    {
+                        var p = l.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (p.Length >= 4 && p[0] == ip.ToString() && p[3] != "00:00:00:00:00:00") return p[3].ToUpperInvariant();
+                    }
+                    return "";
+                }
+                var o = Corenook.Sensors.UnixSource.Run("arp", "-n " + ip, 2000);
+                var m = System.Text.RegularExpressions.Regex.Match(o, "at ([0-9a-f:]{11,17})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                return m.Success ? string.Join(":", m.Groups[1].Value.Split(':').Select(x => x.PadLeft(2, '0'))).ToUpperInvariant() : "";
+            }
+            catch { return ""; }
+        }
+
         static async Task<NetDevice> Probe(IPAddress ip, NetInterface ni, bool ports, CancellationToken ct)
         {
             long ms = -1;
@@ -131,8 +153,12 @@ namespace Corenook.SystemTools
             string mac = "";
             try
             {
-                var buf = new byte[6]; int len = 6;
-                if (SendARP(BitConverter.ToInt32(ip.GetAddressBytes(), 0), 0, buf, ref len) == 0 && len == 6) mac = string.Join(":", buf.Select(x => x.ToString("X2")));
+                if (AppInfo.IsWindows)
+                {
+                    var buf = new byte[6]; int len = 6;
+                    if (SendARP(BitConverter.ToInt32(ip.GetAddressBytes(), 0), 0, buf, ref len) == 0 && len == 6) mac = string.Join(":", buf.Select(x => x.ToString("X2")));
+                }
+                else if (ms >= 0) mac = UnixArp(ip);
             }
             catch { }
             bool self = ip.Equals(ni.Address);

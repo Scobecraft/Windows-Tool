@@ -37,7 +37,8 @@ namespace Corenook
         [STAThread]
         static int Main(string[] args)
         {
-            bool demo = args.Contains("--demo") || !AppInfo.IsWindows;
+            // Unter Linux/macOS liest Corenook echte Werte über eigene Quellen; --demo zeigt Beispieldaten
+            bool demo = args.Contains("--demo");
             bool tray = args.Contains("--tray");
 
             using (var mutex = new Mutex(true, demo ? "Local\\Corenook.Demo" : "Local\\Corenook.Single", out bool first))
@@ -88,7 +89,7 @@ namespace Corenook
                 App.Main = form; BorderlessForm.ScrimHost = form;
                 // Demo: bestimmte Seite direkt öffnen (für Screenshots), z. B. --page=Disks
                 var pageArg = args.FirstOrDefault(x => x.StartsWith("--page="));
-                if (demo && pageArg != null && Enum.TryParse<Nav>(pageArg.Substring(7), true, out var startNav)) form.Shown += (o, e) => form.BeginInvoke(new Action(() => form.ShowPage(startNav)));
+                if ((demo || !AppInfo.IsWindows) && pageArg != null && Enum.TryParse<Nav>(pageArg.Substring(7), true, out var startNav)) form.Shown += (o, e) => form.BeginInvoke(new Action(() => form.ShowPage(startNav)));
                 App.Hub.Start();
                 // Gespeicherte Lüfterkurve wieder aktivieren – nach einem Absturz zur Sicherheit nicht
                 if (Settings.Current.FanProfile > 0)

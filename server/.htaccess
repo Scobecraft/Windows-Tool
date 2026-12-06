@@ -25,7 +25,16 @@ Options -Indexes
   RewriteRule ^admin\.php$ /admin [R=301,L]
 </IfModule>
 CGIPassAuth On
-# Setups als Download ausliefern
+# Setups und Pakete als Download ausliefern: eindeutiger Typ, als Anhang, kein Raten des Typs durch den Browser
 <IfModule mod_mime.c>
   AddType application/octet-stream .exe
+  AddType application/zip .zip
+  AddType application/gzip .gz
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(exe|zip|gz)$">
+    Header set Content-Disposition "attachment"
+    Header set X-Content-Type-Options "nosniff"
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
 </IfModule>

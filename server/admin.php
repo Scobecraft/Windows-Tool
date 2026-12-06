@@ -133,6 +133,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         [$ok, $m] = add_release($f['tmp_name'], (string)$f['name'], trim((string)($_POST['version'] ?? '')), (string)($_POST['notes'] ?? ''), (string)($_POST['channel'] ?? 'stable'), !empty($_POST['publish']) ? 'yes' : 'no');
         flash($m, !$ok); redirect('tab=updates');
     }
+    if ($a === 'upload-platform') {
+        $f = $_FILES['package'] ?? null; $pl = (string)($_POST['platform'] ?? '');
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) { flash('Bitte eine Paket-Datei auswählen (oder sie ist größer, als PHP erlaubt).', true); redirect('tab=updates'); }
+        [$ok, $m] = add_platform_release($f['tmp_name'], (string)$f['name'], $pl, trim((string)($_POST['version'] ?? '')), (string)($_POST['notes'] ?? ''));
+        flash($m, !$ok); redirect('tab=updates');
+    }
     if ($a === 'publish-stable' || $a === 'publish-beta' || $a === 'delete-release') {
         $ver = (string)($_POST['version'] ?? ''); $rels = releases();
         $idx = array_search($ver, array_column($rels, 'version'), true);
@@ -259,6 +265,26 @@ page_head('Verwaltung');
       <label class="wide">Was ist neu? <span class="muted">(eine Zeile pro Punkt – Corenook zeigt das vor dem Update und nach dem Neustart)</span>
         <textarea name="notes" rows="6" placeholder="- Neue Funktion …&#10;- Fehler behoben …"></textarea></label>
       <div class="wide"><button class="btn primary">Hochladen</button> <span class="muted small">Max. <?= CORENOOK_MAX_SETUP_MB ?> MB · PHP erlaubt <?= corenook_h(ini_get('upload_max_filesize')) ?></span></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>macOS, Linux und Windows ohne Installation</h2>
+    <p class="muted">Eigene Pakete ohne Setup. Corenook auf dem Mac bzw. unter Linux fragt mit <code>check.php?platform=…</code> nach Updates und öffnet dann die Download-Seite.</p>
+    <table>
+      <tr><th>Plattform</th><th>Version</th><th>Datum</th><th>Größe</th></tr>
+      <?php foreach (CORENOOK_PLATFORMS as $pk => $pn): $pl = platform_latest($pk); ?>
+      <tr><td><b><?= corenook_h($pn) ?></b></td><td><?= $pl ? corenook_h($pl['version']) : '<span class="muted">noch keine</span>' ?></td>
+        <td><?= $pl ? corenook_h(date('d.m.Y', strtotime($pl['date']))) : '' ?></td><td><?= $pl ? number_format($pl['size'] / 1048576, 1, ',', '.') . ' MB' : '' ?></td></tr>
+      <?php endforeach; ?>
+    </table>
+    <form method="post" enctype="multipart/form-data" class="grid" style="margin-top:14px">
+      <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="upload-platform">
+      <label>Plattform<select name="platform"><option value="mac">macOS (Corenook-x.y.z-macOS.zip)</option><option value="linux">Linux (Corenook-x.y.z-Linux.tar.gz)</option><option value="portable">Windows ohne Installation (Corenook-x.y.z-Windows-Portable.zip)</option></select></label>
+      <label>Paket aus dist/<input type="file" name="package" accept=".zip,.gz,.tar.gz" required></label>
+      <label>Versionsnummer <span class="muted small">(optional – aus dem Dateinamen)</span><input name="version" pattern="\d+\.\d+(\.\d+)?" placeholder="automatisch"></label>
+      <label class="wide">Was ist neu? <span class="muted">(optional)</span><textarea name="notes" rows="3"></textarea></label>
+      <div class="wide"><button class="btn primary">Hochladen und veröffentlichen</button></div>
     </form>
   </section>
 
