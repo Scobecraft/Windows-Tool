@@ -1,3 +1,14 @@
+## 2.2.0 (2026-12-06)
+- Neu: Optimieren – Arbeitsspeicher freigeben, DNS-Cache leeren und umkehrbare Leistungs-Einstellungen wie Höchstleistung, Spielmodus, GPU-Planung, Game DVR aus und Mausbeschleunigung aus
+- Neu: Speicherplatz zeigt Empfehlungen zum Platzfreigeben – lange nicht benutzte Spiele (Steam, Epic) und Programme, alte Downloads, Papierkorb, Ruhezustand-Datei und mehr
+- Neu: Benchmark-Ergebnisse auf Wunsch hochladen und in der Rangliste auf der Webseite mit anderen vergleichen – ein Name ist freiwillig
+- Neu: Echtheitstest unter Laufwerke – erkennt gefälschte USB-Sticks und Speicherkarten und richtet sie auf ihre echte Größe ein
+- Neu: 8 weitere Farbschemata mit Farbverlauf, 5 davon mit sanfter Animation
+- Neu: Corenook sucht beim Start nach Updates und zeigt neue Versionen in einem Fenster zum direkten Installieren
+- Speicherplatz: übersichtlichere Ordnerliste mit Größenbalken, klickbarem Pfad und Kacheln mit zweiter Ebene
+- Netzwerk: virtuelle Adapter (VMware, VirtualBox, Hyper-V) lassen sich ausblenden
+- Fehlerprotokoll: Zeitraum „letzte 24 Stunden“
+
 ## 2.1.0 (2026-12-06)
 - Neu: PC-Check – ein Klick prüft Temperaturen, Laufwerke, Speicherplatz, Treiber, Autostart, Sicherheit und Updates
 - Neu: Programme – alle Programme auf einmal aktualisieren, sauber deinstallieren (mit Restesuche) und Programm-Paket für neue PCs

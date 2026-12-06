@@ -22,7 +22,7 @@ namespace CorenookSetup
     /// <summary>Installation pro Benutzer nach %LOCALAPPDATA%\Programs\Corenook – ohne Adminrechte.</summary>
     public static class Installer
     {
-        public const string Version = "2.1.0";
+        public const string Version = "2.2.0";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Corenook";
         public const string ExeName = "Corenook.exe";
         public const string UninstallerName = "Corenook-Deinstallation.exe";
@@ -63,7 +63,7 @@ namespace CorenookSetup
         {
             try
             {
-                if (Demo) { var d = InstalledDir(); return d == null ? null : FileVersionInfo.GetVersionInfo(Path.Combine(d, ExeName)).ProductVersion; }
+                if (Demo) { var d = InstalledDir(); return d == null ? null : FileVersionInfo.GetVersionInfo(Path.Combine(d, ExeName)).ProductVersion?.Split('+')[0]; }
                 using (var k = Registry.CurrentUser.OpenSubKey(UninstallKey)) { var v = k?.GetValue("DisplayVersion") as string; if (v != null) return v; }
                 return Legacy.Version();
             }
@@ -382,7 +382,7 @@ namespace CorenookSetup
         {
             try
             {
-                if (Installer.Demo) { var d = Dir(); return d == null ? null : FileVersionInfo.GetVersionInfo(Path.Combine(d, Name + ".exe")).ProductVersion; }
+                if (Installer.Demo) { var d = Dir(); return d == null ? null : FileVersionInfo.GetVersionInfo(Path.Combine(d, Name + ".exe")).ProductVersion?.Split('+')[0]; }
                 using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k?.GetValue("DisplayVersion") as string;
             }
             catch { return null; }
