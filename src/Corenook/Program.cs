@@ -94,6 +94,7 @@ namespace Corenook
                 };
                 if (tray) { Overlay.Apply(); Settings.Current.Save(); UpdateCheck.Schedule(); }
                 Application.Run(form);
+                Corenook.Tools.PhoneServer.Current?.Stop();
                 App.Hub.Dispose();
                 Log.Write("--- Corenook beendet ---");
             }

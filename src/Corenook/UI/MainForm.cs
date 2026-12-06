@@ -107,6 +107,7 @@ namespace Corenook.UI
             factories[Nav.Repair] = () => new RepairPage();
             factories[Nav.Fans] = () => new FansPage();
             factories[Nav.Tests] = () => new TestsPage();
+            factories[Nav.Tools] = () => new ToolsPage();
             Get(Nav.Overview); Get(Nav.LongTest); Get(Nav.History);
             ShowPage(Nav.Overview);
 
