@@ -62,7 +62,7 @@ jobs:
           ! grep -q "beendet mit Code [1-9]" out/start.log
       - name: Mit echtem XQuartz starten und maximieren
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: |
           set -x
           open -a XQuartz; sleep 8
@@ -77,6 +77,13 @@ jobs:
           cp ~/Library/Logs/Corenook/start.log out/start-xquartz.log || true
           echo ende
           grep -v '^Mono: ' out/start-xquartz.log | head -40 || true
+          pkill -f Corenook.exe || true
+          sysctl kern.sysv.shmmax kern.sysv.shmall || true
+          # Gegenprobe: mit mehr gemeinsamem Speicher (SysV-SHM) erneut starten
+          sudo sysctl -w kern.sysv.shmmax=268435456 kern.sysv.shmall=65536 || true
+          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 app/Corenook.app/Contents/MacOS/Corenook > launcher3.out 2>&1 ) &
+          sleep 20
+          ( screencapture -x out/xquartz-bigshm.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
           pkill -f Corenook.exe || true
       - uses: actions/upload-artifact@v5
         if: always()
