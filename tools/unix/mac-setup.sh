@@ -26,6 +26,12 @@ PREFIX="$("$BREW" --prefix)"
 
 say "Benötigte Pakete installieren (Homebrew) – das kann etwas dauern"
 "$BREW" install pkgconf cairo pango libx11 glib fontconfig freetype harfbuzz libpng jpeg-turbo libtiff giflib libexif gettext
+# Das Mono-Paket von mono-project.com gibt es nur für Intel. Auf Apple-Chips läuft es über Rosetta und kann die
+# native Grafikbibliothek nicht laden – dort nutzt Corenook das native Mono aus Homebrew.
+if [ "$(uname -m)" = "arm64" ]; then
+  say "Natives Mono für Apple-Chips installieren (Homebrew)"
+  "$BREW" install mono
+fi
 
 say "Quelltext von libgdiplus $VER herunterladen"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
