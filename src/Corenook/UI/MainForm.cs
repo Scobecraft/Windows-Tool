@@ -79,8 +79,9 @@ namespace Corenook.UI
             // Für den automatischen Mac-Test: nach dem Start einmal maximieren
             if (Environment.GetEnvironmentVariable("CORENOOK_TEST_MAXIMIZE") == "1")
                 Load += (s, e) => { var t = new Timer { Interval = 15000 }; t.Tick += (s2, e2) => { t.Stop(); t.Dispose(); ToggleMaximize(); }; t.Start(); };
-            MinimumSize = new Size((int)Theme.S(1100), (int)Theme.S(740));
             var wa = Screen.PrimaryScreen.WorkingArea;
+            // Mindestgröße nie größer als der Bildschirm (kleine Mac- und Linux-Bildschirme)
+            MinimumSize = new Size(Math.Min((int)Theme.S(1100), Math.Max(640, wa.Width - 20)), Math.Min((int)Theme.S(740), Math.Max(480, wa.Height - 20)));
             Size = new Size(Math.Min(wa.Width - 40, (int)Theme.S(1320)), Math.Min(wa.Height - 40, (int)Theme.S(860)));
 
             title = new TitleBar(this) { Dock = DockStyle.Top, Height = (int)Theme.S(56) };

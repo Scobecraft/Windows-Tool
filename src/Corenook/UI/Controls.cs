@@ -527,6 +527,8 @@ namespace Corenook.UI
                 var area = UnixWorkArea();
                 if (area.Width < 200 || area.Height < 200) return;
                 selfMax = true;
+                if (MinimumSize.Width > area.Width || MinimumSize.Height > area.Height)
+                    MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
                 Bounds = area;
             }
             Invalidate(true);
