@@ -103,6 +103,9 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
 .meta b{color:var(--text);font-weight:600}
 /* Messwert-Anzeige */
 .readout{background:var(--ink);color:#e9edf3;border-radius:18px;padding:22px 22px 18px;box-shadow:0 30px 60px -30px rgba(18,20,24,.55),0 0 0 1px rgba(0,0,0,.4);font-family:var(--mono)}
+.readout{position:relative;transform-style:preserve-3d;will-change:transform}
+.readout::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.07),transparent 60%)}
+.readout.tilt::after{opacity:1}
 .readout .rh{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#8a93a3;margin-bottom:14px}
 .readout .rh i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3ddc84;margin-right:7px;box-shadow:0 0 0 3px rgba(61,220,132,.18);animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.35}}
@@ -466,6 +469,24 @@ html:not([data-theme=light]) .hero::before{opacity:.8}
     hist.push(cur.cpu);hist.shift();draw();
   }
   draw();
+  // Anzeige neigt sich zur Seite des Mauszeigers
+  var ro=document.querySelector('.readout'),fine=window.matchMedia&&window.matchMedia('(hover: hover) and (pointer: fine)').matches,calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(ro&&fine&&!calm){
+    var raf=0;
+    ro.addEventListener('mousemove',function(e){
+      var r=ro.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+      cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){
+        ro.classList.add('tilt');
+        ro.style.transition='transform .12s ease-out';
+        ro.style.transform='perspective(900px) rotateX('+((.5-y)*10).toFixed(2)+'deg) rotateY('+((x-.5)*12).toFixed(2)+'deg) scale(1.015)';
+        ro.style.setProperty('--gx',(x*100).toFixed(1)+'%');ro.style.setProperty('--gy',(y*100).toFixed(1)+'%');
+      });
+    });
+    ro.addEventListener('mouseleave',function(){
+      cancelAnimationFrame(raf);ro.classList.remove('tilt');
+      ro.style.transition='transform .5s cubic-bezier(.2,.7,.2,1)';ro.style.transform='perspective(900px) rotateX(0) rotateY(0)';
+    });
+  }
   if(!window.matchMedia||!window.matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(tick,1400);
 })();
 </script>
