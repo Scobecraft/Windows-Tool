@@ -124,11 +124,11 @@ cat > "$M/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Corenook</string>
   <key>CFBundleIconFile</key><string>Corenook</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>10.13</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-printf '%s\n\nSo geht es:\n1. Mono installieren: https://www.mono-project.com/download/stable/ (macOS, Universal)\n2. XQuartz installieren: https://www.xquartz.org – danach einmal ab- und wieder anmelden\n3. Corenook.app in den Ordner „Programme“ ziehen\n4. Beim ersten Start: Rechtsklick auf Corenook → „Öffnen“ → „Öffnen“\n   (Corenook ist nicht von Apple beglaubigt, deshalb fragt macOS einmal nach.)\n' "$README_UNIX" > "$UNIX/mac/LIESMICH.txt"
+printf '%s\n\nSo geht es:\n1. Mono installieren: https://www.mono-project.com/download/stable/ (macOS, Universal)\n2. XQuartz installieren: https://www.xquartz.org – danach einmal ab- und wieder anmelden\n3. Corenook.app in den Ordner „Programme“ ziehen\n4. Corenook öffnen. Blockiert macOS den Start (die App ist nicht von Apple beglaubigt):\n   Systemeinstellungen → Datenschutz & Sicherheit → ganz unten „Dennoch öffnen“\n   (bis macOS 14 geht auch: Rechtsklick auf Corenook → „Öffnen“ → „Öffnen“)\n5. Startet Corenook nicht, zeigt es den Grund an. Protokoll: ~/Library/Logs/Corenook/start.log\n' "$README_UNIX" > "$UNIX/mac/LIESMICH.txt"
 MAC_OUT="$DIST/Corenook-$VERSION-macOS.zip"
 rm -f "$MAC_OUT"; (cd "$UNIX/mac" && zip -qry -9 "$MAC_OUT" Corenook.app LIESMICH.txt)
 echo "== Fertig: $(basename "$LINUX_OUT") ($(numfmt --to=iec "$(stat -c %s "$LINUX_OUT")")), $(basename "$MAC_OUT") ($(numfmt --to=iec "$(stat -c %s "$MAC_OUT")"))"

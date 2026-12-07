@@ -1,3 +1,8 @@
+## 2.4.2 (2026-12-07)
+- Behoben: Corenook ließ sich auf dem Mac nicht öffnen – Mono fand die Fensterdarstellung von XQuartz nicht und beendete sich ohne Meldung
+- Mac: Corenook findet XQuartz jetzt zuverlässig, startet es bei Bedarf selbst und zeigt einen verständlichen Hinweis, falls der Start scheitert; Startprotokoll unter ~/Library/Logs/Corenook/start.log
+- Mac: läuft jetzt auch auf älteren Macs ab macOS 10.13
+
 ## 2.4.1 (2026-12-06)
 - Benchmark und Laufwerkstest stoppen automatisch, wenn Prozessor, Grafikkarte, Mainboard oder SSD zu heiß werden (5 °C über der Warnschwelle) oder zu lange zu warm bleiben (45 Sekunden über der Warnschwelle) – mit Hinweis, was zu tun ist
 - Neu: eigener Eintrag „Updates“ in der Seitenleiste – nach Updates suchen, installieren und alle Neuerungen nachlesen; „Neu“ zeigt an, wenn ein Update bereitliegt

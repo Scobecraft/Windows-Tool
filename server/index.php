@@ -375,8 +375,9 @@ html:not([data-theme=light]) .hero::before{opacity:.8}
         <a class="btn ghost" href="?dl=mac"><?= ico('down') ?> Für Mac herunterladen</a>
         <ul>
           <li>Braucht <a href="https://www.mono-project.com/download/stable/" target="_blank" rel="noopener noreferrer">Mono</a> und <a href="https://www.xquartz.org" target="_blank" rel="noopener noreferrer">XQuartz</a> (beide kostenlos).</li>
-          <li>Corenook.app in „Programme“ ziehen. Beim ersten Start: <b>Rechtsklick → Öffnen → Öffnen</b> – macOS fragt einmal nach, weil die App nicht von Apple beglaubigt ist.</li>
-          <li>Meldet macOS „beschädigt“: Systemeinstellungen → Datenschutz &amp; Sicherheit → <b>Dennoch öffnen</b>.</li>
+          <li>Nach XQuartz einmal <b>ab- und wieder anmelden</b>.</li>
+          <li>Corenook.app in „Programme“ ziehen und öffnen. Blockiert macOS den Start, weil die App nicht von Apple beglaubigt ist: Systemeinstellungen → Datenschutz &amp; Sicherheit → ganz unten <b>Dennoch öffnen</b> (bis macOS 14 geht auch <b>Rechtsklick → Öffnen</b>).</li>
+          <li>Startet es trotzdem nicht, zeigt Corenook den Grund an. Das Protokoll liegt unter <code>~/Library/Logs/Corenook/start.log</code>.</li>
         </ul>
       </div>
       <?php endif; ?>
