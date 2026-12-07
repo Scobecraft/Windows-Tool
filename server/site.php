@@ -46,43 +46,63 @@ function site_head(string $title, string $desc, bool $home = false): void
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?= corenook_h($title) ?></title>
 <meta name="description" content="<?= corenook_h($desc) ?>">
-<meta name="theme-color" content="#f4f2ee">
+<meta name="theme-color" content="#0e1013">
 <link rel="icon" href="corenook.png">
-<script>document.documentElement.className='js'</script>
+<script>(function(d){d.className='js';var t=null;try{t=localStorage.getItem('cn-theme')}catch(e){}d.setAttribute('data-theme',t==='light'?'light':'dark');})(document.documentElement)</script>
 <style>
 /* Corenook – helles „Datenblatt“-Design: Papier, Tinte, Messwerte in Monospace, Blau als Signalfarbe */
 :root{
+  /* Dunkel (Standard) */
+  --bg:#0e1013; --bg2:#1c2128; --card:#15191e; --card2:#181c22; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.17);
+  --text:#eef1f5; --text2:#c7ced8; --muted:#8c94a2; --ink:#1a1f26; --ink2:#222831;
+  --blue:#3d8bff; --link:#7db4ff; --cyan:#3d8bff; --green:#3ddc84; --red:#ff6b5b; --heat:#ff6a3d;
+  --grad:linear-gradient(90deg,#2f7bf0,#4fb0ff);
+  --btn:#eef1f5; --btn-fg:#0e1013; --btn-hover:#ffffff; --nav:rgba(14,16,19,.82); --panel-line:rgba(255,255,255,.09);
+  --warn-bg:rgba(255,184,77,.08); --warn-line:rgba(255,184,77,.35); --warn-fg:#f0d9a8; --warn-h:#ffe2a8; --warn-a:#ffc56b;
+  --mono:ui-monospace,"JetBrains Mono","Cascadia Mono","SF Mono",Consolas,monospace;
+  --radius:14px; color-scheme:dark;
+}
+html[data-theme=light]{
+  /* Hell: Papier, Tinte, Blau als Signalfarbe */
   --bg:#f4f2ee; --bg2:#ebe8e2; --card:#ffffff; --card2:#fbfaf7; --line:rgba(18,20,24,.11); --line2:rgba(18,20,24,.2);
   --text:#121418; --text2:#2e333b; --muted:#646a75; --ink:#121418; --ink2:#1c2027;
-  --blue:#1f63d6; --link:#1a5cc8; --cyan:#1f63d6; --green:#13915a; --red:#d6452f; --heat:#ff6a3d;
+  --blue:#1f63d6; --link:#1a5cc8; --cyan:#1f63d6; --green:#13915a; --red:#d6452f;
   --grad:linear-gradient(90deg,#1f63d6,#3aa0ff);
-  --mono:ui-monospace,"JetBrains Mono","Cascadia Mono","SF Mono",Consolas,monospace;
-  --radius:14px;
+  --btn:#121418; --btn-fg:#ffffff; --btn-hover:#000000; --nav:rgba(244,242,238,.86); --panel-line:rgba(0,0,0,.4);
+  --warn-bg:#fff8ea; --warn-line:rgba(214,138,0,.4); --warn-fg:#5c4100; --warn-h:#3d2b00; --warn-a:#8a5a00;
+  color-scheme:light;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);transition:background-color .25s,color .25s;font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}img{display:block;max-width:100%}
 .wrap{width:min(1180px,100% - 40px);margin:0 auto}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 
-nav{position:sticky;top:0;z-index:30;background:rgba(244,242,238,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:30;background:var(--nav);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;align-items:center;height:62px;gap:28px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:17px;letter-spacing:-.2px;text-decoration:none}
 .brand img{width:28px;height:28px;border-radius:7px}
 .brand small{font:500 11.5px var(--mono);color:var(--muted);border:1px solid var(--line2);border-radius:6px;padding:1px 6px;margin-left:2px}
 nav .links{display:flex;align-items:center;gap:24px;margin-left:auto;font-size:14.5px;color:var(--muted)}
 nav .links a{text-decoration:none;transition:color .2s}nav .links a:hover{color:var(--text)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--ink);cursor:pointer;font:inherit;font-weight:650;font-size:15px;color:#fff;background:var(--ink);padding:12px 22px;border-radius:10px;text-decoration:none;transition:transform .15s,background .2s,box-shadow .2s}
-.btn:hover{background:#000;box-shadow:0 8px 24px -10px rgba(18,20,24,.6);transform:translateY(-1px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--btn);cursor:pointer;font:inherit;font-weight:650;font-size:15px;color:var(--btn-fg);background:var(--btn);padding:12px 22px;border-radius:10px;text-decoration:none;transition:transform .15s,background .2s,box-shadow .2s}
+.btn:hover{background:var(--btn-hover);box-shadow:0 8px 24px -10px rgba(0,0,0,.6);transform:translateY(-1px)}
 .btn:active{transform:scale(.98)}
-.btn.blue{background:var(--blue);border-color:var(--blue)}.btn.blue:hover{background:#174fb0}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}.btn.blue:hover{background:#174fb0;border-color:#174fb0}
 .btn.ghost{background:transparent;color:var(--text);border-color:var(--line2)}
 .btn.ghost:hover{background:var(--card);box-shadow:none}
 .btn.small{padding:8px 16px;font-size:14px;border-radius:9px}
-nav .links a.btn{color:#fff}
+nav .links a.btn{color:var(--btn-fg)}
+.theme{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--text);display:grid;place-items:center;cursor:pointer;transition:background .2s}
+.theme:hover{background:var(--card)}
+html:not(.js) .theme{display:none}
+.theme:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme .sun{display:none}html[data-theme=light] .theme .sun{display:block}html[data-theme=light] .theme .moon{display:none}
 .btn svg{width:18px;height:18px}
-@media(max-width:760px){nav .links a:not(.btn){display:none}}
+@media(max-width:760px){nav .links a:not(.btn){display:none}nav .wrap{gap:12px}nav .links{gap:8px}}
+@media(max-width:380px){.brand small{display:none}}
 
 section{padding:110px 0}
 .eyebrow{display:inline-flex;align-items:center;gap:10px;font:600 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
@@ -118,7 +138,7 @@ footer .fb img{width:22px;height:22px;border-radius:6px}
 .legal p+p{margin-top:10px}
 .legal ul{margin:8px 0 0 22px;display:grid;gap:6px}
 .legal .box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-top:12px}
-.legal .warn{border-color:rgba(214,138,0,.45);background:#fff8ea;color:#6b4a00}
+.legal .warn{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn-fg)}
 .legal a{color:var(--link)}
 </style></head><body>
 <nav><div class="wrap">
@@ -129,6 +149,7 @@ footer .fb img{width:22px;height:22px;border-radius:6px}
     <a href="<?= $base ?>#start">So geht's</a>
     <a href="benchmarks.php">Rangliste</a>
     <a class="btn small" href="<?= $base ?>#download">Herunterladen</a>
+    <button type="button" class="theme" id="themeBtn" aria-label="Hell/Dunkel umschalten" title="Hell/Dunkel umschalten"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
   </div>
 </div></nav>
 <?php }
@@ -146,6 +167,13 @@ function site_foot(): void
   </div>
 </div></footer>
 <script>
+// Hell/Dunkel umschalten und merken
+(function(){
+  var d=document.documentElement,b=document.getElementById('themeBtn'),m=document.querySelector('meta[name=theme-color]');
+  function set(t){d.setAttribute('data-theme',t);if(m)m.setAttribute('content',t==='light'?'#f4f2ee':'#0e1013');if(b)b.setAttribute('aria-pressed',t==='light'?'true':'false');}
+  set(d.getAttribute('data-theme')||'dark');
+  if(b)b.addEventListener('click',function(){var t=d.getAttribute('data-theme')==='light'?'dark':'light';set(t);try{localStorage.setItem('cn-theme',t)}catch(e){}});
+})();
 // Elemente weich einblenden, sobald sie ins Bild scrollen
 (function(){
   var els=document.querySelectorAll('.reveal');

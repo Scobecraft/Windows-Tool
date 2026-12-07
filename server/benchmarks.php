@@ -60,8 +60,8 @@ site_head('Benchmark-Rangliste · Corenook', 'Vergleiche dein Corenook-Benchmark
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:34px 0 18px}
 .tabs a{padding:9px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);text-decoration:none;font-size:14.5px;font-weight:600;transition:all .2s}
 .tabs a:hover{color:var(--text);border-color:var(--line2)}
-.tabs a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.mine{display:flex;flex-wrap:wrap;align-items:center;gap:14px 26px;background:#eaf1fd;border:1px solid rgba(31,99,214,.3);border-radius:18px;padding:18px 24px;margin-bottom:18px}
+.tabs a.on{background:var(--btn);color:var(--btn-fg);border-color:var(--btn)}
+.mine{display:flex;flex-wrap:wrap;align-items:center;gap:14px 26px;background:color-mix(in srgb,var(--blue) 10%,var(--card));border:1px solid color-mix(in srgb,var(--blue) 35%,transparent);border-radius:18px;padding:18px 24px;margin-bottom:18px}
 .mine .big{font-size:34px;font-weight:800;letter-spacing:-1px}
 .mine .big small{font-size:16px;color:var(--muted);font-weight:600;margin-left:6px}
 .mine p{color:var(--text2);font-size:15px}
@@ -71,7 +71,7 @@ site_head('Benchmark-Rangliste · Corenook', 'Vergleiche dein Corenook-Benchmark
 .tools .cnt{color:var(--muted);font-size:14px}
 .blist{display:grid;gap:8px}
 .br{color:inherit;text-decoration:none;transition:border-color .2s,transform .15s,background .2s}
-.br:hover{border-color:rgba(31,99,214,.45);background:#f8faff}
+.br:hover{border-color:color-mix(in srgb,var(--blue) 50%,transparent);background:color-mix(in srgb,var(--blue) 4%,var(--card))}
 .br .go{color:var(--muted);font-size:24px;line-height:1;padding-left:4px;transition:transform .15s,color .2s}
 .br:hover .go{color:var(--blue);transform:translateX(3px)}
 .br{display:grid;grid-template-columns:54px 1fr auto 18px;gap:16px;align-items:center;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:14px 20px}
@@ -83,7 +83,7 @@ site_head('Benchmark-Rangliste · Corenook', 'Vergleiche dein Corenook-Benchmark
 .who{min-width:0}
 .nm{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .anon{color:var(--muted);font-weight:600}
-.tag{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:rgba(31,99,214,.1);color:var(--blue);font-size:12px;font-weight:700;vertical-align:2px}
+.tag{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);font-size:12px;font-weight:700;vertical-align:2px}
 .spec{color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{margin:0 7px;opacity:.5}
 .bar{height:6px;border-radius:99px;background:var(--bg2);margin-top:9px;overflow:hidden}
@@ -119,7 +119,7 @@ site_head('Benchmark-Rangliste · Corenook', 'Vergleiche dein Corenook-Benchmark
 .sc .bar{grid-column:1/-1;margin-top:4px}
 .sc .bar.me i{background:linear-gradient(90deg,#6b7380,#a3aab5)}
 .cmp{font-weight:700}
-.cmp.up{color:#13854f}.cmp.down{color:#c4302b}
+.cmp.up{color:var(--green)}.cmp.down{color:var(--red)}
 .legend{display:flex;gap:16px;color:var(--muted);font-size:13px;margin-top:12px}
 .legend i{display:inline-block;width:18px;height:6px;border-radius:9px;background:var(--grad);vertical-align:2px;margin-right:6px}
 .legend i.me{background:linear-gradient(90deg,#6b7380,#a3aab5)}

@@ -166,7 +166,11 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
 @media(max-width:880px){.mgrid{grid-template-columns:1fr}.mitem:not(:nth-child(3n+1)){padding-left:0;border-left:0}}
 
 /* ---------- Privatsphäre: dunkles Band ---------- */
-.dark{background:var(--ink);color:#eef1f5}
+.dark{background:var(--ink);color:#eef1f5;border-block:1px solid var(--line)}
+/* Dunkler Modus: dunkle Flächen brauchen eine feine Kante */
+html:not([data-theme=light]) .readout,html:not([data-theme=light]) .win,html:not([data-theme=light]) .frame{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 70px -30px rgba(0,0,0,.9)}
+html:not([data-theme=light]) .fx-nav button.on{background:var(--ink2);box-shadow:inset 0 0 0 1px var(--line2)}
+html:not([data-theme=light]) .hero::before{opacity:.8}
 .dark .eyebrow{color:#8a93a3}
 .dark .sub{color:#a3acba}
 .dark h2 span{color:#6fb4ff}
@@ -230,10 +234,10 @@ site_head('Corenook – Dein PC. Alles im Blick.', 'Corenook bündelt PC-Check, 
 .hash code{flex:1;min-width:0;font:13px/1.4 var(--mono)!important;background:none!important;word-break:break-all}
 .hash button{flex:none;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--text);font:600 13px/1 inherit;padding:8px 12px;cursor:pointer}
 .hash button:hover{background:var(--bg2)}
-.disclaimer{margin-top:30px;border:1px solid rgba(214,138,0,.4);background:#fff8ea;border-radius:var(--radius);padding:22px 24px;color:#5c4100;font-size:14.5px}
-.disclaimer h4{font-size:15px;margin-bottom:6px;color:#3d2b00}
+.disclaimer{margin-top:30px;border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:var(--radius);padding:22px 24px;color:var(--warn-fg);font-size:14.5px}
+.disclaimer h4{font-size:15px;margin-bottom:6px;color:var(--warn-h)}
 .disclaimer p + p{margin-top:8px}
-.disclaimer a{color:#8a5a00}
+.disclaimer a{color:var(--warn-a)}
 </style>
 
 <header class="hero" id="top"><div class="wrap">
