@@ -40,7 +40,7 @@ jobs:
         with:
           name: mac-app
       - name: Mono und XQuartz installieren
-        run: brew install --cask mono-mdk xquartz && brew install imagemagick
+        run: brew install --cask mono-mdk xquartz
       - name: Corenook einrichten (libgdiplus mit X11 bauen)
         run: bash tools/unix/mac-setup.sh
       - name: Corenook starten
@@ -49,11 +49,12 @@ jobs:
           unzip -q Corenook-0.0.0-macOS.zip -d app
           /opt/X11/bin/Xvfb :99 -screen 0 1400x900x24 >/dev/null 2>&1 &
           sleep 3
-          export DISPLAY=:99 CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1
+          export DISPLAY=:99 CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_DEBUG=1
           ( app/Corenook.app/Contents/MacOS/Corenook > launcher.out 2>&1; echo "Code $?" >> launcher.out ) &
           sleep 60
-          /opt/X11/bin/xwd -root -display :99 -out shot.xwd && magick shot.xwd shot.png || true
-          mkdir -p out && cp shot.png launcher.out out/ 2>/dev/null || true
+          mkdir -p out && /opt/X11/bin/xwd -root -display :99 -out out/shot.xwd || true
+          cp launcher.out out/ 2>/dev/null || true
+          file -L /Library/Frameworks/Mono.framework/Versions/Current/bin/mono* || true
           cp ~/Library/Logs/Corenook/start.log out/ || true
           cat ~/Library/Logs/Corenook/start.log
           pkill -f Corenook.exe || true

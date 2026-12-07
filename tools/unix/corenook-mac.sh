@@ -89,6 +89,9 @@ XFIRST="$X11LIB"
 for b in $BREWS; do [ -e "$b/lib/libX11.dylib" ] && XFIRST="$b/lib" && break; done
 export DYLD_FALLBACK_LIBRARY_PATH="$XFIRST:$GDIPDIR:$X11LIB:${MONO_PREFIX:+$MONO_PREFIX/lib:}$HOME/lib:/usr/local/lib:/usr/lib"
 say "DYLD_FALLBACK_LIBRARY_PATH=$DYLD_FALLBACK_LIBRARY_PATH"
+say "Mono-Datei: $(file -bL "$MONO" 2>/dev/null | head -c 200)"
+say "libgdiplus-Datei: $(file -bL "$GDIP" 2>/dev/null | head -c 200)"
+[ -n "$CORENOOK_DEBUG" ] && export MONO_LOG_LEVEL=debug MONO_LOG_MASK=dll
 export MONO_MWF_MAC_FORCE_X11=1
 export PATH="/opt/X11/bin:/usr/sbin:/sbin:$PATH"
 
