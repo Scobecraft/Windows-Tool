@@ -36,6 +36,7 @@ MONO=""
 # Auf Apple-Chips zuerst das native Mono aus Homebrew (das von mono-project.com gibt es nur für Intel)
 if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]; then MONOS="/opt/homebrew/bin/mono /Library/Frameworks/Mono.framework/Versions/Current/Commands/mono /usr/local/bin/mono"
 else MONOS="/Library/Frameworks/Mono.framework/Versions/Current/Commands/mono /usr/local/bin/mono /opt/homebrew/bin/mono"; fi
+[ -n "$CORENOOK_MONO" ] && MONOS="$CORENOOK_MONO $MONOS"
 for m in $MONOS; do [ -x "$m" ] && MONO="$m" && break; done
 [ -z "$MONO" ] && command -v mono >/dev/null 2>&1 && MONO="$(command -v mono)"
 if [ -z "$MONO" ]; then
