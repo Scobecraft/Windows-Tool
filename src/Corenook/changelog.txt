@@ -1,3 +1,6 @@
+## 2.4.4 (2026-12-07)
+- Mac: Auf Macs mit Apple-Chip startet Corenook jetzt nativ statt unter Rosetta, damit Mono und die Homebrew-Grafikbibliothek zusammenpassen
+
 ## 2.4.3 (2026-12-07)
 - Behoben: Auf dem Mac brach Corenook nach dem Start ab, weil die Grafikbibliothek aus dem Mono-Paket nicht mit XQuartz zeichnen kann – Corenook nutzt jetzt die Version aus Homebrew (brew install mono-libgdiplus) und erklärt beim Start, was fehlt
 
