@@ -500,7 +500,7 @@ namespace Corenook.UI
 
         public void BeginDrag()
         {
-            if (!Core.AppInfo.IsWindows) return;
+            if (!Core.AppInfo.IsWindows) { ManualDrag(); return; }
             Core.Native.ReleaseCapture();
             Core.Native.SendMessage(Handle, Core.Native.WM_NCLBUTTONDOWN, (IntPtr)Core.Native.HTCAPTION, IntPtr.Zero);
         }
@@ -508,7 +508,85 @@ namespace Corenook.UI
         public void ToggleMaximize()
         {
             if (!Resizable) return;
+            if (!Core.AppInfo.IsWindows) { ToggleMaximizeSelf(); return; }
             WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+        }
+
+        /// <summary>Maximiert? Unter macOS/Linux maximiert Corenook selbst (siehe ToggleMaximizeSelf).</summary>
+        public bool IsMaximized => Core.AppInfo.IsWindows ? WindowState == FormWindowState.Maximized : selfMax;
+
+        // macOS (XQuartz) und Linux: Den Fenstermanager nicht maximieren lassen – XQuartz zeigt dann nur ein schwarzes
+        // Fenster, und ohne Fenstermanager passiert gar nichts. Stattdessen setzt Corenook die Größe selbst.
+        bool selfMax; Rectangle restoreBounds;
+        void ToggleMaximizeSelf()
+        {
+            if (selfMax) { selfMax = false; Bounds = restoreBounds; }
+            else
+            {
+                restoreBounds = Bounds;
+                var area = UnixWorkArea();
+                if (area.Width < 200 || area.Height < 200) return;
+                selfMax = true;
+                Bounds = area;
+            }
+            Invalidate(true);
+        }
+
+        static Rectangle? macInsets; // links, oben, rechts, unten: Menüleiste und Dock
+        Rectangle UnixWorkArea()
+        {
+            Screen scr;
+            try { scr = Screen.FromControl(this); } catch { scr = Screen.PrimaryScreen; }
+            var b = scr.Bounds; var w = scr.WorkingArea;
+            bool mac = System.IO.Directory.Exists("/System/Library/CoreServices");
+            if (!mac) return w.Width > 0 && w.Height > 0 ? w : b;
+            if (macInsets == null)
+            {
+                macInsets = new Rectangle(0, 25, 0, 0);
+                try
+                {
+                    // Menüleiste und Dock aus AppKit (XQuartz rechnet in Punkten, wie AppKit)
+                    var js = "ObjC.import('AppKit');var s=$.NSScreen.mainScreen,f=s.frame,v=s.visibleFrame;" +
+                             "[v.origin.x-f.origin.x,(f.origin.y+f.size.height)-(v.origin.y+v.size.height),(f.origin.x+f.size.width)-(v.origin.x+v.size.width),v.origin.y-f.origin.y].map(Math.round).join(' ')";
+                    var psi = new System.Diagnostics.ProcessStartInfo("osascript", "-l JavaScript -e \"" + js + "\"") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+                    string text;
+                    using (var pr = System.Diagnostics.Process.Start(psi)) { text = pr.StandardOutput.ReadToEnd(); pr.WaitForExit(5000); }
+                    var outp = text.Trim().Split(' ');
+                    if (outp.Length == 4 && int.TryParse(outp[0], out int l) && int.TryParse(outp[1], out int t) && int.TryParse(outp[2], out int r) && int.TryParse(outp[3], out int bo))
+                        macInsets = new Rectangle(l, t, r, bo);
+                }
+                catch { }
+            }
+            var i = macInsets.Value;
+            return new Rectangle(b.X + i.X, b.Y + i.Y, b.Width - i.X - i.Width, b.Height - i.Y - i.Height);
+        }
+
+        // Fenster ohne Windows ziehen: solange die linke Maustaste gedrückt ist, folgt das Fenster dem Mauszeiger
+        Timer dragTimer;
+        void ManualDrag()
+        {
+            if (dragTimer != null) return;
+            var start = Cursor.Position; var origin = Location; bool moved = false;
+            dragTimer = new Timer { Interval = 10 };
+            dragTimer.Tick += (s, e) =>
+            {
+                if ((Control.MouseButtons & MouseButtons.Left) == 0 || IsDisposed) { dragTimer.Stop(); dragTimer.Dispose(); dragTimer = null; return; }
+                var p = Cursor.Position; int dx = p.X - start.X, dy = p.Y - start.Y;
+                if (!moved && Math.Abs(dx) < 3 && Math.Abs(dy) < 3) return;
+                if (!moved && selfMax)
+                {
+                    // Aus dem Maximieren herausziehen: alte Größe, Fenster bleibt relativ zum Mauszeiger
+                    selfMax = false;
+                    float rx = (start.X - Left) / (float)Math.Max(1, Width);
+                    var sz = restoreBounds.Size;
+                    origin = new Point(start.X - (int)(sz.Width * rx), Top);
+                    Bounds = new Rectangle(origin, sz);
+                    Invalidate(true);
+                }
+                moved = true;
+                Location = new Point(origin.X + dx, origin.Y + dy);
+            };
+            dragTimer.Start();
         }
 
         // Vollbild exakt auf den Arbeitsbereich des Bildschirms, auf dem das Fenster liegt (in echten Pixeln, auch bei Skalierung).
@@ -579,7 +657,7 @@ namespace Corenook.UI
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            if (WindowState != FormWindowState.Maximized)
+            if (!IsMaximized)
                 using (var p = new Pen(Theme.BorderStrong)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
         }
     }

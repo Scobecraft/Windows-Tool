@@ -1,3 +1,7 @@
+## 2.4.6 (2026-12-07)
+- Behoben: Auf dem Mac wurde Corenook beim Maximieren schwarz – Corenook maximiert auf macOS und Linux jetzt selbst und lässt dabei Menüleiste und Dock frei
+- Mac und Linux: Das Fenster lässt sich jetzt an der Titelleiste verschieben; Doppelklick auf die Titelleiste maximiert bzw. stellt wieder her
+
 ## 2.4.5 (2026-12-07)
 - Mac: Corenook startet jetzt auf Intel-Macs und Macs mit Apple-Chip (auf echten Macs getestet). Beim ersten Start richtet „Jetzt einrichten“ einmalig die Grafikbibliothek mit Fensterunterstützung ein – die Versionen aus dem Mono-Paket und aus Homebrew können nicht in XQuartz-Fenster zeichnen
 - Mac mit Apple-Chip: Corenook nutzt das native Mono aus Homebrew (das Mono-Paket von mono-project.com gibt es nur für Intel) und stürzt nicht mehr in der Tastatureingabe ab

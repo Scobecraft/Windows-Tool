@@ -76,6 +76,9 @@ namespace Corenook.UI
             Application.AddMessageFilter(new WheelFilter(this));
             Text = "Corenook";
             BackColor = Theme.Bg;
+            // Für den automatischen Mac-Test: nach dem Start einmal maximieren
+            if (Environment.GetEnvironmentVariable("CORENOOK_TEST_MAXIMIZE") == "1")
+                Load += (s, e) => { var t = new Timer { Interval = 6000 }; t.Tick += (s2, e2) => { t.Stop(); t.Dispose(); ToggleMaximize(); }; t.Start(); };
             MinimumSize = new Size((int)Theme.S(1100), (int)Theme.S(740));
             var wa = Screen.PrimaryScreen.WorkingArea;
             Size = new Size(Math.Min(wa.Width - 40, (int)Theme.S(1320)), Math.Min(wa.Height - 40, (int)Theme.S(860)));
@@ -541,7 +544,7 @@ namespace Corenook.UI
             var iconBox = S(16);
             RectangleF IB(RectangleF r, float sz) => new RectangleF(r.X + (r.Width - sz) / 2, r.Y + (r.Height - sz) / 2, sz, sz);
             Icons.Close(g, IB(rClose, iconBox), hot == "close" ? Color.White : Theme.Text2);
-            Icons.Maximize(g, IB(rMax, iconBox), Theme.Text2, form.WindowState == FormWindowState.Maximized);
+            Icons.Maximize(g, IB(rMax, iconBox), Theme.Text2, form.IsMaximized);
             Icons.Minimize(g, IB(rMin, iconBox), Theme.Text2);
             if (Theme.Dark) Icons.Sun(g, IB(rTheme, S(20)), Theme.Text2); else Icons.Moon(g, IB(rTheme, S(19)), Theme.Text2);
 

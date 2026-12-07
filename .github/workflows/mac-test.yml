@@ -60,6 +60,19 @@ jobs:
           pkill -f Corenook.exe || true
           grep -q "Ausgabe von Corenook" out/start.log
           ! grep -q "beendet mit Code [1-9]" out/start.log
+      - name: Mit echtem XQuartz starten und maximieren
+        continue-on-error: true
+        run: |
+          set -x
+          open -a XQuartz; sleep 8
+          osascript -l JavaScript -e "ObjC.import('AppKit');var s=\$.NSScreen.mainScreen,f=s.frame,v=s.visibleFrame;JSON.stringify([f.size.width,f.size.height,v.origin.x,v.origin.y,v.size.width,v.size.height])" || true
+          pkill -f Corenook.exe || true; rm -f ~/Library/Logs/Corenook/start.log
+          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > launcher2.out 2>&1 ) &
+          sleep 25
+          screencapture -x out/xquartz-max.png || true
+          cp ~/Library/Logs/Corenook/start.log out/start-xquartz.log || true
+          grep -v '^Mono: ' out/start-xquartz.log | head -40 || true
+          pkill -f Corenook.exe || true
       - uses: actions/upload-artifact@v5
         if: always()
         with:
