@@ -78,7 +78,7 @@ namespace Corenook.UI
             BackColor = Theme.Bg;
             // Für den automatischen Mac-Test: nach dem Start einmal maximieren
             if (Environment.GetEnvironmentVariable("CORENOOK_TEST_MAXIMIZE") == "1")
-                Load += (s, e) => { var t = new Timer { Interval = 6000 }; t.Tick += (s2, e2) => { t.Stop(); t.Dispose(); ToggleMaximize(); }; t.Start(); };
+                Load += (s, e) => { var t = new Timer { Interval = 15000 }; t.Tick += (s2, e2) => { t.Stop(); t.Dispose(); ToggleMaximize(); }; t.Start(); };
             MinimumSize = new Size((int)Theme.S(1100), (int)Theme.S(740));
             var wa = Screen.PrimaryScreen.WorkingArea;
             Size = new Size(Math.Min(wa.Width - 40, (int)Theme.S(1320)), Math.Min(wa.Height - 40, (int)Theme.S(860)));
