@@ -552,7 +552,12 @@ namespace Corenook.UI
                              "[v.origin.x-f.origin.x,(f.origin.y+f.size.height)-(v.origin.y+v.size.height),(f.origin.x+f.size.width)-(v.origin.x+v.size.width),v.origin.y-f.origin.y].map(Math.round).join(' ')";
                     var psi = new System.Diagnostics.ProcessStartInfo("osascript", "-l JavaScript -e \"" + js + "\"") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
                     string text;
-                    using (var pr = System.Diagnostics.Process.Start(psi)) { text = pr.StandardOutput.ReadToEnd(); pr.WaitForExit(5000); }
+                    using (var pr = System.Diagnostics.Process.Start(psi))
+                    {
+                        // Höchstens 3 s warten, damit das Fenster nie hängen bleibt
+                        var rd = pr.StandardOutput.ReadToEndAsync();
+                        if (!rd.Wait(3000)) { try { pr.Kill(); } catch { } text = ""; } else text = rd.Result;
+                    }
                     var outp = text.Trim().Split(' ');
                     if (outp.Length == 4 && int.TryParse(outp[0], out int l) && int.TryParse(outp[1], out int t) && int.TryParse(outp[2], out int r) && int.TryParse(outp[3], out int bo))
                         macInsets = new Rectangle(l, t, r, bo);
