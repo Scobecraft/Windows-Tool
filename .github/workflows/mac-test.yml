@@ -60,44 +60,26 @@ jobs:
           pkill -f Corenook.exe || true
           grep -q "Ausgabe von Corenook" out/start.log
           ! grep -q "beendet mit Code [1-9]" out/start.log
-      - name: Mit echtem XQuartz starten (Varianten)
+      - name: Mit echtem XQuartz starten und Hänger untersuchen
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 8
         run: |
           set -x
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false || true
-          [ "$(uname -m)" = "x86_64" ] && { brew install mono 2>&1 | tail -5 || true; ls -l "$(brew --prefix mono)/bin/mono" || true; }
-          open -a XQuartz; sleep 8
-          ls -la /tmp/.X11-unix /private/tmp/com.apple.launchd.*/ || true
-          D=":0"; for s in /private/tmp/com.apple.launchd.*/org.xquartz:0; do [ -S "$s" ] && D="$s"; done; echo "DISPLAY=$D"
-          lim() { "$@" & local p=$!; ( sleep 15; kill $p 2>/dev/null ) & wait $p 2>/dev/null || true; }
-          lim /opt/X11/bin/xdpyinfo -display "$D" > out/xdpyinfo.txt
-          head -60 out/xdpyinfo.txt || true
-          run() {
-            name=$1; shift
-            pkill -f Corenook.exe || true; sleep 2
-            # XQuartz für jede Variante frisch starten
-            osascript -e 'quit app "XQuartz"' || true; sleep 3; pkill -f Xquartz || true; pkill -f X11.bin || true; sleep 2
-            open -a XQuartz; sleep 8
-            rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-            ( env DISPLAY="$D" CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 "$@" app/Corenook.app/Contents/MacOS/Corenook > out/$name.out 2>&1 ) &
-            sleep 25
-            ( screencapture -x out/$name.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-            lim /opt/X11/bin/xwd -root -display "$D" -out out/$name.xwd
-            cp ~/Library/Logs/Corenook/start.log out/$name-start.log || true
-            cp ~/.local/share/Corenook/corenook.log out/$name-app.log 2>/dev/null || true
-            cp -R ~/.local/share/Corenook out/$name-data 2>/dev/null || true
-            ls ~/.local/share/Corenook/ || true
-          }
-          run normal
-          run maximize CORENOOK_TEST_MAXIMIZE=1
-          sleep 10; ( screencapture -x out/maximize-later.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-          run norender CAIRO_DEBUG=xrender-version=0.0
-          run norender-max CAIRO_DEBUG=xrender-version=0.0 CORENOOK_TEST_MAXIMIZE=1
-          sleep 10; ( screencapture -x out/norender-max-later.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-          run small CORENOOK_TEST_SIZE=700x500
-          run noargb XLIB_SKIP_ARGB_VISUALS=1
-          BM="$(brew --prefix mono 2>/dev/null)/bin/mono"; [ -x "$BM" ] && [ "$(uname -m)" = "x86_64" ] && run brewmono CORENOOK_MONO="$BM"
+          pkill -f Corenook.exe || true; rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
+          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > out/hang.out 2>&1 ) &
+          sleep 30
+          ( screencapture -x out/hang-30.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
+          P=$(pgrep -f Corenook.exe | head -1); echo "PID=$P"
+          # Mono schreibt bei SIGQUIT alle Threads mit ihren Aufrufen ins Protokoll
+          [ -n "$P" ] && kill -QUIT $P; sleep 3
+          [ -n "$P" ] && { sample $P 3 -file out/sample-30.txt >/dev/null 2>&1 & sp=$!; sleep 20; kill $sp 2>/dev/null; } || true
+          sleep 20
+          ( screencapture -x out/hang-70.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
+          [ -n "$P" ] && kill -QUIT $P; sleep 3
+          cp ~/Library/Logs/Corenook/start.log out/hang-start.log || true
+          cp ~/.local/share/Corenook/corenook.log out/hang-app.log 2>/dev/null || true
+          grep -n "Full thread dump" -A400 out/hang-start.log | head -300 || true
           pkill -f Corenook.exe || true
       - uses: actions/upload-artifact@v5
         if: always()
