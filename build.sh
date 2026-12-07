@@ -110,6 +110,7 @@ tar -czf "$LINUX_OUT" -C "$UNIX/linux" "corenook-$VERSION"
 M="$UNIX/mac/Corenook.app/Contents"; mkdir -p "$M/MacOS" "$M/Resources"
 cp -r "$APPSRC" "$M/Resources/app"
 cp "$ROOT/tools/unix/corenook-mac.sh" "$M/MacOS/Corenook"; chmod +x "$M/MacOS/Corenook"
+cp "$ROOT/tools/unix/mac-setup.sh" "$M/Resources/mac-setup.sh"; chmod +x "$M/Resources/mac-setup.sh"
 for s in 128 256 512; do convert "$ROOT/assets/corenook.png" -resize ${s}x${s} "$UNIX/icon$s.png"; done
 python3 "$ROOT/tools/unix/make-icns.py" "$M/Resources/Corenook.icns" "$UNIX/icon128.png" "$UNIX/icon256.png" "$UNIX/icon512.png"
 cat > "$M/Info.plist" <<PLIST
