@@ -20,6 +20,17 @@ ask() {
   [ "$r" = "$b" ] && [ -n "$2" ] && open "$2"
 }
 
+setup_dialog() {
+  SETUP="$APP/Contents/Resources/mac-setup.sh"
+  MSG="Corenook muss auf diesem Mac einmalig eingerichtet werden: Es baut die Grafikbibliothek, die Mono für die Fenster braucht (dauert ein paar Minuten, braucht Homebrew von brew.sh).\n\nKlicke auf „Jetzt einrichten“. Es öffnet sich das Terminal – warte, bis dort „Fertig!“ steht, und starte Corenook dann erneut."
+  [ -n "$CORENOOK_NO_DIALOG" ] && return
+  r=$(osascript -e "button returned of (display dialog \"$MSG\" with title \"Corenook\" buttons {\"Schließen\", \"Homebrew öffnen\", \"Jetzt einrichten\"} default button 3 with icon caution)" 2>/dev/null)
+  if [ "$r" = "Jetzt einrichten" ]; then
+    Q="'$(printf '%s' "$SETUP" | sed "s/'/'\\\\''/g")'"
+    osascript -e "tell application \"Terminal\" to activate" -e "tell application \"Terminal\" to do script \"/bin/bash $Q\"" >/dev/null 2>&1
+  elif [ "$r" = "Homebrew öffnen" ]; then open "https://brew.sh/de/"; fi
+}
+
 # ---- Mono suchen ----
 MONO=""
 # Auf Apple-Chips zuerst das native Mono aus Homebrew (das von mono-project.com gibt es nur für Intel)
@@ -29,6 +40,8 @@ for m in $MONOS; do [ -x "$m" ] && MONO="$m" && break; done
 [ -z "$MONO" ] && command -v mono >/dev/null 2>&1 && MONO="$(command -v mono)"
 if [ -z "$MONO" ]; then
   say "Mono nicht gefunden"
+  # Auf Apple-Chips installiert die Einrichtung das native Mono aus Homebrew
+  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]; then setup_dialog; exit 1; fi
   ask "Corenook braucht Mono, um auf dem Mac zu laufen. Lade das Mono-Paket für macOS herunter, installiere es und starte Corenook erneut." "https://www.mono-project.com/download/stable/#download-mac"
   exit 1
 fi
@@ -65,14 +78,7 @@ for f in "$HOME/.corenook/gdiplus/lib/libgdiplus.dylib" \
 done
 if [ -z "$GDIP" ]; then
   say "Kein libgdiplus mit X11-Unterstützung gefunden"
-  SETUP="$APP/Contents/Resources/mac-setup.sh"
-  MSG="Corenook muss auf diesem Mac einmalig eingerichtet werden: Es baut die Grafikbibliothek, die Mono für die Fenster braucht (dauert ein paar Minuten, braucht Homebrew von brew.sh).\n\nKlicke auf „Jetzt einrichten“. Es öffnet sich das Terminal – warte, bis dort „Fertig!“ steht, und starte Corenook dann erneut."
-  [ -n "$CORENOOK_NO_DIALOG" ] && exit 1
-  r=$(osascript -e "button returned of (display dialog \"$MSG\" with title \"Corenook\" buttons {\"Schließen\", \"Homebrew öffnen\", \"Jetzt einrichten\"} default button 3 with icon caution)" 2>/dev/null)
-  if [ "$r" = "Jetzt einrichten" ]; then
-    Q="'$(printf '%s' "$SETUP" | sed "s/'/'\\\\''/g")'"
-    osascript -e "tell application \"Terminal\" to activate" -e "tell application \"Terminal\" to do script \"/bin/bash $Q\"" >/dev/null 2>&1
-  elif [ "$r" = "Homebrew öffnen" ]; then open "https://brew.sh/de/"; fi
+  setup_dialog
   exit 1
 fi
 say "libgdiplus: $GDIP"
