@@ -374,7 +374,7 @@ html:not([data-theme=light]) .hero::before{opacity:.8}
         <p class="s">Apple Silicon (M1–M4) und Intel · <?= $mb($m['size']) ?> MB</p>
         <a class="btn ghost" href="?dl=mac"><?= ico('down') ?> Für Mac herunterladen</a>
         <ul>
-          <li>Braucht <a href="https://www.mono-project.com/download/stable/" target="_blank" rel="noopener noreferrer">Mono</a> und <a href="https://www.xquartz.org" target="_blank" rel="noopener noreferrer">XQuartz</a> (beide kostenlos).</li>
+          <li>Braucht <a href="https://www.mono-project.com/download/stable/" target="_blank" rel="noopener noreferrer">Mono</a>, <a href="https://www.xquartz.org" target="_blank" rel="noopener noreferrer">XQuartz</a> und eine Grafikbibliothek aus <a href="https://brew.sh/de/" target="_blank" rel="noopener noreferrer">Homebrew</a> (alles kostenlos). Nach Homebrew im Terminal: <code>brew install mono-libgdiplus</code></li>
           <li>Nach XQuartz einmal <b>ab- und wieder anmelden</b>.</li>
           <li>Corenook.app in „Programme“ ziehen und öffnen. Blockiert macOS den Start, weil die App nicht von Apple beglaubigt ist: Systemeinstellungen → Datenschutz &amp; Sicherheit → ganz unten <b>Dennoch öffnen</b> (bis macOS 14 geht auch <b>Rechtsklick → Öffnen</b>).</li>
           <li>Startet es trotzdem nicht, zeigt Corenook den Grund an. Das Protokoll liegt unter <code>~/Library/Logs/Corenook/start.log</code>.</li>

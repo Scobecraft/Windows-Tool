@@ -42,9 +42,46 @@ if [ -z "$X11LIB" ]; then
 fi
 say "X11: $X11LIB"
 
-# Mono sucht die X11-Bibliothek als „libX11.dylib“. Ohne diesen Pfad findet es die Datei von XQuartz nicht
-# und Corenook beendet sich sofort ohne Fenster.
-export DYLD_FALLBACK_LIBRARY_PATH="$X11LIB:${MONO_PREFIX:+$MONO_PREFIX/lib:}$HOME/lib:/usr/local/lib:/usr/lib"
+# ---- Grafikbibliothek (libgdiplus) mit X11-Unterstützung suchen ----
+# Das libgdiplus aus dem offiziellen Mono-Paket kann nicht in X11-Fenster zeichnen
+# (GdipCreateFromXDrawable_linux fehlt). Das aus Homebrew (mono-libgdiplus) kann es.
+has_x11() { [ -f "$1" ] && grep -aq GdipCreateFromXDrawable_linux "$1" 2>/dev/null; }
+ARM=0; [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && ARM=1
+if [ $ARM = 1 ]; then BREWS="/opt/homebrew /usr/local"; ARCH=arm64; else BREWS="/usr/local /opt/homebrew"; ARCH=x86_64; fi
+GDIP=""; GDIPDIR=""
+for f in "$APP/Contents/Resources/gdiplus/$ARCH/libgdiplus.dylib" \
+         $(for b in $BREWS; do echo "$b/opt/mono-libgdiplus/lib/libgdiplus.dylib $b/lib/libgdiplus.dylib"; done) \
+         "$MONO_PREFIX/lib/libgdiplus.dylib"; do
+  if has_x11 "$f"; then GDIP="$f"; GDIPDIR="$(dirname "$f")"; break; fi
+done
+if [ -z "$GDIP" ]; then
+  say "Kein libgdiplus mit X11-Unterstützung gefunden"
+  BREW=""; for b in $BREWS; do [ -x "$b/bin/brew" ] && BREW="$b/bin/brew" && break; done
+  if [ -n "$BREW" ]; then
+    MSG="Corenook braucht auf dem Mac noch eine Grafikbibliothek aus Homebrew. Öffne das Terminal, füge den Befehl ein (er wird beim Klick auf „Befehl kopieren“ kopiert) und starte Corenook danach erneut:\n\nbrew install mono-libgdiplus"
+  else
+    MSG="Corenook braucht auf dem Mac noch eine Grafikbibliothek aus Homebrew. 1. Homebrew installieren (brew.sh). 2. Im Terminal eingeben: brew install mono-libgdiplus 3. Corenook erneut starten."
+  fi
+  r=$(osascript -e "button returned of (display dialog \"$MSG\" with title \"Corenook\" buttons {\"Schließen\", \"Anleitung öffnen\", \"Befehl kopieren\"} default button 3 with icon caution)" 2>/dev/null)
+  [ "$r" = "Befehl kopieren" ] && printf 'brew install mono-libgdiplus' | pbcopy
+  [ "$r" = "Anleitung öffnen" ] && open "https://wintool.scobecraft.pro/#download"
+  exit 1
+fi
+say "libgdiplus: $GDIP"
+
+# Mono eine Konfiguration geben, die auf dieses libgdiplus zeigt
+CONF_SRC=""; for c in "$MONO_PREFIX/etc/mono/config" /etc/mono/config; do [ -f "$c" ] && CONF_SRC="$c" && break; done
+if [ -n "$CONF_SRC" ] && [ "$GDIP" != "$MONO_PREFIX/lib/libgdiplus.dylib" ]; then
+  CONF="$HOME/Library/Application Support/Corenook/mono-config"; mkdir -p "$(dirname "$CONF")"
+  sed -E "s|target=\"[^\"]*libgdiplus[^\"]*\"|target=\"$GDIP\"|g" "$CONF_SRC" > "$CONF" && export MONO_CONFIG="$CONF"
+  say "MONO_CONFIG=$CONF (aus $CONF_SRC)"
+fi
+
+# Mono sucht die X11-Bibliothek als „libX11.dylib“. Ohne diesen Pfad findet es sie nicht und Corenook
+# beendet sich sofort. Die Bibliotheken neben libgdiplus kommen zuerst, damit Mono und libgdiplus dieselbe libX11 nutzen.
+if [ -e "$GDIPDIR/libX11.dylib" ]; then XFIRST="$GDIPDIR"; else XFIRST="$X11LIB"; fi
+export DYLD_FALLBACK_LIBRARY_PATH="$XFIRST:$GDIPDIR:$X11LIB:${MONO_PREFIX:+$MONO_PREFIX/lib:}$HOME/lib:/usr/local/lib:/usr/lib"
+say "DYLD_FALLBACK_LIBRARY_PATH=$DYLD_FALLBACK_LIBRARY_PATH"
 export MONO_MWF_MAC_FORCE_X11=1
 export PATH="/opt/X11/bin:/usr/sbin:/sbin:$PATH"
 
@@ -85,7 +122,8 @@ if [ $RC -ne 0 ] && [ $RAN -lt 20 ]; then
   if grep -q "libX11" "$LOG"; then HINT="Die Fensterdarstellung (XQuartz) konnte nicht geladen werden. Installiere XQuartz neu und melde dich einmal ab und wieder an."
   elif grep -qi "Could not open display\|cannot open display\|XOpenDisplay" "$LOG"; then HINT="Keine Verbindung zu XQuartz. Öffne XQuartz einmal von Hand (Programme → Dienstprogramme) und starte Corenook dann erneut."
   elif grep -qi "Bad CPU type" "$LOG"; then HINT="Dein Mono passt nicht zu diesem Mac. Lade bei mono-project.com das aktuelle Paket für macOS herunter."
-  elif grep -qi "gdiplus" "$LOG"; then HINT="Ein Teil von Mono fehlt (libgdiplus). Installiere Mono neu."
+  elif grep -qi "GdipCreateFromXDrawable\|gdiplus" "$LOG"; then HINT="Die Grafikbibliothek (libgdiplus) passt nicht. Im Terminal: brew reinstall mono-libgdiplus"
+  elif grep -qi "incompatible architecture\|wrong architecture" "$LOG"; then HINT="Eine Bibliothek passt nicht zu deinem Mac (Intel/Apple Silicon). Installiere Mono und Homebrew-Pakete passend zu deinem Mac neu."
   fi
   ask "Corenook konnte nicht gestartet werden (Code $RC). ${HINT} Das Startprotokoll liegt unter ~/Library/Logs/Corenook/start.log – schick es gerne über die Webseite mit." "$LOG" "Protokoll zeigen"
 fi
