@@ -124,6 +124,7 @@ cat > "$M/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Corenook</string>
   <key>CFBundleIconFile</key><string>Corenook</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
   <key>LSMinimumSystemVersion</key><string>10.13</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

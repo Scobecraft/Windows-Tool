@@ -2,6 +2,10 @@
 # Startet Corenook auf dem Mac. Braucht Mono (mono-project.com) und XQuartz (xquartz.org).
 # Alles, was beim Start passiert, steht in ~/Library/Logs/Corenook/start.log.
 
+# Auf Apple-Silicon-Macs nativ (arm64) laufen, nicht unter Rosetta – sonst passen Mono und die Homebrew-Bibliotheken nicht zusammen
+if [ -z "$CORENOOK_NATIVE" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && [ "$(uname -m)" != "arm64" ]; then
+  export CORENOOK_NATIVE=1; exec arch -arm64 /bin/bash "$0" "$@"
+fi
 APP="$(cd "$(dirname "$0")/../.." && pwd)"
 DIR="$APP/Contents/Resources/app"
 LOGDIR="$HOME/Library/Logs/Corenook"; mkdir -p "$LOGDIR"; LOG="$LOGDIR/start.log"
