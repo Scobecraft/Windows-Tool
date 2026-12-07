@@ -12,7 +12,7 @@ namespace Corenook.Core
     public static class AppInfo
     {
         public const string Name = "Corenook";
-        public const string Version = "2.4.4";
+        public const string Version = "2.4.5";
         public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
         /// <summary>Demo-Modus (--demo) oder kein Windows: Funktionen liefern Beispieldaten statt echte Eingriffe.</summary>

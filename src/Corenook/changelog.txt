@@ -1,3 +1,8 @@
+## 2.4.5 (2026-12-07)
+- Mac: Corenook startet jetzt auf Intel-Macs und Macs mit Apple-Chip (auf echten Macs getestet). Beim ersten Start richtet „Jetzt einrichten“ einmalig die Grafikbibliothek mit Fensterunterstützung ein – die Versionen aus dem Mono-Paket und aus Homebrew können nicht in XQuartz-Fenster zeichnen
+- Mac mit Apple-Chip: Corenook nutzt das native Mono aus Homebrew (das Mono-Paket von mono-project.com gibt es nur für Intel) und stürzt nicht mehr in der Tastatureingabe ab
+- Behoben: Der Name „Corenook“ oben links wurde auf manchen Systemen abgeschnitten
+
 ## 2.4.4 (2026-12-07)
 - Mac: Auf Macs mit Apple-Chip startet Corenook jetzt nativ statt unter Rosetta, damit Mono und die Homebrew-Grafikbibliothek zusammenpassen
 

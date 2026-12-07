@@ -527,7 +527,7 @@ namespace Corenook.UI
             float h = Height;
             float ls = S(28);
             g.DrawImage(Theme.Logo, new RectangleF(S(22), (h - ls) / 2, ls, ls));
-            Theme.DrawText(g, "Corenook", Theme.Font(18, true), Theme.Text, new RectangleF(S(58), 0, S(90), h));
+            Theme.DrawText(g, "Corenook", Theme.Font(18, true), Theme.Text, new RectangleF(S(58), 0, S(170), h));
 
             float bw = S(46), bh = S(34), by = (h - bh) / 2;
             rClose = new RectangleF(Width - bw - S(10), by, bw, bh);
