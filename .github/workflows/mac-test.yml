@@ -62,6 +62,7 @@ jobs:
           ! grep -q "beendet mit Code [1-9]" out/start.log
       - name: Mit echtem XQuartz starten und maximieren
         continue-on-error: true
+        timeout-minutes: 4
         run: |
           set -x
           open -a XQuartz; sleep 8
@@ -69,11 +70,12 @@ jobs:
           pkill -f Corenook.exe || true; rm -f ~/Library/Logs/Corenook/start.log
           ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > launcher2.out 2>&1 ) &
           sleep 12
-          screencapture -x out/xquartz-normal.png || true
+          ( screencapture -x out/xquartz-normal.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
           sleep 15
-          screencapture -x out/xquartz-max.png || true
-          /opt/X11/bin/xdpyinfo -display :0 | head -40 || true
+          ( screencapture -x out/xquartz-max.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
+          
           cp ~/Library/Logs/Corenook/start.log out/start-xquartz.log || true
+          echo ende
           grep -v '^Mono: ' out/start-xquartz.log | head -40 || true
           pkill -f Corenook.exe || true
       - uses: actions/upload-artifact@v5
