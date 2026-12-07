@@ -127,7 +127,13 @@ export DISPLAY
 say "DISPLAY=$DISPLAY"
 
 # XQuartz einmal anstoßen, damit das Fenster auch beim ersten Start sicher erscheint
-if [ -x /opt/X11/bin/xset ]; then /opt/X11/bin/xset q >/dev/null 2>&1 || { open -a XQuartz 2>/dev/null; sleep 3; }; fi
+# (mit Zeitlimit, damit ein hängendes XQuartz den Start nicht blockiert)
+if [ -x /opt/X11/bin/xset ]; then
+  /opt/X11/bin/xset q >/dev/null 2>&1 & XP=$!
+  ( sleep 5; kill $XP 2>/dev/null ) >/dev/null 2>&1 & KP=$!
+  wait $XP 2>/dev/null || { open -a XQuartz 2>/dev/null; sleep 3; }
+  kill $KP 2>/dev/null
+fi
 
 # ---- Starten ----
 cd "$DIR" || { say "Programmordner fehlt: $DIR"; ask "Corenook ist unvollständig. Bitte lade Corenook erneut herunter." "https://wintool.scobecraft.pro/#download"; exit 1; }

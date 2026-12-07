@@ -66,17 +66,21 @@ jobs:
         run: |
           set -x
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false || true
-          [ "$(uname -m)" = "x86_64" ] && { brew install mono 2>&1 | tail -5 || true; ls -l /usr/local/bin/mono || true; }
+          [ "$(uname -m)" = "x86_64" ] && { brew install mono 2>&1 | tail -5 || true; ls -l "$(brew --prefix mono)/bin/mono" || true; }
           open -a XQuartz; sleep 8
-          D="$(launchctl getenv DISPLAY)"; echo "DISPLAY=$D"
+          ls -la /tmp/.X11-unix /private/tmp/com.apple.launchd.*/ || true
+          D=":0"; for s in /private/tmp/com.apple.launchd.*/org.xquartz:0; do [ -S "$s" ] && D="$s"; done; echo "DISPLAY=$D"
           lim() { "$@" & local p=$!; ( sleep 15; kill $p 2>/dev/null ) & wait $p 2>/dev/null || true; }
           lim /opt/X11/bin/xdpyinfo -display "$D" > out/xdpyinfo.txt
           head -60 out/xdpyinfo.txt || true
           run() {
             name=$1; shift
             pkill -f Corenook.exe || true; sleep 2
+            # XQuartz für jede Variante frisch starten
+            osascript -e 'quit app "XQuartz"' || true; sleep 3; pkill -f Xquartz || true; pkill -f X11.bin || true; sleep 2
+            open -a XQuartz; sleep 8
             rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-            ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 "$@" app/Corenook.app/Contents/MacOS/Corenook > out/$name.out 2>&1 ) &
+            ( env DISPLAY="$D" CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 "$@" app/Corenook.app/Contents/MacOS/Corenook > out/$name.out 2>&1 ) &
             sleep 25
             ( screencapture -x out/$name.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
             lim /opt/X11/bin/xwd -root -display "$D" -out out/$name.xwd
@@ -93,7 +97,7 @@ jobs:
           sleep 10; ( screencapture -x out/norender-max-later.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
           run small CORENOOK_TEST_SIZE=700x500
           run noargb XLIB_SKIP_ARGB_VISUALS=1
-          [ -x /usr/local/bin/mono ] && [ "$(uname -m)" = "x86_64" ] && run brewmono CORENOOK_MONO=/usr/local/bin/mono
+          BM="$(brew --prefix mono 2>/dev/null)/bin/mono"; [ -x "$BM" ] && [ "$(uname -m)" = "x86_64" ] && run brewmono CORENOOK_MONO="$BM"
           pkill -f Corenook.exe || true
       - uses: actions/upload-artifact@v5
         if: always()
