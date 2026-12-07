@@ -66,20 +66,23 @@ jobs:
         run: |
           set -x
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false || true
-          [ "$(uname -m)" = "x86_64" ] && { brew install mono >/dev/null 2>&1 || true; ls -l /usr/local/bin/mono || true; }
+          [ "$(uname -m)" = "x86_64" ] && { brew install mono 2>&1 | tail -5 || true; ls -l /usr/local/bin/mono || true; }
           open -a XQuartz; sleep 8
-          export DISPLAY=:0
-          /opt/X11/bin/xdpyinfo | head -40 || true
+          D="$(launchctl getenv DISPLAY)"; echo "DISPLAY=$D"
+          lim() { "$@" & local p=$!; ( sleep 15; kill $p 2>/dev/null ) & wait $p 2>/dev/null || true; }
+          lim /opt/X11/bin/xdpyinfo -display "$D" > out/xdpyinfo.txt
+          head -60 out/xdpyinfo.txt || true
           run() {
             name=$1; shift
             pkill -f Corenook.exe || true; sleep 2
             rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-            ( env CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 "$@" app/Corenook.app/Contents/MacOS/Corenook > out/$name.out 2>&1 ) &
+            ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 "$@" app/Corenook.app/Contents/MacOS/Corenook > out/$name.out 2>&1 ) &
             sleep 25
             ( screencapture -x out/$name.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-            /opt/X11/bin/xwd -root -display :0 -out out/$name.xwd || true
+            lim /opt/X11/bin/xwd -root -display "$D" -out out/$name.xwd
             cp ~/Library/Logs/Corenook/start.log out/$name-start.log || true
             cp ~/.local/share/Corenook/corenook.log out/$name-app.log 2>/dev/null || true
+            cp -R ~/.local/share/Corenook out/$name-data 2>/dev/null || true
             ls ~/.local/share/Corenook/ || true
           }
           run normal
@@ -88,6 +91,8 @@ jobs:
           run norender CAIRO_DEBUG=xrender-version=0.0
           run norender-max CAIRO_DEBUG=xrender-version=0.0 CORENOOK_TEST_MAXIMIZE=1
           sleep 10; ( screencapture -x out/norender-max-later.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
+          run small CORENOOK_TEST_SIZE=700x500
+          run noargb XLIB_SKIP_ARGB_VISUALS=1
           [ -x /usr/local/bin/mono ] && [ "$(uname -m)" = "x86_64" ] && run brewmono CORENOOK_MONO=/usr/local/bin/mono
           pkill -f Corenook.exe || true
       - uses: actions/upload-artifact@v5

@@ -84,6 +84,9 @@ namespace Corenook.UI
             MinimumSize = new Size(Math.Min((int)Theme.S(1100), Math.Max(640, wa.Width - 20)), Math.Min((int)Theme.S(740), Math.Max(480, wa.Height - 20)));
             Size = new Size(Math.Min(wa.Width - 40, (int)Theme.S(1320)), Math.Min(wa.Height - 40, (int)Theme.S(860)));
 
+            // Für den automatischen Mac-Test: feste Fenstergröße (z. B. 800x600)
+            var ts = Environment.GetEnvironmentVariable("CORENOOK_TEST_SIZE");
+            if (!string.IsNullOrEmpty(ts) && ts.Contains("x")) { MinimumSize = new Size(200, 200); Size = new Size(int.Parse(ts.Split('x')[0]), int.Parse(ts.Split('x')[1])); }
             title = new TitleBar(this) { Dock = DockStyle.Top, Height = (int)Theme.S(56) };
             side = new SideBar(this) { Dock = DockStyle.Left, Width = (int)Theme.S(228) };
             host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
