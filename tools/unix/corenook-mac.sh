@@ -102,6 +102,8 @@ say "Mono-Datei: $(file -bL "$MONO" 2>/dev/null | head -c 200)"
 say "libgdiplus-Datei: $(file -bL "$GDIP" 2>/dev/null | head -c 200)"
 [ -n "$CORENOOK_DEBUG" ] && export MONO_LOG_LEVEL=debug MONO_LOG_MASK=dll
 export MONO_MWF_MAC_FORCE_X11=1
+# Die X-Eingabemethode (XIM) lässt Mono auf Apple-Chips abstürzen (X11Keyboard.XGetIMValues) und wird nicht gebraucht
+export MONO_WINFORMS_XIM_STYLE=disabled
 export PATH="/opt/X11/bin:/usr/sbin:/sbin:$PATH"
 
 # ---- Verbindung zu XQuartz ----
