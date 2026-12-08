@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
@@ -12,6 +13,9 @@ namespace Corenook.UI.Pages
     public class TestsPage : StackPage
     {
         readonly ActionCard monitor = new ActionCard { Heading = "Monitor-Test", Icon = Icons.Monitor };
+        readonly ActionCard screen = new ActionCard { Heading = "Bildschirm-Check", Icon = Icons.Monitor };
+        readonly ListCard screens = new ListCard("Deine Bildschirme") { RowH = 62, ValueWidth = 150, EmptyText = "Wird geprüft …" };
+        readonly ListCard screenTips = new ListCard("Das kannst du verbessern") { RowH = 66, ValueWidth = 10, AlignRight = false, Visible = false };
         readonly ActionCard input = new ActionCard { Heading = "Tastatur und Maus", Icon = Icons.Keyboard };
         readonly ActionCard audio = new ActionCard { Heading = "Lautsprecher und Mikrofon", Icon = Icons.Speaker };
         readonly ActionCard cam = new ActionCard { Heading = "Webcam", Icon = Icons.Camera };
@@ -29,6 +33,11 @@ namespace Corenook.UI.Pages
             input.Text2 = "Zeigt jede gedrückte Taste auf einer Tastatur an – so findest du klemmende oder tote Tasten. Dazu: alle Maustasten, Mausrad und die Abfragerate der Maus.";
             input.AddButton("Test starten", ButtonKind.Primary, Icons.Play).Click += (s, e) => InputTestForm.Run(App.Main);
             Body.Add(new HRow(monitor, input) { MinCellWidth = 420 });
+
+            screen.Text2 = "Prüft, ob deine Bildschirme so laufen, wie sie können: volle Bildrate (Hz), richtige Auflösung, am richtigen Anschluss (Grafikkarte statt Mainboard), HDR und Skalierung.";
+            screen.AddButton("Erneut prüfen", ButtonKind.Secondary, Icons.Refresh).Click += (s, e) => LoadScreens();
+            screen.AddButton("Anzeigeeinstellungen", ButtonKind.Secondary, Icons.External).Click += (s, e) => { if (!AppInfo.Fake) Shell.Start("ms-settings:display"); };
+            if (AppInfo.IsWindows || App.Hub.IsDemo) { Body.Add(screen); Body.Add(screens); Body.Add(screenTips); }
 
             audio.Text2 = "Spielt einen Testton links, rechts oder auf beiden Seiten. Beim Mikrofon zeigt der Balken, ob und wie laut es dich hört.";
             audio.AddButton("Links", ButtonKind.Secondary, Icons.Speaker).Click += (s, e) => Tone.Play(-1);
@@ -93,7 +102,58 @@ namespace Corenook.UI.Pages
             cam.Refresh2(); audio.Refresh2(); Relayout();
         }
 
-        public override void OnShown() { base.OnShown(); if (!loaded) { loaded = true; Load(); } }
+        public override void OnShown() { base.OnShown(); if (!loaded) { loaded = true; Load(); LoadScreens(); } }
+
+        async void LoadScreens()
+        {
+            if (!(AppInfo.IsWindows || App.Hub.IsDemo)) return;
+            List<MonitorInfo> mons;
+            try { mons = await Task.Run(() => Display.Monitors()); }
+            catch (Exception ex) { screens.EmptyText = "Konnte nicht gelesen werden: " + ex.Message; screens.SetRows(new ListRow[0]); return; }
+            screens.SetRows(mons.Select(m =>
+            {
+                var probs = DisplayAdvice.Problems(m);
+                return new ListRow
+                {
+                    Icon = Icons.Monitor, IconColor = probs.Any(p => p.Level == Level.Bad) ? Theme.Critical : probs.Any(p => p.Level == Level.Warn) ? Theme.Warn : Theme.Good,
+                    Title = (m.Name ?? "Bildschirm") + (m.Primary && mons.Count > 1 ? " (Hauptbildschirm)" : ""),
+                    Sub = DisplayAdvice.Summary(m),
+                    Badge = probs.Count == 0 ? "optimal" : probs.Count == 1 ? "1 Hinweis" : probs.Count + " Hinweise",
+                    BadgeColor = probs.Count == 0 ? Theme.Good : probs.Any(p => p.Level == Level.Bad) ? Theme.Critical : Theme.Warn,
+                    Value = m.Hz + " Hz", ValueSub = m.MaxHz > m.Hz ? "möglich: " + m.MaxHz + " Hz" : "Maximum",
+                };
+            }));
+            var all = mons.SelectMany(m => DisplayAdvice.Problems(m).Select(p => (m, p))).ToList();
+            screenTips.SetRows(all.Select(x =>
+            {
+                var row = new ListRow { Icon = Ui2.LevelIcon(x.p.Level), IconColor = Ui2.LevelColor(x.p.Level), Title = x.p.Title, Sub = x.p.Text, Badge = mons.Count > 1 ? x.m.Name : null, BadgeColor = Theme.Text3 };
+                var mm = x.m;
+                if (x.p.Kind == "hz") row.Right.Add(Ui2.Btn("Auf " + mm.MaxHz + " Hz", () => SwitchHz(mm), ButtonKind.Primary));
+                else if (x.p.Kind == "hdr" || x.p.Kind == "res") row.Right.Add(Ui2.Btn("Einstellungen", () => { if (!AppInfo.Fake) Shell.Start(x.p.Kind == "hdr" ? "ms-settings:display-advancedcolorsupport" : "ms-settings:display"); }, ButtonKind.Secondary));
+                return row;
+            }));
+            screenTips.Visible = all.Count > 0;
+            int n = mons.Sum(m => DisplayAdvice.Problems(m).Count(p => p.Level == Level.Warn || p.Level == Level.Bad));
+            screen.IconColor = n > 0 ? Theme.Warn : Color.Empty;
+            screen.Text2 = (n == 0 ? "Alles bestens – deine Bildschirme laufen mit voller Bildrate und passender Auflösung." : n == 1 ? "1 Punkt lässt sich verbessern – siehe unten." : n + " Punkte lassen sich verbessern – siehe unten.") +
+                           " G-Sync/FreeSync schaltest du in der NVIDIA-Systemsteuerung bzw. AMD Software ein – dort und im Menü des Monitors.";
+            screen.Refresh2(); Relayout();
+        }
+
+        void SwitchHz(MonitorInfo m)
+        {
+            int old = m.Hz;
+            var err = Display.SetMaxHz(m);
+            if (err != null) { TDialog.Ask(App.Main, "Bildrate", err, "OK", null); LoadScreens(); return; }
+            using (var d = new TDialog("Bild in Ordnung?", "Der Bildschirm läuft jetzt mit " + m.Hz + " Hz statt " + old + " Hz.\n\nWenn du nichts klickst, stellt Corenook in 15 Sekunden automatisch zurück.", "Behalten", "Zurückstellen", false))
+            using (var t = new Timer { Interval = 15000 })
+            {
+                t.Tick += (s, e) => { t.Stop(); d.DialogResult = DialogResult.Cancel; d.Close(); };
+                t.Start();
+                if (d.ShowDialog(App.Main) != DialogResult.OK) Display.SetHz(m, old);
+            }
+            LoadScreens();
+        }
         protected override void Dispose(bool disposing) { if (disposing) { micTimer.Dispose(); mic?.Dispose(); } base.Dispose(disposing); }
     }
 

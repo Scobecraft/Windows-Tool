@@ -30,6 +30,7 @@ namespace Corenook.Tools
             list.Add(Safe("tpm", "TPM-Sicherheitschip", Tpm));
             list.Add(Safe("bl", "Laufwerksverschlüsselung", BitLocker));
             list.Add(Safe("rdp", "Remotedesktop", Rdp));
+            list.Add(Safe("hosts", "Hosts-Datei", Hosts));
             return list;
         }
 
@@ -149,6 +150,89 @@ namespace Corenook.Tools
             };
         }
 
+        // ---------------- Hosts-Datei ----------------
+        // Die Hosts-Datei leitet Webadressen um, bevor der DNS-Server gefragt wird. Schadsoftware nutzt das, um z. B.
+        // Bank-Seiten auf gefälschte Server umzuleiten oder Updates von Virenscannern zu blockieren.
+        static readonly string[] SecurityDomains = { "microsoft.com", "windowsupdate.com", "windows.com", "live.com", "msftconnecttest.com", "defender", "avast", "avg.com", "avira", "bitdefender", "eset", "kaspersky", "malwarebytes", "mcafee", "norton", "sophos", "trendmicro", "gdata", "f-secure", "virustotal" };
+        static readonly string[] SensitiveDomains = { "bank", "sparkasse", "volksbank", "paypal", "amazon", "google", "apple.com", "icloud", "facebook", "instagram", "steam", "epicgames", "ebay", "dhl", "netflix", "outlook", "gmx", "web.de", "t-online" };
+
+        public sealed class HostsEntry { public string Ip, Host; public bool Block; public int Line; }
+        public static string HostsPath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts");
+
+        public static List<HostsEntry> ParseHosts(IEnumerable<string> lines)
+        {
+            var res = new List<HostsEntry>(); int n = 0;
+            foreach (var raw in lines)
+            {
+                n++;
+                var l = raw; int hash = l.IndexOf('#'); if (hash >= 0) l = l.Substring(0, hash);
+                var parts = l.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2) continue;
+                var ip = parts[0];
+                bool block = ip == "0.0.0.0" || ip == "127.0.0.1" || ip == "::1" || ip == "::" || ip.StartsWith("127.");
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    var h = parts[i].ToLowerInvariant();
+                    if (h == "localhost" || h == "localhost.localdomain" || h == "local" || h == "broadcasthost" || h == "ip6-localhost" || h == "ip6-loopback") continue;
+                    res.Add(new HostsEntry { Ip = ip, Host = h, Block = block, Line = n });
+                }
+            }
+            return res;
+        }
+
+        static bool Matches(string host, string[] list) => list.Any(d => host.Contains(d));
+
+        /// <summary>Bewertet die Einträge der Hosts-Datei.</summary>
+        public static SecItem RateHosts(List<HostsEntry> e, Func<string> fix)
+        {
+            var redirSensitive = e.Where(x => !x.Block && (Matches(x.Host, SensitiveDomains) || Matches(x.Host, SecurityDomains))).ToList();
+            var blockSecurity = e.Where(x => x.Block && Matches(x.Host, SecurityDomains) && !x.Host.Contains("telemetry") && !x.Host.Contains("vortex") && !x.Host.Contains("watson") && !x.Host.Contains("settings-win")).ToList();
+            var redirOther = e.Where(x => !x.Block && !redirSensitive.Contains(x)).ToList();
+            var blocks = e.Count(x => x.Block);
+            string Few(IEnumerable<HostsEntry> l) => string.Join(", ", l.Select(x => x.Host).Distinct().Take(3)) + (l.Select(x => x.Host).Distinct().Count() > 3 ? " …" : "");
+            const string explain = "Die Hosts-Datei (C:\\Windows\\System32\\drivers\\etc\\hosts) legt fest, zu welchem Server eine Webadresse führt – noch bevor das Internet gefragt wird. Schadsoftware trägt dort gerne Umleitungen ein, z. B. von Bank-Seiten auf gefälschte Server, oder sperrt die Update-Server von Virenscannern.\n\nWerbeblocker und manche Programme tragen absichtlich Sperren ein – das ist harmlos. Beim Zurücksetzen legt Corenook eine Sicherung im selben Ordner an.";
+            if (redirSensitive.Count > 0)
+                return new SecItem { Level = Level.Bad, Status = "Umleitung gefunden", Detail = "Umgeleitet: " + Few(redirSensitive) + " – das ist typisch für Schadsoftware.", Explain = explain, FixText = "Zurücksetzen", Fix = fix };
+            if (blockSecurity.Count > 0)
+                return new SecItem { Level = Level.Bad, Status = "Schutz blockiert", Detail = "Gesperrt: " + Few(blockSecurity) + " – Updates von Windows oder Virenschutz werden verhindert.", Explain = explain, FixText = "Zurücksetzen", Fix = fix };
+            if (redirOther.Count > 0)
+                return new SecItem { Level = Level.Warn, Status = redirOther.Count == 1 ? "1 Umleitung" : redirOther.Count + " Umleitungen", Detail = "Umgeleitet: " + Few(redirOther) + ". Hast du das nicht selbst eingetragen, setze die Datei zurück.", Explain = explain, FixText = "Zurücksetzen", Fix = fix };
+            if (blocks > 0)
+                return new SecItem { Level = Level.Good, Status = "In Ordnung", Detail = blocks + " Adressen werden gesperrt (z. B. Werbung oder Telemetrie) – keine verdächtigen Umleitungen.", Explain = explain, FixText = "Zurücksetzen", Fix = fix };
+            return new SecItem { Level = Level.Good, Status = "Unverändert", Detail = "Keine Umleitungen – die Hosts-Datei ist im Originalzustand.", Explain = explain };
+        }
+
+        static SecItem Hosts()
+        {
+            var path = HostsPath;
+            if (!System.IO.File.Exists(path)) return new SecItem { Level = Level.Good, Status = "Unverändert", Detail = "Keine Hosts-Datei vorhanden – es gibt keine Umleitungen." };
+            return RateHosts(ParseHosts(System.IO.File.ReadAllLines(path)), ResetHosts);
+        }
+
+        const string DefaultHosts = "# Copyright (c) 1993-2009 Microsoft Corp.\r\n#\r\n# This is a sample HOSTS file used by Microsoft TCP/IP for Windows.\r\n#\r\n# localhost name resolution is handled within DNS itself.\r\n#\t127.0.0.1       localhost\r\n#\t::1             localhost\r\n";
+
+        /// <summary>Hosts-Datei sichern und auf den Windows-Standard zurücksetzen. Liefert Fehlermeldung oder null.</summary>
+        public static string ResetHosts()
+        {
+            try
+            {
+                var path = HostsPath;
+                if (System.IO.File.Exists(path))
+                {
+                    var bak = path + ".corenook-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".bak";
+                    var attr = System.IO.File.GetAttributes(path);
+                    if ((attr & System.IO.FileAttributes.ReadOnly) != 0) System.IO.File.SetAttributes(path, attr & ~System.IO.FileAttributes.ReadOnly);
+                    System.IO.File.Copy(path, bak, true);
+                }
+                System.IO.File.WriteAllText(path, DefaultHosts, new System.Text.UTF8Encoding(false));
+                Shell.Run("ipconfig.exe", "/flushdns", 15000);
+                Log.Write("Hosts-Datei zurückgesetzt");
+                return null;
+            }
+            catch (UnauthorizedAccessException) { return "Windows hat das Ändern verweigert. Vermutlich schützt ein Virenscanner die Datei – setze sie dort zurück oder deaktiviere den Schutz kurz."; }
+            catch (Exception ex) { return "Zurücksetzen fehlgeschlagen: " + ex.Message; }
+        }
+
         /// <summary>Ausstehende Windows-Updates zählen (dauert 10–60 s). -1 = unbekannt.</summary>
         public static SecItem WindowsUpdates(CancellationToken ct)
         {
@@ -188,6 +272,8 @@ namespace Corenook.Tools
             new SecItem { Key = "tpm", Title = "TPM-Sicherheitschip", Level = Level.Good, Status = "TPM 2.0", Detail = "Der Sicherheitschip ist aktiv (wird u. a. für Windows 11, BitLocker und Windows Hello gebraucht)." },
             new SecItem { Key = "bl", Title = "Laufwerksverschlüsselung", Level = Level.Info, Status = "Nicht verschlüsselt", Detail = "Laufwerk C: ist nicht verschlüsselt.", Explain = "Bei Laptops empfehlenswert: Wird das Gerät gestohlen, kann niemand deine Dateien lesen.", FixText = "BitLocker öffnen", Fix = () => null },
             new SecItem { Key = "rdp", Title = "Remotedesktop", Level = Level.Good, Status = "Aus", Detail = "Niemand kann sich per Remotedesktop auf deinen PC verbinden." },
+            DemoHosts(),
         };
+        static SecItem DemoHosts() { var s = RateHosts(ParseHosts(new[] { "127.0.0.1 localhost", "0.0.0.0 ads.example.net", "0.0.0.0 tracker.example.com", "192.168.178.40 nas.local" }), () => null); s.Key = "hosts"; s.Title = "Hosts-Datei"; return s; }
     }
 }

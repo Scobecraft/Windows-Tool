@@ -33,7 +33,7 @@ namespace Corenook.UI.Pages
         public CheckPage() : base("PC-Check", "Ein Klick – Corenook prüft alles Wichtige und sagt dir, was zu tun ist")
         {
             head.Heading = "Bereit für den PC-Check";
-            head.Body = "Geprüft werden Temperaturen, Laufwerke, freier Speicher, Treiber, Autostart, Sicherheit, Windows-Updates, Fehlerprotokoll und veraltete Programme. Das dauert etwa eine Minute – du kannst nebenbei weiterarbeiten.";
+            head.Body = "Geprüft werden Temperaturen, Laufwerke, freier Speicher, Treiber, Geräte, Autostart, Sicherheit, Windows-Updates, Fehlerprotokoll, Bildschirme und veraltete Programme. Das dauert etwa eine Minute – du kannst nebenbei weiterarbeiten.";
             head.ScoreLabel = "noch nicht geprüft";
             head.Button.Text = "PC-Check starten";
             head.Button.Click += (s, e) => { if (running) cts?.Cancel(); else Run(); };
@@ -60,6 +60,8 @@ namespace Corenook.UI.Pages
                 ("Fehlerprotokoll", LogsCheck, 45000),
                 ("Programme", () => ProgramsCheck(ct), 60000),
                 ("Treiber", () => DriversCheck(ct), 60000),
+                ("Bildschirme", DisplayCheck, 15000),
+                ("Geräte", DevicesCheck, 20000),
                 ("Windows-Updates", () => UpdatesCheck(ct), 60000),
             };
             int done = 0; var pending = new HashSet<string>(steps.Select(s => s.name));
@@ -199,6 +201,29 @@ namespace Corenook.UI.Pages
             return new List<Finding> { new Finding { Area = "Treiber", Level = Level.Info, Title = Plural(n, "Treiber-Update", "Treiber-Updates") + " verfügbar", Detail = string.Join(", ", t.Result.Take(3).Select(d => d.Model ?? d.Title)), Target = Nav.Drivers, ActionText = "Installieren", Icon = Icons.Download } };
         }
 
+        static List<Finding> DisplayCheck()
+        {
+            var res = new List<Finding>();
+            if (!AppInfo.IsWindows && !App.Hub.IsDemo) return res;
+            var mons = Display.Monitors();
+            foreach (var m in mons)
+                foreach (var p in DisplayAdvice.Problems(m).Where(p => p.Kind != "hdr" && p.Kind != "cable"))
+                    res.Add(new Finding { Area = "Bildschirm", Level = p.Level, Title = p.Title + (mons.Count > 1 ? " – " + m.Name : ""), Detail = p.Text, Target = Nav.Tests, ActionText = p.Kind == "hz" ? "Umstellen" : "Ansehen", Icon = Icons.Monitor });
+            if (res.Count == 0 && mons.Count > 0)
+                res.Add(new Finding { Area = "Bildschirm", Level = Level.Good, Title = mons.Count == 1 ? "Bildschirm optimal eingestellt" : "Bildschirme optimal eingestellt", Detail = string.Join(", ", mons.Select(m => m.Name + ": " + m.Hz + " Hz")) });
+            return res;
+        }
+
+        static List<Finding> DevicesCheck()
+        {
+            if (!AppInfo.IsWindows && !App.Hub.IsDemo) return new List<Finding>();
+            var l = DeviceProblems.Find();
+            var bad = l.Where(p => p.Level != Level.Info).ToList();
+            if (bad.Count == 0) return new List<Finding> { new Finding { Area = "Geräte", Level = Level.Good, Title = "Alle Geräte funktionieren", Detail = l.Count > 0 ? Plural(l.Count, "Hinweis", "Hinweise") + " ohne Handlungsbedarf (z. B. deaktivierte Geräte)" : "keine Fehler im Geräte-Manager" } };
+            return new List<Finding> { new Finding { Area = "Geräte", Level = bad.Any(p => p.Level == Level.Bad) ? Level.Bad : Level.Warn, Title = Plural(bad.Count, "Gerät hat", "Geräte haben") + " ein Problem",
+                Detail = string.Join(", ", bad.Take(2).Select(p => p.Name + " (" + p.Title + ")")), Target = Nav.Drivers, ActionText = "Beheben", Icon = Icons.Chip } };
+        }
+
         static List<Finding> UpdatesCheck(CancellationToken ct)
         {
             var s = Security.WindowsUpdates(ct);
@@ -248,9 +273,10 @@ namespace Corenook.UI.Pages
                     var ii = it;
                     row.Right.Add(Ui2.Btn(it.FixText ?? "Beheben", async () =>
                     {
+                        if (ii.Key == "hosts" && TDialog.Ask(App.Main, "Hosts-Datei zurücksetzen?", "Corenook sichert die aktuelle Datei im selben Ordner und stellt den Windows-Standard wieder her. Alle Umleitungen und Sperren darin sind danach weg – auch absichtlich eingetragene (z. B. von Werbeblockern).", "Zurücksetzen", "Abbrechen") != DialogResult.OK) return;
                         var err = await Task.Run(() => ii.Fix());
                         if (err != null) TDialog.Ask(App.Main, ii.Title, err, "OK", null);
-                        else if (ii.Key == "fw" || ii.Key == "uac" || ii.Key == "rdp") { Run(); if (ii.Key == "uac") TDialog.Ask(App.Main, "Neustart nötig", "Die Benutzerkontensteuerung ist nach dem nächsten Neustart aktiv.", "OK", null); }
+                        else if (ii.Key == "fw" || ii.Key == "uac" || ii.Key == "rdp" || ii.Key == "hosts") { Run(); if (ii.Key == "uac") TDialog.Ask(App.Main, "Neustart nötig", "Die Benutzerkontensteuerung ist nach dem nächsten Neustart aktiv.", "OK", null); }
                     }, it.Level == Level.Bad ? ButtonKind.Primary : ButtonKind.Secondary));
                 }
                 return row;

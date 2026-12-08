@@ -10,6 +10,8 @@ using Corenook.Core;
 using Corenook.Privacy;
 using Corenook.Recording;
 using Corenook.SystemTools;
+using DeviceProblem = Corenook.Tools.DeviceProblem;
+using DeviceProblems = Corenook.Tools.DeviceProblems;
 
 namespace Corenook.UI.Pages
 {
@@ -31,6 +33,7 @@ namespace Corenook.UI.Pages
         readonly ActionCard search = new ActionCard { Heading = "Treiber-Updates suchen", Icon = Icons.Download };
         readonly ListCard found = new ListCard("Verfügbare Updates", "Aus dem Microsoft-Update-Katalog, passend zu deiner Hardware") { Visible = false, ValueWidth = 110 };
         readonly ActionCard gpu = new ActionCard { Heading = "Grafiktreiber", Icon = Icons.Chip, IconFilled = false };
+        readonly ListCard problems = new ListCard("Geräte mit Problemen", "Aus dem Geräte-Manager – klicke auf „i“ für eine Erklärung") { RowH = 64, ValueWidth = 10, AlignRight = false, Visible = false };
         readonly ListCard installed = new ListCard("Installierte Treiber", "Wichtige Geräte mit Treiberversion und Datum") { EmptyText = "Treiber werden gelesen …", ValueWidth = 170 };
         readonly TButton searchBtn, installBtn, gpuBtn;
         readonly TCheck restore = new TCheck("Vorher Wiederherstellungspunkt erstellen", true);
@@ -47,7 +50,7 @@ namespace Corenook.UI.Pages
             searchBtn.Click += (s, e) => Search();
             installBtn.Click += (s, e) => Install();
             gpuBtn = gpu.AddButton("Herstellerseite öffnen", ButtonKind.Secondary, Icons.External);
-            Body.Add(search); Body.Add(found); Body.Add(gpu); Body.Add(installed);
+            Body.Add(search); Body.Add(problems); Body.Add(found); Body.Add(gpu); Body.Add(installed);
             App.ViewModeChanged += () => { installed.Visible = App.Advanced; Relayout(); };
             installed.Visible = App.Advanced;
         }
@@ -55,7 +58,38 @@ namespace Corenook.UI.Pages
         public override void OnShown()
         {
             base.OnShown();
-            if (!loadedInstalled) { loadedInstalled = true; LoadInstalled(); }
+            if (!loadedInstalled) { loadedInstalled = true; LoadInstalled(); LoadProblems(); }
+        }
+
+        async void LoadProblems()
+        {
+            if (!(AppInfo.IsWindows || App.Hub.IsDemo)) return;
+            List<DeviceProblem> list;
+            try { list = await Task.Run(() => DeviceProblems.Find()); }
+            catch (Exception ex) { Log.Write("Geräteprobleme: " + ex.Message); return; }
+            problems.SetRows(list.Select(p =>
+            {
+                var row = new ListRow
+                {
+                    Icon = Ui2.LevelIcon(p.Level), IconColor = Ui2.LevelColor(p.Level), Title = p.Name, Sub = p.Title, Badge = "Code " + p.Code, BadgeColor = Theme.Text3,
+                    Info = () => TDialog.Ask(App.Main, p.Name, p.Explain + "\n\nGeräte-ID: " + p.Id + (p.HardwareId != null ? "\nHardware-ID: " + p.HardwareId : ""), "OK", null),
+                };
+                if (p.Fix == "driver" && p.HardwareId != null) row.Right.Add(Ui2.Btn("ID kopieren", () => Ui2.Copy(p.HardwareId), ButtonKind.Secondary));
+                if (p.FixText != null) row.Right.Add(Ui2.Btn(p.FixText, () => FixDevice(p), p.Level == Corenook.Tools.Level.Bad ? ButtonKind.Primary : ButtonKind.Secondary));
+                return row;
+            }));
+            problems.Visible = list.Count > 0;
+            Relayout();
+        }
+
+        async void FixDevice(DeviceProblem p)
+        {
+            if (p.Fix == "driver") { Search(); return; }
+            if (p.Fix == "reinstall" && TDialog.Ask(App.Main, "Gerät neu einrichten?", "Corenook entfernt „" + p.Name + "“ kurz aus dem Geräte-Manager und lässt Windows es sofort neu erkennen und den Treiber neu laden. Das Gerät ist dabei für einige Sekunden weg.", "Neu einrichten", "Abbrechen") != DialogResult.OK) return;
+            if (p.Fix == "reboot" && TDialog.Ask(App.Main, "PC neu starten?", "Der PC startet in 30 Sekunden neu. Speichere vorher deine offenen Dateien.", "Neu starten", "Abbrechen") != DialogResult.OK) return;
+            var err = await Task.Run(() => DeviceProblems.Apply(p));
+            if (err != null) TDialog.Ask(App.Main, p.Name, err, "OK", null);
+            LoadProblems();
         }
 
         async void LoadInstalled()
