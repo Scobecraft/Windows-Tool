@@ -62,39 +62,37 @@ jobs:
           ! grep -q "beendet mit Code [1-9]" out/start.log
       - name: Mit echtem XQuartz starten und Hänger untersuchen
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
           set -x
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false || true
-          pkill -f Corenook.exe || true; rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > out/hang.out 2>&1 ) &
-          sleep 30
-          ( screencapture -x out/hang-30.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-          P=$(pgrep -f Corenook.exe | head -1); echo "PID=$P"
-          # Mono schreibt bei SIGQUIT alle Threads mit ihren Aufrufen ins Protokoll
-          [ -n "$P" ] && kill -QUIT $P; sleep 3
-          [ -n "$P" ] && { sample $P 3 -file out/sample-30.txt >/dev/null 2>&1 & sp=$!; sleep 20; kill $sp 2>/dev/null; } || true
-          sleep 20
-          ( screencapture -x out/hang-70.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-          [ -n "$P" ] && kill -QUIT $P; sleep 3
-          ps axo pid,%cpu,rss,command | grep -i "x11\|xquartz" | grep -v grep || true
-          XP=$(pgrep -f X11.bin | head -1); echo "XQuartz=$XP"
-          [ -n "$XP" ] && { sample $XP 3 -file out/sample-xquartz.txt >/dev/null 2>&1 & sp=$!; sleep 20; kill $sp 2>/dev/null; } || true
-          cp ~/Library/Logs/Corenook/start.log out/hang-start.log || true
-          cp ~/.local/share/Corenook/corenook.log out/hang-app.log 2>/dev/null || true
-          grep -n "Full thread dump" -A400 out/hang-start.log | head -300 || true
           pkill -f Corenook.exe || true
-          # Gegenprobe ohne XRender: XQuartz neu starten
-          osascript -e 'quit app "XQuartz"' || true; sleep 3; pkill -9 -f X11.bin || true; pkill -9 -f Xquartz || true; sleep 3
-          rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CAIRO_DEBUG=xrender-version=0.0 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > out/norender.out 2>&1 ) &
-          sleep 30
-          ( screencapture -x out/norender-30.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-          sleep 15
-          ( screencapture -x out/norender-55.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
-          P=$(pgrep -f Corenook.exe | head -1); [ -n "$P" ] && kill -QUIT $P; sleep 3
-          cp ~/Library/Logs/Corenook/start.log out/norender-start.log || true
-          pkill -f Corenook.exe || true
+          open -a XQuartz; sleep 10
+          export DISPLAY=:0
+          lim() { "$@" & local p=$!; ( sleep 10; kill $p 2>/dev/null ) & local k=$!; if wait $p 2>/dev/null; then echo "OK: $1"; else echo "HAENGT/FEHLER: $1"; fi; kill $k 2>/dev/null; true; }
+          lim /opt/X11/bin/xdpyinfo > out/xdpyinfo.txt; head -45 out/xdpyinfo.txt
+          XP=$(pgrep -x X11.bin | head -1); echo "XQuartz=$XP"
+          v() {
+            name=$1; shift
+            pkill -f Corenook.exe || true; sleep 2
+            rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
+            ( env CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 "$@" app/Corenook.app/Contents/MacOS/Corenook > out/$name.out 2>&1 ) &
+            sleep 30
+            ( screencapture -x out/$name.png & p=$!; sleep 10; kill $p 2>/dev/null ) || true
+            echo "--- $name: antwortet XQuartz anderen Programmen?"
+            lim /opt/X11/bin/xdpyinfo > /dev/null
+            P=$(pgrep -f Corenook.exe | head -1); [ -n "$P" ] && kill -QUIT $P; sleep 2
+            [ -n "$XP" ] && { sample $XP 2 -file out/$name-xquartz.txt >/dev/null 2>&1 & sp=$!; sleep 15; kill $sp 2>/dev/null; } || true
+            cp ~/Library/Logs/Corenook/start.log out/$name-start.log || true
+            awk '/Full thread dump/{f++} f==1' out/$name-start.log | grep -A4 "unnamed thread" | head -5 || true
+            pkill -f Corenook.exe || true; sleep 2
+            echo "--- $name: nach dem Beenden"
+            lim /opt/X11/bin/xdpyinfo > /dev/null
+          }
+          v small CORENOOK_TEST_SIZE=700x500
+          v normal
+          v norender CAIRO_DEBUG=xrender-version=0.0
+          v maximize CORENOOK_TEST_MAXIMIZE=1
       - uses: actions/upload-artifact@v5
         if: always()
         with:
