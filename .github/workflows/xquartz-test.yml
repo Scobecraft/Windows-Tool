@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-15-intel, macos-15]
-        mode: [full, strips, fill]
+        mode: [full, strips, fill, small]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -27,9 +27,12 @@ jobs:
           mkdir -p out
           clang -O1 -I/opt/X11/include -L/opt/X11/lib -lX11 -o xtest tools/unix/xtest/xtest.c
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false
-          open -a XQuartz; sleep 10
+          open -a XQuartz
           export DISPLAY=:0
-          ./xtest ${{ matrix.mode }} 1320 860 > out/xtest.out 2>&1 &
+          for i in $(seq 1 60); do /opt/X11/bin/xset q >/dev/null 2>&1 && break; sleep 2; done; echo "XQuartz bereit nach $i Versuchen"
+          ls -la /tmp/.X11-unix/
+          if [ ${{ matrix.mode }} = small ]; then ./xtest full 700 500 > out/xtest.out 2>&1 & else ./xtest ${{ matrix.mode }} 1320 860 > out/xtest.out 2>&1 & fi
+          :  > out/xtest.out 2>&1 &
           sleep 25
           screencapture -x out/shot.png & p=$!; sleep 10; kill $p 2>/dev/null
           cat out/xtest.out
