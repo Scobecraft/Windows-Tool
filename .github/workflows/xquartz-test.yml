@@ -14,12 +14,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
-        mode: [full, strips, fill, small]
+        os: [macos-15-intel]
+        size: ["1000x1000", "1024x1024", "1030x1030", "1440x720", "720x1440", "1320x860-xq287", "1320x860-nogl"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - run: brew install --cask xquartz
+      - name: XQuartz installieren
+        run: |
+          if [[ "${{ matrix.size }}" == *xq287 ]]; then
+            curl -fsSL -o xq.pkg https://github.com/XQuartz/XQuartz/releases/download/XQuartz-2.8.7/XQuartz-2.8.7.pkg && sudo installer -pkg xq.pkg -target /
+          else brew install --cask xquartz; fi
+          defaults read /Applications/Utilities/XQuartz.app/Contents/Info.plist CFBundleShortVersionString
       - name: Testen
         timeout-minutes: 6
         run: |
@@ -27,20 +32,21 @@ jobs:
           mkdir -p out
           clang -O1 -I/opt/X11/include -L/opt/X11/lib -lX11 -o xtest tools/unix/xtest/xtest.c
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false
+          [[ "${{ matrix.size }}" == *nogl ]] && defaults write org.xquartz.X11 enable_iglx -bool false
+          SZ="${{ matrix.size }}"; SZ="${SZ%%-*}"; W="${SZ%x*}"; H="${SZ#*x}"
           open -a XQuartz
           export DISPLAY=:0
           for i in $(seq 1 60); do /opt/X11/bin/xset q >/dev/null 2>&1 && break; sleep 2; done; echo "XQuartz bereit nach $i Versuchen"
           ls -la /tmp/.X11-unix/
-          if [ ${{ matrix.mode }} = small ]; then ./xtest full 700 500 > out/xtest.out 2>&1 & else ./xtest ${{ matrix.mode }} 1320 860 > out/xtest.out 2>&1 & fi
-          :  > out/xtest.out 2>&1 &
+          ./xtest full $W $H > out/xtest.out 2>&1 &
           sleep 25
           screencapture -x out/shot.png & p=$!; sleep 10; kill $p 2>/dev/null
           cat out/xtest.out
           XP=$(pgrep -x X11.bin | head -1)
           if ! grep -q OK out/xtest.out; then sample $XP 2 -file out/sample-xquartz.txt >/dev/null 2>&1 & sp=$!; sleep 12; kill $sp 2>/dev/null; grep -E "Dispatch|Proc[A-Z]|xp_lock|Synchronize" out/sample-xquartz.txt | head; fi
-          grep -q OK out/xtest.out && echo "ERGEBNIS ${{ matrix.os }} ${{ matrix.mode }}: OK" || echo "ERGEBNIS ${{ matrix.os }} ${{ matrix.mode }}: HAENGT"
+          grep -q OK out/xtest.out && echo "ERGEBNIS ${{ matrix.os }} ${{ matrix.size }}: OK" || echo "ERGEBNIS ${{ matrix.os }} ${{ matrix.size }}: HAENGT"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: xtest-${{ matrix.os }}-${{ matrix.mode }}
+          name: xtest-${{ matrix.size }}
           path: out/
