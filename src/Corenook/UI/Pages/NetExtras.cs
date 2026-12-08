@@ -213,3 +213,125 @@ namespace Corenook.UI.Pages
         }
     }
 }
+
+namespace Corenook.UI.Pages
+{
+    /// <summary>Datenverbrauch pro Programm (Netzwerk-Seite).</summary>
+    public class UsageSection
+    {
+        public readonly ActionCard Head = new ActionCard { Heading = "Datenverbrauch pro Programm", Icon = Icons.Download, IconFilled = false };
+        public readonly ListCard List = new ListCard("Verbrauch") { RowH = 56, ValueWidth = 130, Visible = false };
+        readonly ChipGroup range = new ChipGroup("Heute", "7 Tage", "30 Tage") { Selected = 2 };
+        readonly Action relayout; bool busy;
+        static readonly int[] Days = { 1, 7, 30 };
+
+        public UsageSection(Action relayout)
+        {
+            this.relayout = relayout;
+            Head.Text2 = "Welches Programm hat wie viel Internet verbraucht? Praktisch bei Datenvolumen (Hotspot, LTE-Router) oder wenn das Netz ständig ausgelastet ist. Die Zahlen stammen aus der Windows-Statistik.";
+            var row = new HRow { MinCellWidth = 10 }; row.Add(range, 1f); row.Add(new Blank(), 1.2f);
+            Head.SetExtra(row, 40);
+            Head.AddButton("Anzeigen", ButtonKind.Primary, Icons.Refresh).Click += (s, e) => Load();
+            range.SelectedChanged += i => { if (List.Visible) Load(); };
+        }
+
+        async void Load()
+        {
+            if (busy) return; busy = true;
+            int days = Days[Math.Max(0, Math.Min(2, range.Selected))];
+            Head.Progress.Visible = true; Head.Progress.Value = -1; Head.ProgressText = "Windows-Statistik wird gelesen …"; Head.Refresh2(); relayout();
+            string err = null;
+            var list = await Task.Run(() => { try { return NetUsage.Read(days, out err); } catch (Exception ex) { err = ex.Message; return new List<AppUsage>(); } });
+            busy = false; Head.Progress.Visible = false; Head.ProgressText = null;
+            long total = list.Sum(a => a.Total), max = list.Count > 0 ? list.Max(a => a.Total) : 1;
+            List.Visible = true;
+            List.EmptyText = err ?? "Keine Daten für diesen Zeitraum";
+            var title = days == 1 ? "Heute" : "Letzte " + days + " Tage";
+            List.SetRows(list.Take(25).Select(a => new ListRow
+            {
+                Icon = Icons.Download, IconColor = a.Total == max ? Theme.Accent : (Color?)null, Title = a.Name,
+                Sub = "↓ " + Shell.Size(a.Received) + " empfangen · ↑ " + Shell.Size(a.Sent) + " gesendet",
+                Value = Shell.Size(a.Total), ValueSub = total > 0 ? (a.Total * 100.0 / total).ToString("0", AppInfo.De) + " %" : null,
+            }));
+            List.Footer = list.Count > 0 ? title + " zusammen: " + Shell.Size(total) + (list.Count > 25 ? " · " + (list.Count - 25) + " weitere Programme ausgeblendet" : "") + ". Windows zählt alle Netzwerke (WLAN und Kabel)." : null;
+            Head.Heading = list.Count > 0 ? "Datenverbrauch · " + title + ": " + Shell.Size(total) : "Datenverbrauch pro Programm";
+            Head.Refresh2(); relayout();
+        }
+    }
+
+    /// <summary>Router-Sicherheitscheck: UPnP-Portfreigaben (Netzwerk-Seite).</summary>
+    public class UpnpSection
+    {
+        public readonly ActionCard Head = new ActionCard { Heading = "Router-Sicherheitscheck", Icon = Icons.Shield, IconFilled = false };
+        public readonly ListCard List = new ListCard("Offene Ports am Router", "Von Programmen per UPnP automatisch freigegeben") { RowH = 62, ValueWidth = 110, Visible = false };
+        readonly Action relayout; bool busy; UpnpResult res;
+
+        public UpnpSection(Action relayout)
+        {
+            this.relayout = relayout;
+            Head.Text2 = "Programme und Spielkonsolen können über UPnP heimlich Türen (Ports) in deinem Router öffnen – dann ist ein Gerät direkt aus dem Internet erreichbar. Corenook fragt den Router, welche Freigaben gerade bestehen.";
+            Head.AddButton("Router prüfen", ButtonKind.Primary, Icons.Shield).Click += (s, e) => Scan();
+        }
+
+        async void Scan()
+        {
+            if (busy) return; busy = true;
+            Head.Progress.Visible = true; Head.Progress.Value = -1; Head.ProgressText = "Router wird gesucht …"; Head.Refresh2(); relayout();
+            res = await Task.Run(() => Upnp.Scan());
+            busy = false; Head.Progress.Visible = false; Head.ProgressText = null;
+            Fill();
+        }
+
+        void Fill()
+        {
+            if (!res.Found)
+            {
+                Head.Heading = "Kein UPnP am Router gefunden"; Head.IconColor = Theme.Good;
+                Head.Text2 = "Dein Router beantwortet keine UPnP-Anfragen – entweder ist UPnP aus (sicherer) oder der Router unterstützt es nicht. Programme können dann keine Ports selbst öffnen.";
+                List.Visible = false; Head.Refresh2(); relayout(); return;
+            }
+            int bad = res.Mappings.Count(m => m.Level == Level.Bad), warn = res.Mappings.Count(m => m.Level == Level.Warn);
+            Head.Heading = (res.Router ?? "Router") + ": " + (res.Mappings.Count == 0 ? "keine offenen Ports" : res.Mappings.Count == 1 ? "1 offener Port" : res.Mappings.Count + " offene Ports");
+            Head.IconColor = bad > 0 ? Theme.Critical : warn > 0 ? Theme.Warn : Theme.Good;
+            Head.Text2 = (res.Error != null ? res.Error + " " : "") +
+                (bad > 0 ? "Achtung: " + (bad == 1 ? "1 Freigabe ist" : bad + " Freigaben sind") + " riskant – diese Dienste werden aus dem Internet ständig angegriffen. Entferne sie, wenn du sie nicht bewusst brauchst. "
+                         : res.Mappings.Count > 0 ? "Keine riskanten Freigaben. Spiele und Konsolen brauchen solche Ports oft für Online-Partien. " : "UPnP ist an, aber gerade ist nichts freigegeben. ") +
+                "Brauchst du UPnP nicht, schalte es in der Router-Oberfläche aus." + (res.ExternalIp != null ? " Öffentliche IP: " + res.ExternalIp + "." : "");
+            List.Visible = res.Mappings.Count > 0;
+            var mine = new HashSet<string>(SafeLocalIps());
+            List.SetRows(res.Mappings.Select(m =>
+            {
+                var row = new ListRow
+                {
+                    Icon = Ui2.LevelIcon(m.Level), IconColor = Ui2.LevelColor(m.Level),
+                    Title = (string.IsNullOrWhiteSpace(m.Description) ? "Ohne Beschreibung" : m.Description) + (m.Enabled ? "" : " (inaktiv)"),
+                    Sub = m.Risk + " · Ziel: " + m.Client + (mine.Contains(m.Client ?? "") ? " (dieser PC)" : "") + ":" + m.Internal,
+                    Value = m.Protocol + " " + m.External, ValueSub = m.Lease > 0 ? "läuft ab" : "dauerhaft",
+                };
+                var mm = m;
+                row.Right.Add(Ui2.Btn("Entfernen", () => Remove(mm), m.Level == Level.Bad ? ButtonKind.Primary : ButtonKind.Secondary));
+                return row;
+            }));
+            Head.Refresh2(); relayout();
+        }
+
+        static IEnumerable<string> SafeLocalIps()
+        {
+            try { return System.Net.Dns.GetHostAddresses(System.Net.Dns.GetHostName()).Select(a => a.ToString()).ToList(); } catch { return new string[0]; }
+        }
+
+        async void Remove(PortMapping m)
+        {
+            if (TDialog.Ask(App.Main, "Portfreigabe entfernen?", "„" + (m.Description ?? "") + "“ (" + m.Protocol + " " + m.External + ") wird im Router gelöscht. Das Programm, das sie angelegt hat, kann sie beim nächsten Start wieder öffnen – schalte UPnP im Router aus, wenn du das verhindern willst.", "Entfernen", "Abbrechen") != DialogResult.OK) return;
+            var err = await Task.Run(() => Upnp.Remove(res, m));
+            if (err != null) TDialog.Ask(App.Main, "Nicht entfernt", err, "OK", null);
+            Fill();
+        }
+    }
+}
+
+namespace Corenook.UI.Pages
+{
+    /// <summary>Leerer Platzhalter (zeichnet nur den Hintergrund des Elternelements).</summary>
+    public class Blank : TControl { protected override void Draw(System.Drawing.Graphics g) { } }
+}

@@ -591,7 +591,7 @@ namespace Corenook.UI.Pages
         readonly SpeedCard speed = new SpeedCard();
         readonly ListCard speedHist = new ListCard("Frühere Speedtests") { RowH = 50, ValueWidth = 420 };
 
-        readonly DnsSection dns; readonly WifiSection wifi;
+        readonly DnsSection dns; readonly WifiSection wifi; readonly UsageSection usage; readonly UpnpSection upnp;
         public NetworkPage() : base("Netzwerk", "Speedtest, Geräte im Heimnetz, DNS-Server und WLAN-Passwörter")
         {
             Body.Add(speed); Body.Add(speedHist);
@@ -604,8 +604,8 @@ namespace Corenook.UI.Pages
             hideVirtual.CheckedChanged += on => { Settings.Current.NetHideVirtual = on; Settings.Current.Save(); BuildIfaces(); Relayout(); };
             BuildIfaces();
             Body.Add(scan); Body.Add(list);
-            dns = new DnsSection(Relayout); wifi = new WifiSection(Relayout);
-            if (AppInfo.IsWindows || App.Hub.IsDemo) { Body.Add(dns.Head); Body.Add(dns.List); Body.Add(wifi.Head); Body.Add(wifi.List); } // DNS-Wechsel und WLAN-Passwörter nur unter Windows
+            dns = new DnsSection(Relayout); wifi = new WifiSection(Relayout); usage = new UsageSection(Relayout); upnp = new UpnpSection(Relayout);
+            if (AppInfo.IsWindows || App.Hub.IsDemo) { Body.Add(dns.Head); Body.Add(dns.List); Body.Add(usage.Head); Body.Add(usage.List); Body.Add(upnp.Head); Body.Add(upnp.List); Body.Add(wifi.Head); Body.Add(wifi.List); } // DNS-Wechsel und WLAN-Passwörter nur unter Windows
             start.Click += (s, e) => Scan();
             stop.Click += (s, e) => cts?.Cancel();
         }
