@@ -15,7 +15,7 @@ namespace Corenook.UI.Pages
     /// <summary>Werkzeuge: Prozess-Erklärer, „Datei in Benutzung“, Handy-Ansicht.</summary>
     public partial class ToolsPage : StackPage
     {
-        readonly ChipGroup tabs = (AppInfo.IsWindows || App.Hub.IsDemo) ? new ChipGroup("Prozesse", "Datei in Benutzung", "Handy-Ansicht", "Standby", "PC verkaufen") : new ChipGroup("Prozesse", "Datei in Benutzung", "Handy-Ansicht");
+        readonly ChipGroup tabs = (AppInfo.IsWindows || App.Hub.IsDemo) ? new ChipGroup("Prozesse", "Datei in Benutzung", "Handy-Ansicht", "Standby", "Rechtsklick-Menü", "PC verkaufen") : new ChipGroup("Prozesse", "Datei in Benutzung", "Handy-Ansicht");
         int tab;
 
         // ---- Prozesse ----
@@ -36,7 +36,7 @@ namespace Corenook.UI.Pages
         readonly QrCard qr = new QrCard { Visible = false };
         readonly TButton hToggle;
 
-        public ToolsPage() : base("Werkzeuge", AppInfo.IsWindows || App.Hub.IsDemo ? "Prozesse verstehen, gesperrte Dateien freigeben, Standby-Probleme finden, PC verkaufen" : "Prozesse verstehen, gesperrte Dateien freigeben, Werte aufs Handy holen")
+        public ToolsPage() : base("Werkzeuge", AppInfo.IsWindows || App.Hub.IsDemo ? "Prozesse verstehen, gesperrte Dateien freigeben, Standby-Probleme finden, Rechtsklick-Menü aufräumen, PC verkaufen" : "Prozesse verstehen, gesperrte Dateien freigeben, Werte aufs Handy holen")
         {
             Body.SetTopBar(tabs);
             tabs.SelectedChanged += i => { tab = i; ShowTab(); };
@@ -65,7 +65,7 @@ namespace Corenook.UI.Pages
             hToggle = hHead.AddButton("Einschalten", ButtonKind.Primary, Icons.Phone);
             hToggle.Click += (s, e) => TogglePhone();
             Body.Add(hHead); Body.Add(qr);
-            if (AppInfo.IsWindows || App.Hub.IsDemo) { BuildStandby(); BuildSell(); }
+            if (AppInfo.IsWindows || App.Hub.IsDemo) { BuildStandby(); BuildMenu(); BuildSell(); }
             ShowTab();
         }
 

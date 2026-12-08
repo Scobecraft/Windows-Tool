@@ -23,7 +23,9 @@ namespace Corenook.UI.Pages
         void ShowExtraTabs()
         {
             if (sHead == null) return;
-            bool s = tab == 3, v = tab == 4;
+            bool s = tab == 3, c = tab == 4, v = tab == 5;
+            cHead.Visible = cList.Visible = c;
+            if (c && !cLoaded) { cLoaded = true; LoadMenu(); }
             sHead.Visible = sWakes.Visible = sBlock.Visible = sDevices.Visible = s;
             sDrain.Visible = s && HasBattery;
             vHead.Visible = vSteps.Visible = vData.Visible = vAccounts.Visible = v;
@@ -159,6 +161,68 @@ namespace Corenook.UI.Pages
 
         static bool Has(string s, string t) => s != null && s.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0;
         static string Dauer(TimeSpan t) => t.TotalMinutes < 60 ? (int)t.TotalMinutes + " Min." : t.TotalHours < 48 ? t.TotalHours.ToString("0.#", AppInfo.De) + " Std." : (int)t.TotalDays + " Tage";
+
+        // ================= Rechtsklick-Menü =================
+        ActionCard cHead; ListCard cList; TButton cClassic; bool cLoaded, cChanged;
+
+        void BuildMenu()
+        {
+            cHead = new ActionCard { Heading = "Rechtsklick-Menü aufräumen", Icon = Icons.Gear };
+            cHead.Text2 = "Viele Programme tragen sich ins Rechtsklick-Menü ein, bis es unübersichtlich und langsam wird. Blende aus, was du nicht brauchst – nichts wird gelöscht, „Einblenden“ holt jeden Eintrag zurück.";
+            cHead.AddButton("Explorer neu starten", ButtonKind.Secondary, Icons.Refresh).Click += async (s, e) => { await Task.Run(() => ShellMenu.RestartExplorer()); cChanged = false; cHead.Refresh2(); };
+            if (ShellMenu.IsWin11 || App.Hub.IsDemo)
+            {
+                cClassic = cHead.AddButton("", ButtonKind.Secondary, Icons.Gear);
+                cClassic.Click += async (s, e) =>
+                {
+                    bool on = !ShellMenu.ClassicMenu;
+                    var err = ShellMenu.SetClassicMenu(on);
+                    if (err != null) { TDialog.Ask(App.Main, "Rechtsklick-Menü", err, "OK", null); return; }
+                    UpdateClassic();
+                    if (TDialog.Ask(App.Main, on ? "Vollständiges Menü eingeschaltet" : "Windows-11-Menü wiederhergestellt", "Damit die Änderung wirkt, muss der Explorer neu starten (Taskleiste und offene Ordnerfenster verschwinden kurz).", "Jetzt neu starten", "Später") == DialogResult.OK)
+                        await Task.Run(() => ShellMenu.RestartExplorer());
+                };
+                UpdateClassic();
+            }
+            cList = new ListCard("Einträge anderer Programme", "Einträge von Windows selbst werden nicht angezeigt") { RowH = 58, ValueWidth = 10, AlignRight = false, EmptyText = "Wird gelesen …" };
+            Body.Add(cHead); Body.Add(cList);
+        }
+
+        void UpdateClassic()
+        {
+            if (cClassic == null) return;
+            cClassic.Text = ShellMenu.ClassicMenu ? "Windows-11-Menü zurückholen" : "Vollständiges Menü (ohne „Weitere Optionen“)";
+            cHead.Refresh2(); Relayout();
+        }
+
+        async void LoadMenu()
+        {
+            var list = await Task.Run(() => { try { return ShellMenu.List(); } catch (Exception ex) { Log.Write("Kontextmenü: " + ex.Message); return new List<MenuEntry>(); } });
+            cList.EmptyText = "Keine Einträge anderer Programme gefunden – dein Menü ist schon aufgeräumt.";
+            cList.SetRows(list.Select(e =>
+            {
+                var r = new ListRow
+                {
+                    Icon = e.Hidden ? (Action<Graphics, RectangleF, Color>)Icons.Lock : Icons.Gear, IconColor = e.Hidden ? Theme.Text3 : Theme.Accent, Dim = e.Hidden,
+                    Title = e.Name, Sub = (e.Program != null && e.Program != e.Name ? e.Program + " · " : "") + "bei " + e.Where + (e.Hidden ? " · ausgeblendet" : ""),
+                };
+                var ee = e;
+                r.Right.Add(Ui2.Btn(e.Hidden ? "Einblenden" : "Ausblenden", () => ToggleMenu(ee), ButtonKind.Secondary));
+                return r;
+            }));
+            int hidden = list.Count(e => e.Hidden);
+            cList.Footer = list.Count == 0 ? null : list.Count + " Einträge, davon " + hidden + " ausgeblendet." + (cChanged ? " Änderungen an Erweiterungen wirken nach „Explorer neu starten“." : "");
+            Relayout();
+        }
+
+        async void ToggleMenu(MenuEntry e)
+        {
+            var err = await Task.Run(() => ShellMenu.SetHidden(e, !e.Hidden));
+            if (err != null) TDialog.Ask(App.Main, e.Name, err, "OK", null);
+            if (e.Handler) cChanged = true;
+            LoadMenuKeep();
+        }
+        void LoadMenuKeep() => LoadMenu();
 
         // ================= PC verkaufen =================
         void BuildSell()
