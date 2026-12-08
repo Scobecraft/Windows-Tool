@@ -1,0 +1,14 @@
+## 2.5.0 (2026-12-08)
+- New: Corenook is now available in English – switch under Settings → Language. On first start the language follows Windows
+- New: Display check (Hardware tests and PC check) – detects a too low refresh rate (Hz), wrong resolution, a cable on the mainboard instead of the graphics card, HDR turned off and scaling; the full refresh rate can be set with one click (reverts by itself after 15 seconds if the picture is gone)
+- New: Devices with problems (Drivers page and PC check) – shows Device Manager errors explained clearly and offers enable, restart, set up again and driver search
+- New: Standby detective (Tools) – shows when and by what the PC woke up, what is currently preventing standby, which devices and wake timers may wake the PC (can be turned off) and how much battery is lost in standby
+- New: Sell or give away your PC (Tools) – checklist with folder sizes to back up, detected accounts to sign out of, the BitLocker key and a secure Windows reset
+- New: Data usage per program (Network) – today, 7 or 30 days, from the Windows statistics
+- New: Router security check (Network) – shows which ports programs opened in the router via UPnP, marks risky forwardings and removes them on request
+- New: Hosts file check (Security) – detects redirects and blocked update servers, reset with a backup copy
+- New: Clean up the right-click menu (Tools) – hide and show entries of other programs; on Windows 11 the full menu without “Show more options” can be turned on
+- Fixed: On the Mac, Corenook stayed black after maximising or resizing (a bug in macOS 26.0 to 26.4) – Corenook now redraws itself after every resize
+- Mac: Startup no longer hangs if XQuartz does not respond
+
+Older changes are only available in German.

@@ -23,6 +23,7 @@ namespace Corenook.UI.Pages
         {
             if (d == DateTime.MinValue) return "";
             var m = (int)((DateTime.Now - d).TotalDays / 30.4);
+            if (Core.Lang.En) return m < 1 ? "this month" : m < 12 ? m + (m == 1 ? " month ago" : " months ago") : (m / 12) + (m / 12 == 1 ? " year ago" : " years ago");
             return m < 1 ? "diesen Monat" : m < 12 ? "vor " + m + (m == 1 ? " Monat" : " Monaten") : "vor " + (m / 12) + (m / 12 == 1 ? " Jahr" : " Jahren");
         }
     }
@@ -850,7 +851,7 @@ namespace Corenook.UI.Pages
                 summary.Icon = crit > 0 ? (Action<Graphics, RectangleF, Color>)Icons.Warning : Icons.Ok;
                 summary.IconColor = crit > 0 ? Theme.Critical : Color.Empty;
                 string period = days == 1 ? "in den letzten 24 Stunden" : "in den letzten " + days + " Tagen";
-                summary.Text2 = groups.Count == 0 ? "Windows hat " + period + " keine Fehler protokolliert." : "Zeitraum: " + period + ". " +
+                summary.Text2 = groups.Count == 0 ? (Core.Lang.En ? "Windows has logged no errors " + Core.Lang.Tr(period) + "." : "Windows hat " + period + " keine Fehler protokolliert.") : "Zeitraum: " + period + ". " +
                     known + " davon kennt Corenook und erklärt sie. Viele Meldungen (z. B. DCOM 10016) sind normal und kein Grund zur Sorge – wichtig sind die oben einsortierten." + (!Native.IsAdmin() && !SystemTools.EventLogs.Demo ? "\nOhne Administratorrechte fehlen eventuell einige Einträge." : "");
             }
             catch (Exception ex) { summary.Heading = "Protokolle nicht lesbar"; summary.Text2 = ex.Message; }

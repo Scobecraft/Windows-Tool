@@ -232,7 +232,7 @@ namespace Corenook.UI.Pages
                 Theme.DrawText(g, val, Theme.Font(12.5f, true), Theme.Text, new RectangleF(x + w * 0.45f, y, w * 0.55f, S(18)), StringAlignment.Far);
                 y += S(19);
             }
-            void Head(string t) { y += S(5); Theme.DrawText(g, t.ToUpperInvariant(), hf, Theme.Text3, new RectangleF(x, y, w, S(16))); y += S(18); }
+            void Head(string t) { y += S(5); Theme.DrawText(g, Core.Lang.Tr(t).ToUpperInvariant(), hf, Theme.Text3, new RectangleF(x, y, w, S(16))); y += S(18); }
             Head("Temperaturen");
             foreach (var m in Metrics.Temps) { var v = s.Rows[i][(int)m]; if (!float.IsNaN(v)) Line(Metrics.Short(m), Fmt.Temp(v), Palette.Series(m)); }
             Head("Auslastung");

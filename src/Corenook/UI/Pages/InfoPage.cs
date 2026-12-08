@@ -165,7 +165,7 @@ namespace Corenook.UI.Pages
                     Theme.DrawText(g, rel, Theme.Font(13, true), Theme.Text, new RectangleF(r.Right - pd - rightW, ir.Y, rightW, S(22)), StringAlignment.Far);
                     Theme.DrawText(g, price, Theme.Font(12.5f), Theme.Text2, new RectangleF(r.Right - pd - rightW, ir.Y + S(24), rightW, S(20)), StringAlignment.Far);
                 }
-                Theme.DrawText(g, p.Title.ToUpperInvariant(), Theme.Font(11.5f, true), Theme.Text3, new RectangleF(x, ir.Y - S(1), r.Right - x - pd - rightW, S(18)));
+                Theme.DrawText(g, Core.Lang.Tr(p.Title).ToUpperInvariant(), Theme.Font(11.5f, true), Theme.Text3, new RectangleF(x, ir.Y - S(1), r.Right - x - pd - rightW, S(18)));
                 Theme.DrawText(g, p.Name, Theme.Font(18, true), Theme.Text, new RectangleF(x, ir.Y + S(16), r.Right - x - pd - rightW - S(10), S(30)));
                 var props = Props; if (props.Count == 0) return;
                 int cols = Cols(Width); float cw = (r.Width - 2 * pd) / cols; float y0 = ir.Bottom + S(18);

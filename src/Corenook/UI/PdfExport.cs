@@ -66,6 +66,7 @@ namespace Corenook.UI
 
         public void Text(string text, float x, float yBaselineFromTop, float size, Color c, bool bold = false, bool alignRight = false)
         {
+            text = Lang.Tr(text);
             if (alignRight) x -= Width(text, size, bold);
             content.Append("BT ").Append(N(c.R / 255f)).Append(' ').Append(N(c.G / 255f)).Append(' ').Append(N(c.B / 255f)).Append(" rg /").Append(bold ? "F2 " : "F1 ").Append(N(size))
                    .Append(" Tf ").Append(N(x)).Append(' ').Append(N(PageH - yBaselineFromTop)).Append(" Td (").Append(Escape(text)).Append(") Tj ET\n");

@@ -708,7 +708,7 @@ namespace Corenook.UI
                 else if (it.group != group)
                 {
                     g.SetClip(topClip);
-                    Theme.DrawText(g, it.group.ToUpperInvariant(), Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), y + S(4), w, S(22)));
+                    Theme.DrawText(g, Core.Lang.Tr(it.group).ToUpperInvariant(), Theme.Font(11, true), Theme.Text3, new RectangleF(x + S(12), y + S(4), w, S(22)));
                     y += gh; group = it.group;
                 }
                 float h = it.group == "" ? ihb : ih;
@@ -874,6 +874,7 @@ namespace Corenook.UI
             quit.Click += (s, e) => form.ExitApp();
             menu.Items.AddRange(new ToolStripItem[] { show, new ToolStripSeparator(), testItem, report, overlayItem, new ToolStripSeparator(), quit });
             foreach (ToolStripItem it in menu.Items) it.Padding = new Padding(8, 6, 24, 6);
+            menu.Opening += (s, e) => { foreach (ToolStripItem it in menu.Items) it.Text = Lang.Tr(it.Text); };
 
             icon = new NotifyIcon { Icon = Theme.AppIcon, Text = "Corenook", Visible = true, ContextMenuStrip = menu };
             icon.DoubleClick += (s, e) => form.ShowFromTray();

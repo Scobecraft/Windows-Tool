@@ -24,6 +24,13 @@ namespace Corenook.UI.Pages
         {
             if (t == DateTime.MinValue) return "unbekannt";
             var d = DateTime.Now - t;
+            if (Core.Lang.En)
+            {
+                if (d.TotalDays < 1) return "today"; if (d.TotalDays < 2) return "yesterday";
+                if (d.TotalDays < 60) return (int)d.TotalDays + " days ago";
+                if (d.TotalDays < 730) return (int)(d.TotalDays / 30.4) + " months ago";
+                return (int)(d.TotalDays / 365.25) + " years ago";
+            }
             if (d.TotalDays < 1) return "heute"; if (d.TotalDays < 2) return "gestern";
             if (d.TotalDays < 60) return "vor " + (int)d.TotalDays + " Tagen";
             if (d.TotalDays < 730) return "vor " + (int)(d.TotalDays / 30.4) + " Monaten";

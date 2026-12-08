@@ -158,7 +158,8 @@ namespace Corenook.Online
             try
             {
                 string text;
-                using (var s = typeof(Updater).Assembly.GetManifestResourceStream("changelog.txt"))
+                // Englische Oberfläche: eigenes Änderungsprotokoll (ältere Versionen gibt es nur auf Deutsch)
+                using (var s = typeof(Updater).Assembly.GetManifestResourceStream(Lang.En ? "changelog-en.txt" : "changelog.txt"))
                 using (var r = new StreamReader(s, Encoding.UTF8)) text = r.ReadToEnd();
                 ChangelogEntry cur = null;
                 foreach (var raw in text.Split('\n'))

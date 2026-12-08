@@ -8,7 +8,7 @@
     <AssemblyName>Corenook</AssemblyName>
     <ApplicationIcon>..\..\assets\corenook.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.4.7</Version>
+    <Version>2.5.0</Version>
     <Product>Corenook</Product>
     <Company>Corenook</Company>
     <Copyright>© 2026 Corenook</Copyright>
@@ -45,6 +45,8 @@
     <Reference Include="System.Web.Extensions" />
     <EmbeddedResource Include="..\..\assets\corenook-256.png" LogicalName="corenook.png" />
     <EmbeddedResource Include="changelog.txt" LogicalName="changelog.txt" />
+    <EmbeddedResource Include="changelog-en.txt" LogicalName="changelog-en.txt" />
+    <EmbeddedResource Include="Lang\en.tsv" LogicalName="en.tsv" />
     <EmbeddedResource Include="..\..\assets\corenook.ico" LogicalName="corenook.ico" />
   </ItemGroup>
 </Project>

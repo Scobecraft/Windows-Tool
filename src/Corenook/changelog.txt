@@ -1,4 +1,13 @@
-## 2.4.7 (2026-12-08)
+## 2.5.0 (2026-12-08)
+- Neu: Corenook gibt es jetzt auch auf Englisch – umschaltbar unter Einstellungen → Sprache. Beim ersten Start richtet sich die Sprache nach Windows
+- Neu: Bildschirm-Check (Hardware-Tests und PC-Check) – erkennt zu niedrige Bildrate (Hz), falsche Auflösung, Kabel am Mainboard statt an der Grafikkarte, ausgeschaltetes HDR und Skalierung; die volle Bildrate lässt sich mit einem Klick einstellen (stellt sich nach 15 Sekunden von selbst zurück, wenn das Bild weg ist)
+- Neu: Geräte mit Problemen (Treiber-Seite und PC-Check) – zeigt Fehler aus dem Geräte-Manager verständlich erklärt und bietet Aktivieren, Neu starten, Neu einrichten und Treibersuche an
+- Neu: Standby-Detektiv (Werkzeuge) – zeigt, wann und wodurch der PC aufgewacht ist, was den Standby gerade verhindert, welche Geräte und Weck-Timer den PC wecken dürfen (abschaltbar) und wie viel Akku im Standby verloren geht
+- Neu: PC verkaufen oder verschenken (Werkzeuge) – Checkliste mit Ordnergrößen zum Sichern, gefundenen Konten zum Abmelden, BitLocker-Schlüssel und sicherem Zurücksetzen von Windows
+- Neu: Datenverbrauch pro Programm (Netzwerk) – heute, 7 oder 30 Tage, aus der Windows-Statistik
+- Neu: Router-Sicherheitscheck (Netzwerk) – zeigt, welche Ports Programme per UPnP im Router geöffnet haben, markiert riskante Freigaben und entfernt sie auf Wunsch
+- Neu: Hosts-Datei prüfen (Sicherheit) – erkennt Umleitungen und gesperrte Update-Server, Zurücksetzen mit Sicherungskopie
+- Neu: Rechtsklick-Menü aufräumen (Werkzeuge) – Einträge anderer Programme ausblenden und wieder einblenden; unter Windows 11 lässt sich das vollständige Menü ohne „Weitere Optionen“ einschalten
 - Behoben: Auf dem Mac blieb Corenook nach dem Maximieren oder einer Größenänderung schwarz. Ursache ist ein Fehler in macOS 26.0 bis 26.4, durch den XQuartz das Neuzeichnen nicht anstößt (in macOS 26.5 behoben) – Corenook zeichnet jetzt nach jeder Größenänderung selbst neu
 - Mac: Der Start hängt nicht mehr, wenn XQuartz nicht antwortet; das Maximieren wartet höchstens 3 Sekunden auf die Größe von Menüleiste und Dock
 

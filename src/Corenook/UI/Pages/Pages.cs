@@ -446,6 +446,15 @@ namespace Corenook.UI.Pages
                 var animT = new Toggle("Animationen", "Weiche Übergänge beim Seitenwechsel, bei Schaltern und Knöpfen", s.Animations);
                 animT.CheckedChanged += v => { s.Animations = v; Anim.Enabled = v; s.Save(); };
                 look.Add(animT);
+                var lang = new ChipGroup("Deutsch", "English") { Selected = Lang.En ? 1 : 0 };
+                lang.SelectedChanged += i =>
+                {
+                    s.Language = i == 1 ? "en" : "de"; s.Save();
+                    if ((i == 1) == Lang.En) return;
+                    if (TDialog.Ask(App.Main, i == 1 ? "Restart Corenook?" : "Corenook neu starten?", i == 1 ? "The new language is used after a restart." : "Die neue Sprache gilt nach einem Neustart.", i == 1 ? "Restart now" : "Jetzt neu starten", i == 1 ? "Later" : "Später") == DialogResult.OK)
+                    { Application.Restart(); Environment.Exit(0); }
+                };
+                look.Add(new Row("Sprache · Language", "Sprache der Oberfläche – gilt nach einem Neustart", lang, (int)S(220)));
 
                 // Overlay
                 var ovOn = new Toggle("Overlay einblenden", "Ein- und ausschalten auch mit Strg+Umschalt+T", s.OverlayEnabled);

@@ -12,8 +12,10 @@ namespace Corenook.Core
     public static class AppInfo
     {
         public const string Name = "Corenook";
-        public const string Version = "2.4.7";
-        public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+        public const string Version = "2.5.0";
+        static readonly CultureInfo deCulture = CultureInfo.GetCultureInfo("de-DE"), enCulture = CultureInfo.GetCultureInfo("en-GB");
+        /// <summary>Kultur für Zahlen und Datumsangaben in der Oberfläche (Deutsch, bei englischer Oberfläche Englisch).</summary>
+        public static CultureInfo De => Lang.En ? enCulture : deCulture;
         public static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
         /// <summary>Demo-Modus (--demo) oder kein Windows: Funktionen liefern Beispieldaten statt echte Eingriffe.</summary>
         public static bool Demo;
@@ -230,6 +232,7 @@ namespace Corenook.Core
         // Lüftersteuerung: 0 = BIOS, 1 Leise, 2 Ausgewogen, 3 Leistung, 4 Eigene
         public int FanProfile;
         public bool NetHideVirtual = true;   // virtuelle Netzwerkadapter (VMware, Hyper-V …) ausblenden
+        public string Language = "";        // "de", "en" oder leer (= beim ersten Start automatisch)
         public int LogsRange = 1;           // Fehlerprotokoll: 0 = 24 Stunden, 1 = 7 Tage, 2 = 30 Tage
         public string FanCurveCpu = "", FanCurveGpu = "";
 
@@ -273,6 +276,7 @@ namespace Corenook.Core
             s.FanProfile = Math.Max(0, Math.Min(4, i.GetInt("fan_profile", 0)));
             s.NetHideVirtual = i.GetBool("net_hide_virtual", true);
             s.LogsRange = Math.Max(0, Math.Min(2, i.GetInt("logs_range", 1)));
+            s.Language = i.Get("language", "");
             s.FanCurveCpu = i.Get("fan_curve_cpu", ""); s.FanCurveGpu = i.Get("fan_curve_gpu", "");
             // Zufällige Installations-ID (eigene Datei, damit sie sofort dauerhaft ist)
             try
@@ -312,7 +316,7 @@ namespace Corenook.Core
                 i.Set("last_version", AppInfo.Version);
                 i.Set("auto_update", AutoUpdateCheck); i.Set("last_update_check", LastUpdateCheck); i.Set("feedback_email", FeedbackEmail); i.Set("feedback_name", FeedbackName);
                 i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("animations", Animations); i.Set("privacy_restore_point", PrivacyRestorePoint);
-                i.Set("fan_profile", FanProfile); i.Set("net_hide_virtual", NetHideVirtual); i.Set("logs_range", LogsRange); i.Set("fan_curve_cpu", FanCurveCpu); i.Set("fan_curve_gpu", FanCurveGpu);
+                i.Set("fan_profile", FanProfile); i.Set("net_hide_virtual", NetHideVirtual); i.Set("logs_range", LogsRange); i.Set("language", Language); i.Set("fan_curve_cpu", FanCurveCpu); i.Set("fan_curve_gpu", FanCurveGpu);
                 i.Save(Paths.SettingsFile);
             }
             catch (Exception ex) { Log.Write("Einstellungen nicht gespeichert: " + ex.Message); }

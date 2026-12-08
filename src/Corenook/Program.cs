@@ -61,6 +61,10 @@ namespace Corenook
 
                 if (!demo) Legacy.MigrateData();
                 Settings.Load();
+                var lang = Environment.GetEnvironmentVariable("CORENOOK_LANG");
+                if (string.IsNullOrEmpty(lang)) lang = Settings.Current.Language;
+                if (string.IsNullOrEmpty(lang)) lang = Settings.Current.IntroSeen ? "de" : Lang.SystemDefault();
+                Lang.Init(lang);
                 Corenook.UI.Anim.Enabled = Settings.Current.Animations && Environment.GetEnvironmentVariable("CORENOOK_NO_ANIM") != "1";
                 using (var g = Graphics.FromHwnd(IntPtr.Zero)) Theme.Scale = Math.Max(1f, g.DpiX / 96f);
                 var scaleEnv = Environment.GetEnvironmentVariable("CORENOOK_SCALE");

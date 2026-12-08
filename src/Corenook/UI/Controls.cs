@@ -343,7 +343,7 @@ namespace Corenook.UI
         void ApplyCue()
         {
             if (!Core.AppInfo.IsWindows || !Box.IsHandleCreated || Box.Multiline) return;
-            try { SendMessage(Box.Handle, 0x1501, (IntPtr)1, placeholder ?? ""); } catch { }
+            try { SendMessage(Box.Handle, 0x1501, (IntPtr)1, Core.Lang.Tr(placeholder ?? "")); } catch { }
         }
         public TTextBox()
         {

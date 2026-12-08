@@ -323,12 +323,13 @@ namespace Corenook.UI
             return lo <= 0 ? "" : s.Substring(0, lo).TrimEnd() + "…";
         }
 
-        public static SizeF Measure(Graphics g, string s, Font f) => string.IsNullOrEmpty(s) ? new SizeF(0, f.GetHeight(g)) : g.MeasureString(s, f, int.MaxValue, tf);
+        public static SizeF Measure(Graphics g, string s, Font f) => string.IsNullOrEmpty(s) ? new SizeF(0, f.GetHeight(g)) : g.MeasureString(Core.Lang.Tr(s), f, int.MaxValue, tf);
 
         /// <summary>Text einzeilig, mit Ausrichtung im Rechteck und Auslassungspunkten.</summary>
         public static void DrawText(Graphics g, string s, Font f, Color c, RectangleF r, StringAlignment h = StringAlignment.Near, StringAlignment v = StringAlignment.Center)
         {
             if (string.IsNullOrEmpty(s)) return;
+            s = Core.Lang.Tr(s);
             using (var fmt = (StringFormat)tf.Clone())
             using (var b = new SolidBrush(c))
             {
@@ -340,12 +341,13 @@ namespace Corenook.UI
         public static void DrawText(Graphics g, string s, Font f, Color c, float x, float y)
         {
             if (string.IsNullOrEmpty(s)) return;
-            using (var b = new SolidBrush(c)) g.DrawString(s, f, b, x, y, tf);
+            using (var b = new SolidBrush(c)) g.DrawString(Core.Lang.Tr(s), f, b, x, y, tf);
         }
 
         /// <summary>Mehrzeiliger Text mit Umbruch. Gibt die benötigte Höhe zurück.</summary>
         public static float Wrap(Graphics g, string s, Font f, Color c, RectangleF r, StringAlignment h = StringAlignment.Near, bool draw = true)
         {
+            s = Core.Lang.Tr(s ?? "");
             using (var fmt = new StringFormat(StringFormat.GenericTypographic) { Alignment = h, Trimming = StringTrimming.Word })
             {
                 var size = g.MeasureString(s, f, new SizeF(r.Width, 10000), fmt);
@@ -380,6 +382,7 @@ namespace Corenook.UI
         public static float WrapHeight(string s, Font f, float width)
         {
             if (string.IsNullOrEmpty(s) || width < 10) return 0;
+            s = Core.Lang.Tr(s);
             float h = 0; var paras = s.Split('\n');
             foreach (var p in paras) h += (p.Trim().Length == 0 ? f.GetHeight(MG) * 0.6f : Wrap(MG, p, f, Color.Black, new RectangleF(0, 0, width, 1000), StringAlignment.Near, false)) + f.GetHeight(MG) * 0.35f;
             return h - f.GetHeight(MG) * 0.35f;
@@ -388,6 +391,7 @@ namespace Corenook.UI
         public static float Paragraphs(Graphics g, string s, Font f, Color c, RectangleF r)
         {
             if (string.IsNullOrEmpty(s)) return 0;
+            s = Core.Lang.Tr(s);
             float y = r.Y;
             foreach (var p in s.Split('\n'))
             {

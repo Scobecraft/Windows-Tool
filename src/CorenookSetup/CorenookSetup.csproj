@@ -8,7 +8,7 @@
     <AssemblyName>CorenookSetup</AssemblyName>
     <ApplicationIcon>..\..\assets\corenook.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.4.7</Version>
+    <Version>2.5.0</Version>
     <Product>Corenook Setup</Product>
     <Company>Corenook</Company>
     <Copyright>© 2026 Corenook</Copyright>
@@ -30,6 +30,7 @@
     <Compile Include="..\Corenook\UI\Theme.cs" Link="Shared\Theme.cs" />
     <Compile Include="..\Corenook\UI\Controls.cs" Link="Shared\Controls.cs" />
     <Compile Include="..\Corenook\UI\Anim.cs" Link="Shared\Anim.cs" />
+    <Compile Include="..\Corenook\Core\Lang.cs" Link="Shared\Lang.cs" />
     <EmbeddedResource Include="..\..\assets\corenook-256.png" LogicalName="corenook.png" />
     <EmbeddedResource Include="..\..\assets\corenook.ico" LogicalName="corenook.ico" />
     <EmbeddedResource Include="payload\payload.zip" LogicalName="payload.zip" Condition="Exists('payload\payload.zip')" />
