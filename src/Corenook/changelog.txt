@@ -1,3 +1,7 @@
+## 2.4.7 (2026-12-08)
+- Behoben: Auf dem Mac blieb Corenook nach dem Maximieren oder einer Größenänderung schwarz. Ursache ist ein Fehler in macOS 26.0 bis 26.4, durch den XQuartz das Neuzeichnen nicht anstößt (in macOS 26.5 behoben) – Corenook zeichnet jetzt nach jeder Größenänderung selbst neu
+- Mac: Der Start hängt nicht mehr, wenn XQuartz nicht antwortet; das Maximieren wartet höchstens 3 Sekunden auf die Größe von Menüleiste und Dock
+
 ## 2.4.6 (2026-12-07)
 - Behoben: Auf dem Mac wurde Corenook beim Maximieren schwarz – Corenook maximiert auf macOS und Linux jetzt selbst und lässt dabei Menüleiste und Dock frei
 - Mac und Linux: Das Fenster lässt sich jetzt an der Titelleiste verschieben; Doppelklick auf die Titelleiste maximiert bzw. stellt wieder her

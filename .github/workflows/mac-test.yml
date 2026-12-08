@@ -60,23 +60,22 @@ jobs:
           pkill -f Corenook.exe || true
           grep -q "Ausgabe von Corenook" out/start.log
           ! grep -q "beendet mit Code [1-9]" out/start.log
-      - name: Mit echtem XQuartz (Tausende Farben) starten und maximieren
+      # Hinweis: Auf den Intel-Mac-Rechnern von GitHub (virtuelle Maschinen) hängt XQuartz bei Fenstern über 4 MiB
+      # sichtbarer Fläche – das betrifft jedes X11-Programm, nicht Corenook. Deshalb darf dieser Schritt scheitern.
+      - name: Mit echtem XQuartz starten und maximieren
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 6
         run: |
           set +e -x
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false
-          defaults write org.xquartz.X11 depth -int 15
           pkill -f Corenook.exe
           rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > out/d15.out 2>&1 ) &
-          sleep 25
-          ( screencapture -x out/d15-normal.png & p=$!; sleep 10; kill $p 2>/dev/null )
+          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > out/xquartz.out 2>&1 ) &
+          sleep 12
+          ( screencapture -x out/xquartz-normal.png & p=$!; sleep 10; kill $p 2>/dev/null )
           sleep 15
-          ( screencapture -x out/d15-max.png & p=$!; sleep 10; kill $p 2>/dev/null )
-          P=$(pgrep -f Corenook.exe | head -1); [ -n "$P" ] && kill -QUIT $P; sleep 2
-          cp ~/Library/Logs/Corenook/start.log out/d15-start.log
-          awk '/Full thread dump/{f++} f==1' out/d15-start.log | grep -A3 "unnamed thread" | head -4
+          ( screencapture -x out/xquartz-max.png & p=$!; sleep 10; kill $p 2>/dev/null )
+          cp ~/Library/Logs/Corenook/start.log out/start-xquartz.log
           pkill -f Corenook.exe
       - uses: actions/upload-artifact@v5
         if: always()

@@ -534,6 +534,59 @@ namespace Corenook.UI
             Invalidate(true);
         }
 
+        // macOS 26.0–26.4 (Fehler in macOS, behoben in 26.5): Nach einer Größenänderung meldet XQuartz nicht, dass neu
+        // gezeichnet werden muss – das Fenster bleibt schwarz. Corenook zeichnet deshalb danach mehrmals selbst neu und
+        // lässt XQuartz alle Flächen neu anfordern (XClearArea mit Expose, wie im XQuartz-Fehlerbericht empfohlen).
+        static readonly bool OnMac = !Core.AppInfo.IsWindows && System.IO.Directory.Exists("/System/Library/CoreServices");
+        Timer macRepaint; int macRepaintStep;
+        static readonly int[] MacRepaintDelays = { 40, 150, 400, 900, 1800 };
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (OnMac && IsHandleCreated) ScheduleMacRepaint();
+        }
+        void ScheduleMacRepaint()
+        {
+            macRepaintStep = 0;
+            if (macRepaint == null)
+            {
+                macRepaint = new Timer();
+                macRepaint.Tick += (s, e) =>
+                {
+                    macRepaint.Stop();
+                    if (IsDisposed) return;
+                    ForceRepaint();
+                    if (++macRepaintStep < MacRepaintDelays.Length) { macRepaint.Interval = MacRepaintDelays[macRepaintStep]; macRepaint.Start(); }
+                };
+                Disposed += (s, e) => { macRepaint?.Dispose(); macRepaint = null; };
+            }
+            macRepaint.Stop(); macRepaint.Interval = MacRepaintDelays[0]; macRepaint.Start();
+        }
+        [System.Runtime.InteropServices.DllImport("libX11")] static extern int XClearArea(IntPtr display, IntPtr window, int x, int y, int width, int height, bool exposures);
+        [System.Runtime.InteropServices.DllImport("libX11")] static extern int XFlush(IntPtr display);
+        static IntPtr x11Display; static bool x11Tried;
+        void ForceRepaint()
+        {
+            try
+            {
+                if (!x11Tried)
+                {
+                    x11Tried = true;
+                    var t = typeof(Form).Assembly.GetType("System.Windows.Forms.XplatUIX11");
+                    var f = t?.GetField("DisplayHandle", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                    if (f != null) x11Display = (IntPtr)f.GetValue(null);
+                }
+                if (x11Display != IntPtr.Zero)
+                {
+                    void Clear(Control c) { if (c.IsHandleCreated && c.Visible) { XClearArea(x11Display, c.Handle, 0, 0, 0, 0, true); foreach (Control k in c.Controls) Clear(k); } }
+                    Clear(this);
+                    XFlush(x11Display);
+                }
+            }
+            catch { x11Display = IntPtr.Zero; }
+            Invalidate(true);
+        }
+
         static Rectangle? macInsets; // links, oben, rechts, unten: Menüleiste und Dock
         Rectangle UnixWorkArea()
         {

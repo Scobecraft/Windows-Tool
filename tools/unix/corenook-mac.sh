@@ -12,6 +12,9 @@ LOGDIR="$HOME/Library/Logs/Corenook"; mkdir -p "$LOGDIR"; LOG="$LOGDIR/start.log
 { echo "=== Start $(date '+%d.%m.%Y %H:%M:%S')"; echo "macOS $(sw_vers -productVersion 2>/dev/null) · $(uname -m) · App: $APP"; } > "$LOG"
 
 say() { echo "$*" >> "$LOG"; }
+case "$(sw_vers -productVersion 2>/dev/null)" in
+  26.0*|26.1*|26.2*|26.3*|26.4*) say "Hinweis: macOS 26.0–26.4 zeichnet XQuartz-Fenster nach Größenänderungen nicht neu (in macOS 26.5 behoben). Corenook gleicht das aus; ein macOS-Update auf 26.5 oder neuer behebt es ganz." ;;
+esac
 # Hinweis mit optionalem Link; $3 = Text des zweiten Knopfs
 ask() {
   [ -n "$CORENOOK_NO_DIALOG" ] && return 0
