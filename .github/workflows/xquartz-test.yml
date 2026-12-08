@@ -1,0 +1,43 @@
+# Prüft, ob XQuartz auf Intel-Macs beim Zeichnen großer Fenster hängt (ganz vs. in Streifen).
+name: XQuartz-Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/unix/xtest/**'
+      - '.github/workflows/xquartz-test.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+        mode: [full, strips, fill]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install --cask xquartz
+      - name: Testen
+        timeout-minutes: 6
+        run: |
+          set +e -x
+          mkdir -p out
+          clang -O1 -I/opt/X11/include -L/opt/X11/lib -lX11 -o xtest tools/unix/xtest/xtest.c
+          defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false
+          open -a XQuartz; sleep 10
+          export DISPLAY=:0
+          ./xtest ${{ matrix.mode }} 1320 860 > out/xtest.out 2>&1 &
+          sleep 25
+          screencapture -x out/shot.png & p=$!; sleep 10; kill $p 2>/dev/null
+          cat out/xtest.out
+          XP=$(pgrep -x X11.bin | head -1)
+          if ! grep -q OK out/xtest.out; then sample $XP 2 -file out/sample-xquartz.txt >/dev/null 2>&1 & sp=$!; sleep 12; kill $sp 2>/dev/null; grep -E "Dispatch|Proc[A-Z]|xp_lock|Synchronize" out/sample-xquartz.txt | head; fi
+          grep -q OK out/xtest.out && echo "ERGEBNIS ${{ matrix.os }} ${{ matrix.mode }}: OK" || echo "ERGEBNIS ${{ matrix.os }} ${{ matrix.mode }}: HAENGT"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: xtest-${{ matrix.os }}-${{ matrix.mode }}
+          path: out/
