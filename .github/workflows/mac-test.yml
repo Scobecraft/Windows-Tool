@@ -60,32 +60,24 @@ jobs:
           pkill -f Corenook.exe || true
           grep -q "Ausgabe von Corenook" out/start.log
           ! grep -q "beendet mit Code [1-9]" out/start.log
-      - name: Mit echtem XQuartz starten und XQuartz beim Hänger untersuchen
+      - name: Mit echtem XQuartz (Tausende Farben) starten und maximieren
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 8
         run: |
           set +e -x
           defaults write org.xquartz.X11 SUEnableAutomaticChecks -bool false
+          defaults write org.xquartz.X11 depth -int 15
           pkill -f Corenook.exe
           rm -rf ~/.local/share/Corenook ~/Library/Logs/Corenook/start.log
-          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 app/Corenook.app/Contents/MacOS/Corenook > out/hang.out 2>&1 ) &
-          sleep 30
-          ps axo pid,%cpu,rss,command | grep -iE "X11\.bin|Xquartz|quartz-wm" | grep -v grep
-          D=$(ps axo command | grep -o "Xquartz :[0-9]*" | head -1 | cut -d' ' -f2); echo "Anzeige: $D"
-          for n in X11.bin Xquartz; do XP=$(pgrep -x $n | head -1); [ -n "$XP" ] && { sample $XP 3 -file out/sample-$n.txt >/dev/null 2>&1 & sp=$!; sleep 15; kill $sp 2>/dev/null; }; done
-          ( screencapture -x out/hang.png & p=$!; sleep 10; kill $p 2>/dev/null )
+          ( env -u DISPLAY CORENOOK_NO_DIALOG=1 CORENOOK_NO_SPLASH=1 CORENOOK_TEST_MAXIMIZE=1 app/Corenook.app/Contents/MacOS/Corenook > out/d15.out 2>&1 ) &
+          sleep 25
+          ( screencapture -x out/d15-normal.png & p=$!; sleep 10; kill $p 2>/dev/null )
+          sleep 15
+          ( screencapture -x out/d15-max.png & p=$!; sleep 10; kill $p 2>/dev/null )
           P=$(pgrep -f Corenook.exe | head -1); [ -n "$P" ] && kill -QUIT $P; sleep 2
-          cp ~/Library/Logs/Corenook/start.log out/hang-start.log
-          pkill -f Corenook.exe; sleep 3
-          # Ein einfaches X11-Programm in derselben Größe: hängt XQuartz auch da?
-          ls -la /private/tmp/com.apple.launchd.*/ /tmp/.X11-unix/
-          for s in /private/tmp/com.apple.launchd.*/org.xquartz:0 /tmp/.X11-unix/X0; do [ -S "$s" ] && echo "Socket: $s"; done
-          export DISPLAY=:0
-          ( /opt/X11/bin/xlogo -render -geometry 1320x860+100+100 > out/xlogo.out 2>&1 & ) ; sleep 8
-          ( /opt/X11/bin/xeyes -geometry 1500x900+50+50 > out/xeyes.out 2>&1 & ) ; sleep 8
-          ( screencapture -x out/xlogo.png & p=$!; sleep 10; kill $p 2>/dev/null )
-          cat out/xlogo.out out/xeyes.out
-          pkill xlogo; pkill xeyes
+          cp ~/Library/Logs/Corenook/start.log out/d15-start.log
+          awk '/Full thread dump/{f++} f==1' out/d15-start.log | grep -A3 "unnamed thread" | head -4
+          pkill -f Corenook.exe
       - uses: actions/upload-artifact@v5
         if: always()
         with:
