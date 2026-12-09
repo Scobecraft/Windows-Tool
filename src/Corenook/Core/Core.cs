@@ -228,6 +228,7 @@ namespace Corenook.Core
         public bool ShareStats = true;       // anonyme Nutzungsstatistik
         public bool Animations = true;       // weiche Übergänge in der Oberfläche
         public bool PrivacyRestorePoint = true; // vor Datenschutz-Änderungen Wiederherstellungspunkt anlegen
+        public bool PrivacyReapply = true;      // von Windows zurückgesetzte Datenschutz-Einstellungen automatisch wieder setzen
         public string InstallId = "";
         // Lüftersteuerung: 0 = BIOS, 1 Leise, 2 Ausgewogen, 3 Leistung, 4 Eigene
         public int FanProfile;
@@ -273,6 +274,7 @@ namespace Corenook.Core
             s.ShareStats = i.GetBool("share_stats", true);
             s.Animations = i.GetBool("animations", true);
             s.PrivacyRestorePoint = i.GetBool("privacy_restore_point", true);
+            s.PrivacyReapply = i.GetBool("privacy_reapply", true);
             s.FanProfile = Math.Max(0, Math.Min(4, i.GetInt("fan_profile", 0)));
             s.NetHideVirtual = i.GetBool("net_hide_virtual", true);
             s.LogsRange = Math.Max(0, Math.Min(2, i.GetInt("logs_range", 1)));
@@ -315,7 +317,7 @@ namespace Corenook.Core
                 i.Set("overlay_items", OverlayItems); i.Set("overlay_hotkey", OverlayHotkey);
                 i.Set("last_version", AppInfo.Version);
                 i.Set("auto_update", AutoUpdateCheck); i.Set("last_update_check", LastUpdateCheck); i.Set("feedback_email", FeedbackEmail); i.Set("feedback_name", FeedbackName);
-                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("animations", Animations); i.Set("privacy_restore_point", PrivacyRestorePoint);
+                i.Set("update_channel", UpdateChannel); i.Set("share_stats", ShareStats); i.Set("animations", Animations); i.Set("privacy_restore_point", PrivacyRestorePoint); i.Set("privacy_reapply", PrivacyReapply);
                 i.Set("fan_profile", FanProfile); i.Set("net_hide_virtual", NetHideVirtual); i.Set("logs_range", LogsRange); i.Set("language", Language); i.Set("fan_curve_cpu", FanCurveCpu); i.Set("fan_curve_gpu", FanCurveGpu);
                 i.Save(Paths.SettingsFile);
             }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 require __DIR__ . '/site.php';
 $s = site_settings();
 $page = $_GET['p'] ?? 'impressum';
-if (!in_array($page, ['impressum', 'datenschutz', 'nutzung'], true)) $page = 'impressum';
-$titles = ['impressum' => 'Impressum', 'datenschutz' => 'Datenschutzerklärung', 'nutzung' => 'Nutzungsbedingungen'];
+if (!in_array($page, ['impressum', 'datenschutz', 'nutzung', 'lizenzen'], true)) $page = 'impressum';
+$titles = ['impressum' => 'Impressum', 'datenschutz' => 'Datenschutzerklärung', 'nutzung' => 'Nutzungsbedingungen', 'lizenzen' => 'Open-Source-Lizenzen'];
 $h = fn($v) => corenook_h((string)$v);
 $missing = site_missing($s);
 $stand = $s['updated'] !== '' ? date('d.m.Y', strtotime($s['updated'])) : date('d.m.Y');
@@ -28,11 +28,28 @@ site_head($titles[$page] . ' · Corenook', $titles[$page] . ' von Corenook');
 <h1><?= $titles[$page] ?></h1>
 <div class="stand">Stand: <?= $stand ?></div>
 
-<?php if ($missing): ?>
+<?php if ($missing && $page !== 'lizenzen'): ?>
   <div class="box warn">Die Angaben auf dieser Seite sind noch nicht vollständig. Der Betreiber trägt sie in Kürze nach.</div>
 <?php endif; ?>
 
-<?php if ($page === 'impressum'): ?>
+<?php if ($page === 'lizenzen'): ?>
+  <p>Corenook ist kostenlos, aber kein Open-Source-Programm. Es enthält Bestandteile, die unter Open-Source-Lizenzen stehen. Die vollständigen Lizenztexte liegen jedem Download im Ordner <code>licenses</code> bei (unter Windows im Installationsordner, standardmäßig <code>%LOCALAPPDATA%\Programs\Corenook\licenses</code>; in Corenook unter Einstellungen → Open-Source-Lizenzen). Die Bibliotheken werden unverändert weitergegeben; den Quellcode bekommst du bei den jeweiligen Projekten.</p>
+
+  <h2>Sensoren (nur Windows)</h2>
+  <ul>
+    <li><a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor" target="_blank" rel="noopener noreferrer">LibreHardwareMonitor</a> – Auslesen der Hardware-Sensoren · <a href="https://www.mozilla.org/MPL/2.0/" target="_blank" rel="noopener noreferrer">Mozilla Public License 2.0</a></li>
+    <li><a href="https://github.com/Blacktempel/BlackSharp" target="_blank" rel="noopener noreferrer">BlackSharp</a>, <a href="https://github.com/Blacktempel/DiskInfoToolkit" target="_blank" rel="noopener noreferrer">DiskInfoToolkit</a> und <a href="https://github.com/Blacktempel/RAMSPDToolkit" target="_blank" rel="noopener noreferrer">RAMSPDToolkit</a> – Hilfsbibliotheken von LibreHardwareMonitor · Mozilla Public License 2.0</li>
+    <li><a href="https://software.seekye.com/hidsharp" target="_blank" rel="noopener noreferrer">HidSharp</a> – Zugriff auf USB-Geräte (z. B. Lüftersteuerungen) · <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a></li>
+  </ul>
+
+  <h2>Sensortreiber PawnIO (nur im Windows-Setup)</h2>
+  <p><a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO</a> ist ein signierter Treiber für den Zugriff auf Prozessor- und Mainboard-Sensoren. Er steht unter der <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" target="_blank" rel="noopener noreferrer">GNU General Public License, Version 2 oder später</a>. Der Quellcode liegt unter <a href="https://github.com/namazso/PawnIO" target="_blank" rel="noopener noreferrer">github.com/namazso/PawnIO</a> (Module: <a href="https://github.com/namazso/PawnIO.Modules" target="_blank" rel="noopener noreferrer">github.com/namazso/PawnIO.Modules</a>).</p>
+  <p>Das Corenook-Setup enthält das unveränderte, signierte Installationsprogramm von PawnIO und startet es nur, wenn du „Sensortreiber installieren“ auswählst. PawnIO ist ein eigenständiges Programm, kein Teil von Corenook, und lässt sich unter Windows → Apps getrennt entfernen. Die Portable-Version, Linux und macOS enthalten PawnIO nicht.</p>
+
+  <h2>.NET-Hilfsbibliotheken von Microsoft</h2>
+  <p>System.Buffers, System.CodeDom, System.Memory, System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe, System.Security.AccessControl, System.Security.Principal.Windows und System.Threading.AccessControl · <a href="https://github.com/dotnet/runtime/blob/main/LICENSE.TXT" target="_blank" rel="noopener noreferrer">MIT-Lizenz</a>, © .NET Foundation and Contributors.</p>
+
+<?php elseif ($page === 'impressum'): ?>
   <h2>Angaben gemäß § 5 DDG</h2>
   <div class="box"><p><?= $address() ?: '—' ?></p></div>
 
@@ -118,10 +135,11 @@ site_head($titles[$page] . ' · Corenook', $titles[$page] . ' von Corenook');
   <p>Corenook nutzt Open-Source-Bibliotheken, die unter ihren eigenen Lizenzen stehen. Dazu gehören insbesondere:</p>
   <ul>
     <li><a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor" target="_blank" rel="noopener noreferrer">LibreHardwareMonitor</a> – Auslesen der Hardware-Sensoren (Mozilla Public License 2.0)</li>
-    <li><a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO</a> – signierter Treiber für den Zugriff auf Prozessor- und Mainboard-Sensoren</li>
-    <li>HidSharp, DiskInfoToolkit, RAMSPDToolkit und BlackSharp – Hilfsbibliotheken von LibreHardwareMonitor</li>
+    <li><a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO</a> – signierter Treiber für den Zugriff auf Prozessor- und Mainboard-Sensoren (GNU General Public License v2 oder später, Quellcode: <a href="https://github.com/namazso/PawnIO" target="_blank" rel="noopener noreferrer">github.com/namazso/PawnIO</a>). Das Setup enthält das unveränderte Installationsprogramm und führt es nur aus, wenn du den Sensortreiber auswählst.</li>
+    <li>DiskInfoToolkit, RAMSPDToolkit und BlackSharp (Mozilla Public License 2.0) sowie HidSharp (Apache License 2.0) – Hilfsbibliotheken von LibreHardwareMonitor</li>
+    <li>.NET-Hilfsbibliotheken von Microsoft (MIT-Lizenz)</li>
   </ul>
-  <p>Die Lizenztexte liegen den jeweiligen Projekten bei.</p>
+  <p>Diese Bestandteile gelten nicht als Teil von Corenook im Sinne von Abschnitt 2; für sie gelten ausschließlich ihre eigenen Lizenzen. Die vollständigen Lizenztexte liegen jedem Download im Ordner „licenses“ bei. Eine Übersicht mit Links zum Quellcode steht unter <a href="legal.php?p=lizenzen">Open-Source-Lizenzen</a>.</p>
 
   <h2>7. Schlussbestimmungen</h2>
   <p>Es gilt das Recht der Bundesrepublik Deutschland. Sollte eine Bestimmung unwirksam sein, bleibt der Rest davon unberührt.</p>

@@ -39,6 +39,7 @@ echo "== Paket zusammenstellen"
 rm -rf "$STAGE" && mkdir -p "$STAGE/driver"
 cp -r "$ROOT/src/Corenook/bin/Release/net48/." "$STAGE/"
 rm -f "$STAGE/server.txt"   # nur zum Testen gedacht, nie mit ausliefern
+mkdir -p "$STAGE/licenses" && cp "$ROOT/licenses/"*.txt "$STAGE/licenses/"   # Lizenztexte der Open-Source-Bestandteile
 sign "$STAGE/Corenook.exe"
 if [ -f "$ROOT/third_party/PawnIO_setup.exe" ]; then cp "$ROOT/third_party/PawnIO_setup.exe" "$STAGE/driver/"; else echo "Hinweis: third_party/PawnIO_setup.exe fehlt – Setup ohne Sensortreiber"; fi
 mkdir -p "$ROOT/src/CorenookSetup/payload"
@@ -91,6 +92,7 @@ UNIX="$ROOT/build/unix"; rm -rf "$UNIX" && mkdir -p "$UNIX"
 APPSRC="$UNIX/app"; mkdir -p "$APPSRC"
 cp -r "$ROOT/src/Corenook/bin/Release/net48/." "$APPSRC/"
 rm -rf "$APPSRC/lhm" "$APPSRC/server.txt" "$APPSRC"/*.pdb   # LibreHardwareMonitor und Sensortreiber gibt es nur unter Windows
+mkdir -p "$APPSRC/licenses" && cp "$ROOT/licenses/"*.txt "$APPSRC/licenses/"
 README_UNIX="Corenook $VERSION für Linux und macOS
 
 Corenook läuft hier mit Mono. Es zeigt Temperaturen, Auslastung, Akku, PC-Info und Laufwerke,

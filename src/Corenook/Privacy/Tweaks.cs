@@ -20,8 +20,13 @@ namespace Corenook.Privacy
         public string Id, Category, Title, Desc;
         public Level Level;
         public bool Win11Only, Win10Only;
+        /// <summary>Der Richtlinien-Teil (HKLM) wird nur von Enterprise/Education beachtet; auf Home/Pro wirkt nur der Benutzerteil.</summary>
+        public bool PolicyEnterpriseOnly;
+        /// <summary>Beschreibung für Windows 11, wenn sie dort anders lautet.</summary>
+        public string Desc11;
         public readonly List<RegVal> Values = new List<RegVal>();
         public bool Applies => !(Win11Only && !Tweaks.IsWin11) && !(Win10Only && Tweaks.IsWin11);
+        public string Text => Tweaks.IsWin11 && Desc11 != null ? Desc11 : Desc;
     }
 
     /// <summary>Datenschutz- und KI-Einstellungen für Windows 10/11 über dokumentierte Richtlinien und Registry-Werte.</summary>
@@ -30,6 +35,51 @@ namespace Corenook.Privacy
         public static bool Demo;
         static readonly HashSet<string> demoOn = new HashSet<string> { "copilot", "recall", "adid" };
         public static bool IsWin11 => Demo || Environment.OSVersion.Version.Build >= 22000;
+
+        static string edition;
+        /// <summary>EditionID aus der Registry, z. B. Core (Home), Professional, Enterprise, Education.</summary>
+        public static string Edition
+        {
+            get
+            {
+                if (edition != null) return edition;
+                var env = Environment.GetEnvironmentVariable("CORENOOK_EDITION");
+                if (!string.IsNullOrEmpty(env)) return edition = env;
+                if (Demo) return edition = "Professional";
+                try { using (var k = Base(LM).OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) edition = Convert.ToString(k?.GetValue("EditionID")) ?? ""; }
+                catch { edition = ""; }
+                return edition;
+            }
+        }
+        public static bool IsHome => Edition.StartsWith("Core", StringComparison.OrdinalIgnoreCase);
+        /// <summary>Enterprise, Education und Server beachten alle Richtlinien (auch Telemetrie-Stufe 0).</summary>
+        public static bool IsEnterpriseLike => Edition.IndexOf("Enterprise", StringComparison.OrdinalIgnoreCase) >= 0 || Edition.IndexOf("Education", StringComparison.OrdinalIgnoreCase) >= 0 || Edition.StartsWith("Server", StringComparison.OrdinalIgnoreCase);
+        public static string EditionName
+        {
+            get
+            {
+                var e = Edition;
+                if (e == "") return "";
+                if (IsHome) return "Home";
+                if (e.StartsWith("ProfessionalWorkstation", StringComparison.OrdinalIgnoreCase)) return "Pro for Workstations";
+                if (e.StartsWith("ProfessionalEducation", StringComparison.OrdinalIgnoreCase)) return "Pro Education";
+                if (e.StartsWith("Professional", StringComparison.OrdinalIgnoreCase)) return "Pro";
+                if (e.StartsWith("IoTEnterprise", StringComparison.OrdinalIgnoreCase)) return "IoT Enterprise";
+                if (e.StartsWith("Enterprise", StringComparison.OrdinalIgnoreCase)) return "Enterprise";
+                if (e.StartsWith("Education", StringComparison.OrdinalIgnoreCase)) return "Education";
+                return e;
+            }
+        }
+
+        /// <summary>Ehrlicher Hinweis, wenn ein Schalter auf dieser Windows-Edition nur teilweise wirkt (sonst null).</summary>
+        public static string Hint(Tweak t)
+        {
+            if (t.Id == "telemetry" && !IsEnterpriseLike)
+                return "Auf Windows " + (IsHome ? "Home" : "Pro") + " ist „Erforderliche Diagnosedaten“ die kleinste Stufe – die Stufe 0 („Sicherheit“) beachtet Windows nur in Enterprise und Education. Für weniger Datenverkehr zusätzlich den Telemetrie-Dienst (DiagTrack) deaktivieren.";
+            if (t.PolicyEnterpriseOnly && !IsEnterpriseLike)
+                return "Auf Windows " + (IsHome ? "Home" : "Pro") + " wirkt nur der Teil für dein Benutzerkonto – die zusätzliche Richtlinie beachtet Windows nur in Enterprise und Education.";
+            return null;
+        }
         public static readonly List<Tweak> All = new List<Tweak>();
         static string BackupFile => System.IO.Path.Combine(Paths.DataDir, "datenschutz-sicherung.ini");
 
@@ -86,7 +136,7 @@ namespace Corenook.Privacy
             T(c, "wappush", L, "Dienst für Gerätenachrichten (dmwappushservice) deaktivieren", "Wird für Telemetrie-Routing genutzt. Selten auch für Geräteverwaltung.",
                 (LM, @"SYSTEM\CurrentControlSet\Services\dmwappushservice", "Start", 4));
             T(c, "tailored", R, "Angepasste Erfahrungen mit Diagnosedaten aus", "Keine personalisierten Tipps und Angebote auf Basis deiner Diagnosedaten.",
-                (CU, @"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0), (CU, @"Software\Policies\Microsoft\Windows\CloudContent", "DisableTailoredExperiencesWithDiagnosticData", 1));
+                (CU, @"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0), (CU, @"Software\Policies\Microsoft\Windows\CloudContent", "DisableTailoredExperiencesWithDiagnosticData", 1)).PolicyEnterpriseOnly = true;
             T(c, "feedback", R, "Feedback-Anfragen ausschalten", "Windows fragt nicht mehr nach deiner Meinung.",
                 (CU, @"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", 0), (LM, Pol + "DataCollection", "DoNotShowFeedbackNotifications", 1));
             T(c, "adid", R, "Werbe-ID deaktivieren", "Apps können dich nicht über eine Werbe-ID wiedererkennen.",
@@ -107,7 +157,7 @@ namespace Corenook.Privacy
             // ---------------- Werbung ----------------
             c = "Werbung & Vorschläge";
             T(c, "silentapps", R, "Automatische Installation vorgeschlagener Apps verhindern", "Windows installiert keine Werbe-Apps (z. B. Spiele) im Hintergrund.",
-                (CU, CDM, "SilentInstalledAppsEnabled", 0), (CU, CDM, "PreInstalledAppsEnabled", 0), (CU, CDM, "OemPreInstalledAppsEnabled", 0), (LM, Pol + "CloudContent", "DisableWindowsConsumerFeatures", 1));
+                (CU, CDM, "SilentInstalledAppsEnabled", 0), (CU, CDM, "PreInstalledAppsEnabled", 0), (CU, CDM, "OemPreInstalledAppsEnabled", 0), (LM, Pol + "CloudContent", "DisableWindowsConsumerFeatures", 1)).PolicyEnterpriseOnly = true;
             T(c, "tips", R, "Tipps, Tricks und Vorschläge ausschalten", "Keine Werbe-Benachrichtigungen mehr.",
                 (CU, CDM, "SubscribedContent-338389Enabled", 0), (CU, CDM, "SoftLandingEnabled", 0));
             T(c, "settingsads", R, "Vorschläge in der Einstellungen-App ausblenden", "Keine empfohlenen Inhalte in den Einstellungen.",
@@ -131,8 +181,8 @@ namespace Corenook.Privacy
             c = "Suche & Startmenü";
             T(c, "websearch", R, "Websuche (Bing) in der Windows-Suche ausschalten", "Die Startmenü-Suche durchsucht nur noch deinen PC.",
                 (CU, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1), (LM, Pol + "Windows Search", "DisableWebSearch", 1), (LM, Pol + "Windows Search", "ConnectedSearchUseWeb", 0));
-            T(c, "cortana", R, "Cortana ausschalten", "Deaktiviert den Sprachassistenten Cortana.",
-                (LM, Pol + "Windows Search", "AllowCortana", 0));
+            T(c, "cortana", R, "Cortana ausschalten", "Nur für ältere Windows-10-Versionen: blendet Cortana in Suche und Taskleiste aus. Microsoft hat Cortana inzwischen eingestellt.",
+                (LM, Pol + "Windows Search", "AllowCortana", 0)).Win10Only = true;
             T(c, "highlights", R, "Suchhighlights ausschalten", "Keine Tagesthemen und Bilder im Suchfeld.",
                 (LM, Pol + "Windows Search", "EnableDynamicContentInWSB", 0));
             T(c, "cloudsearch", L, "Cloud-Inhalte nicht durchsuchen", "Die Suche zeigt keine Ergebnisse aus OneDrive/Outlook.",
@@ -142,8 +192,9 @@ namespace Corenook.Privacy
 
             // ---------------- Aktivitäten ----------------
             c = "Aktivitäten & Zwischenablage";
-            T(c, "activity", R, "Aktivitätsverlauf ausschalten", "Windows sammelt und sendet keinen Aktivitätsverlauf.",
+            var act = T(c, "activity", R, "Aktivitätsverlauf ausschalten", "Windows sammelt und sendet keinen Aktivitätsverlauf, die Zeitachse (Win + Tab) bleibt leer.",
                 (LM, Pol + "System", "EnableActivityFeed", 0), (LM, Pol + "System", "PublishUserActivities", 0), (LM, Pol + "System", "UploadUserActivities", 0));
+            act.Desc11 = "Windows speichert keinen Aktivitätsverlauf auf dem PC und lädt ihn nicht hoch. (Die Zeitachse selbst gibt es in Windows 11 nicht mehr.)";
             T(c, "clipsync", R, "Zwischenablage nicht zwischen Geräten synchronisieren", "Kopiertes bleibt auf diesem PC.",
                 (LM, Pol + "System", "AllowCrossDeviceClipboard", 0));
             T(c, "cliphist", N, "Zwischenablage-Verlauf ausschalten", "Win + V zeigt keinen Verlauf mehr an.",
@@ -193,7 +244,7 @@ namespace Corenook.Privacy
             T(c, "noreboot", R, "Kein automatischer Neustart, solange du angemeldet bist", "Updates warten, bis du selbst neu startest.", (LM, Pol + @"WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers", 1));
             T(c, "remoteassist", R, "Remoteunterstützung ausschalten", "Niemand kann per Remoteunterstützung auf deinen PC zugreifen.", (LM, @"SYSTEM\CurrentControlSet\Control\Remote Assistance", "fAllowToGetHelp", 0));
             T(c, "mapsupdate", R, "Automatische Kartenupdates aus", "Offline-Karten werden nicht im Hintergrund geladen.", (LM, Pol + "Maps", "AutoDownloadAndUpdateMapData", 0), (LM, Pol + "Maps", "AllowUntriggeredNetworkTrafficOnSettingsPage", 0));
-            T(c, "wifisense", R, "Nicht automatisch mit vorgeschlagenen Hotspots verbinden", "Kein Verbinden mit offenen Hotspots, die Microsoft vorschlägt.", (LM, @"SOFTWARE\Microsoft\WcmSvc\wifinetworkmanager\config", "AutoConnectAllowedOEM", 0));
+            T(c, "wifisense", R, "Nicht automatisch mit vorgeschlagenen Hotspots verbinden", "Nur Windows 10: kein Verbinden mit offenen Hotspots, die Windows vorschlägt.", (LM, @"SOFTWARE\Microsoft\WcmSvc\wifinetworkmanager\config", "AutoConnectAllowedOEM", 0)).Win10Only = true;
             T(c, "gamedvr", L, "Hintergrundaufnahme der Spieleleiste aus", "Spart Leistung in Spielen. Clips lassen sich dann nicht nachträglich speichern.", (LM, Pol + "GameDVR", "AllowGameDVR", 0), (CU, @"System\GameConfigStore", "GameDVR_Enabled", 0));
             T(c, "wudrivers", N, "Keine Treiber über Windows Update installieren", "Treiber musst du dann selbst aktuell halten.", (LM, Pol + "WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1));
             T(c, "onedrive", N, "OneDrive deaktivieren", "OneDrive synchronisiert keine Dateien mehr.", (LM, Pol + "OneDrive", "DisableFileSyncNGSC", 1));
@@ -205,7 +256,57 @@ namespace Corenook.Privacy
             T(c, "lockcamera", L, "Kamera auf dem Sperrbildschirm ausschalten", "Die Kamera lässt sich nicht vom Sperrbildschirm aus starten.", (LM, @"SOFTWARE\Policies\Microsoft\Windows\Personalization", "NoLockScreenCamera", 1));
         }
 
-        public static IEnumerable<Tweak> Visible => All.Where(t => t.Applies);
+        /// <summary>Alles, was auf diesem Windows wirkt – plus früher gesetzte Schalter, damit sie sich zurücksetzen lassen.</summary>
+        public static IEnumerable<Tweak> Visible => All.Where(t => t.Applies || Touched(t));
+
+        // ---------------- Wieder anwenden, wenn Windows zurücksetzt ----------------
+        static string WantedFile => System.IO.Path.Combine(Paths.DataDir, "datenschutz-aktiv.txt");
+        static HashSet<string> wanted;
+        /// <summary>Die Schalter, die der Nutzer eingeschaltet hat. Beim ersten Aufruf aus dem aktuellen Zustand übernommen.</summary>
+        static HashSet<string> Wanted
+        {
+            get
+            {
+                if (wanted != null) return wanted;
+                if (Demo) return wanted = new HashSet<string>(demoOn);
+                try
+                {
+                    if (System.IO.File.Exists(WantedFile))
+                        return wanted = new HashSet<string>(System.IO.File.ReadAllLines(WantedFile).Select(l => l.Trim()).Where(l => l.Length > 0));
+                }
+                catch { }
+                wanted = new HashSet<string>(All.Where(t => t.Applies && IsOn(t)).Select(t => t.Id));
+                SaveWanted();
+                return wanted;
+            }
+        }
+        static void SaveWanted()
+        {
+            if (Demo) return;
+            try { System.IO.Directory.CreateDirectory(Paths.DataDir); System.IO.File.WriteAllLines(WantedFile, wanted.OrderBy(x => x)); } catch { }
+        }
+        static void Remember(Tweak t, bool on)
+        {
+            var w = Wanted;
+            if (on ? w.Add(t.Id) : w.Remove(t.Id)) SaveWanted();
+        }
+
+        /// <summary>Schalter, die du eingeschaltet hattest, die Windows aber (meist durch ein Update) wieder zurückgesetzt hat.</summary>
+        public static List<Tweak> Reverted()
+        {
+            if (Demo) return Environment.GetEnvironmentVariable("CORENOOK_DEMO_REVERTED") == "1" ? All.Where(t => (t.Id == "tips" || t.Id == "startads") && !demoOn.Contains(t.Id)).ToList() : new List<Tweak>();
+            var w = Wanted;
+            return All.Where(t => w.Contains(t.Id) && t.Applies && !IsOn(t)).ToList();
+        }
+
+        /// <summary>Zurückgesetzte Schalter erneut setzen. Gibt die Anzahl der wieder gesetzten zurück.</summary>
+        public static int Reapply(List<Tweak> list)
+        {
+            int n = 0;
+            foreach (var t in list) if (Set(t, true) && IsOn(t)) n++;
+            if (n > 0) Log.Write("Datenschutz: " + n + " von Windows zurückgesetzte Einstellungen wieder angewendet");
+            return n;
+        }
 
         /// <summary>Hat Corenook an dieser Einstellung etwas verändert (auch nur teilweise)?</summary>
         public static bool Touched(Tweak t)
@@ -249,6 +350,7 @@ namespace Corenook.Privacy
         public static bool Set(Tweak t, bool on)
         {
             if (Demo) { if (on) demoOn.Add(t.Id); else demoOn.Remove(t.Id); return true; }
+            Remember(t, on);
             var backup = Ini.Load(BackupFile);
             bool ok = true;
             foreach (var v in t.Values)

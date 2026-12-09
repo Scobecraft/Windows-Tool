@@ -1,0 +1,66 @@
+Corenook – Open-Source-Bestandteile / Open-source components
+=============================================================
+
+Corenook selbst ist kostenlos, aber nicht Open Source. Es enthält die folgenden
+Open-Source-Bestandteile. Sie stehen unter ihren eigenen Lizenzen; die vollständigen
+Lizenztexte liegen in diesem Ordner. Den Quellcode bekommst du bei den genannten Projekten.
+
+Corenook itself is free of charge but not open source. It ships the following
+open-source components under their own licences. The full licence texts are in
+this folder; the source code is available from the projects listed.
+
+
+Sensoren / Sensors (nur Windows / Windows only)
+-----------------------------------------------
+LibreHardwareMonitorLib 0.9.6            Mozilla Public License 2.0   → MPL-2.0.txt
+  Copyright LibreHardwareMonitor contributors
+  Quellcode / source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+
+BlackSharp.Core 1.0.7                    Mozilla Public License 2.0   → MPL-2.0.txt
+  Copyright Florian K.
+  Quellcode / source: https://github.com/Blacktempel/BlackSharp
+
+DiskInfoToolkit 1.1.2                    Mozilla Public License 2.0   → MPL-2.0.txt
+  Copyright Florian K.
+  Quellcode / source: https://github.com/Blacktempel/DiskInfoToolkit
+
+RAMSPDToolkit-NDD 1.4.2                  Mozilla Public License 2.0   → MPL-2.0.txt
+  Copyright Florian K.
+  Quellcode / source: https://github.com/Blacktempel/RAMSPDToolkit
+
+HidSharp 2.6.4                           Apache License 2.0           → HidSharp-Apache-2.0.txt
+  Copyright 2010-2025 James F. Bellinger
+  Quellcode / source: https://software.seekye.com/hidsharp
+
+Die Bibliotheken werden unverändert weitergegeben.
+These libraries are distributed unmodified.
+
+
+Sensortreiber / Sensor driver (nur im Windows-Setup / Windows setup only)
+-------------------------------------------------------------------------
+PawnIO                                   GNU General Public License v2 oder später /
+                                         GNU General Public License v2 or later → GPL-2.0.txt
+  Copyright namazso
+  Quellcode / source: https://github.com/namazso/PawnIO
+  Module / modules:   https://github.com/namazso/PawnIO.Modules
+  Website:            https://pawnio.eu/
+
+Das Corenook-Setup enthält das unveränderte, signierte Installationsprogramm
+PawnIO_setup.exe und startet es nur, wenn du die Installation des Sensortreibers
+auswählst. PawnIO ist ein eigenständiges Programm und kein Teil von Corenook; es
+lässt sich unter Windows → Apps getrennt deinstallieren.
+
+The Corenook setup contains the unmodified, signed PawnIO_setup.exe and only runs it
+when you choose to install the sensor driver. PawnIO is a separate program, not part
+of Corenook, and can be uninstalled separately in Windows → Apps.
+
+
+.NET-Hilfsbibliotheken von Microsoft / Microsoft .NET support libraries
+-----------------------------------------------------------------------
+System.Buffers, System.CodeDom, System.Memory, System.Numerics.Vectors,
+System.Runtime.CompilerServices.Unsafe, System.Security.AccessControl,
+System.Security.Principal.Windows, System.Threading.AccessControl
+                                         MIT License                  → MIT-Microsoft.txt
+  Copyright (c) .NET Foundation and Contributors
+  Quellcode / source: https://github.com/dotnet/runtime
+                      https://github.com/dotnet/maintenance-packages

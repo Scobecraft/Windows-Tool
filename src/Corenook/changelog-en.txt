@@ -8,6 +8,10 @@
 - New: Router security check (Network) – shows which ports programs opened in the router via UPnP, marks risky forwardings and removes them on request
 - New: Hosts file check (Security) – detects redirects and blocked update servers, reset with a backup copy
 - New: Clean up the right-click menu (Tools) – hide and show entries of other programs; on Windows 11 the full menu without “Show more options” can be turned on
+- Privacy: Windows updates like to reset some settings – Corenook now checks this at startup and re-applies them automatically (can be turned off), or shows them so you can re-apply them
+- Privacy: Corenook detects the Windows edition and says honestly when a switch only works partly there (e.g. telemetry level 0 only on Enterprise/Education, the ads policy not on Home)
+- Privacy: Cortana and Wi-Fi hotspot suggestions now only appear on Windows 10, where they still exist; activity history explains that Windows 11 no longer has a timeline
+- Licences: The licence texts of all open-source components (LibreHardwareMonitor, HidSharp, PawnIO and others) are now included in the “licenses” folder – reachable under Settings → Open-source licences
 - Fixed: On the Mac, Corenook stayed black after maximising or resizing (a bug in macOS 26.0 to 26.4) – Corenook now redraws itself after every resize
 - Mac: Startup no longer hangs if XQuartz does not respond
 

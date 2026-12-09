@@ -27,7 +27,7 @@ namespace CorenookSetup
         readonly TButton browse = new TButton("Ändern …", ButtonKind.Secondary) { FontSize = 13 };
         readonly TTextBox dirBox = new TTextBox();
         readonly TCheck desktop = new TCheck("Verknüpfung auf dem Desktop", true);
-        readonly TCheck driver = new TCheck("Sensortreiber PawnIO installieren (empfohlen)", true, "Nötig für Prozessor- und Mainboard-Temperaturen. Windows fragt dafür einmal nach Administratorrechten.");
+        readonly TCheck driver = new TCheck("Sensortreiber PawnIO installieren (empfohlen)", true, "Für Prozessor- und Mainboard-Temperaturen. Open Source (GPL v2), Quellcode: github.com/namazso/PawnIO");
         readonly TCheck startAfter = new TCheck("Corenook danach starten", true);
         readonly TCheck removeData = new TCheck("Auch meine Daten löschen", false, "Langzeittests, Benchmarks und Einstellungen");
         readonly TProgress bar = new TProgress();

@@ -163,6 +163,7 @@ function site_foot(): void
     <a href="legal.php?p=impressum">Impressum</a>
     <a href="legal.php?p=datenschutz">Datenschutz</a>
     <a href="legal.php?p=nutzung">Nutzungsbedingungen</a>
+    <a href="legal.php?p=lizenzen">Open-Source-Lizenzen</a>
     <?php $s = site_settings(); if ($s['email'] !== ''): ?><a href="mailto:<?= corenook_h($s['email']) ?>">Kontakt</a><?php endif; ?>
   </div>
 </div></footer>

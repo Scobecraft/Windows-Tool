@@ -108,7 +108,7 @@ namespace Corenook
                     if (lastVersion != "" && Corenook.Online.Updater.Compare(lastVersion, AppInfo.Version) < 0 || args.Contains("--whatsnew"))
                         form.BeginInvoke(new Action(() => form.ShowWhatsNew(Corenook.Online.Updater.NewSince(args.Contains("--whatsnew") ? "0.0" : lastVersion))));
                     Settings.Current.Save();
-                    UpdateCheck.Schedule();
+                    UpdateCheck.Schedule(); PrivacyWatch.Schedule();
                     var crash = CrashReport.Pending;
                     if (crash != null) form.BeginInvoke(new Action(() => OfferCrashReport(form, crash)));
                     if (Environment.GetEnvironmentVariable("CORENOOK_CRASH_TEST") == "1")
@@ -118,7 +118,7 @@ namespace Corenook
                         t.Start();
                     }
                 };
-                if (tray) { Overlay.Apply(); Settings.Current.Save(); UpdateCheck.Schedule(); }
+                if (tray) { Overlay.Apply(); Settings.Current.Save(); UpdateCheck.Schedule(); PrivacyWatch.Schedule(); }
                 Application.Run(form);
                 Corenook.Tools.PhoneServer.Current?.Stop();
                 App.Hub.Dispose();

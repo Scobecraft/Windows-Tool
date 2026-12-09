@@ -2958,3 +2958,28 @@ Kopiergeschwindigkeit	Copy speed
 Tastatur	Keyboard
 Stoppe Dienst 	Stopping service 
 Starte Dienst 	Starting service 
+Jeder Schalter setzt eine offizielle Windows-Richtlinie. „An“ heißt: die Funktion wird abgeschaltet bzw. eingeschränkt. Corenook merkt sich den vorherigen Zustand – Ausschalten stellt ihn genau wieder her.\nGrün = empfohlen, ohne Nachteile. Gelb = mit kleinen Einschränkungen. Rot = schaltet Funktionen ab, die du vielleicht brauchst.\nManche Änderungen wirken erst nach einem Neustart oder nach dem Abmelden. Große Windows-Updates setzen einzelne Werte gern zurück – Corenook prüft das bei jedem Start und setzt sie wieder.\nEhrlich gesagt: Corenook macht Windows leiser, nicht unsichtbar. Aktivierung, Windows Update, Defender und die Verbindungsprüfung sprechen weiter mit Microsoft – das kann kein Programm dieser Art verhindern, ohne Windows zu beschädigen.	Each switch sets an official Windows policy. “On” means: the feature is turned off or restricted. Corenook remembers the previous state – turning it off restores it exactly.\nGreen = recommended, without drawbacks. Yellow = with small limitations. Red = turns off features you might need.\nSome changes only take effect after a restart or after signing out. Big Windows updates like to reset individual values – Corenook checks this at every start and sets them again.\nTo be honest: Corenook makes Windows quieter, not invisible. Activation, Windows Update, Defender and the connectivity check keep talking to Microsoft – no program of this kind can prevent that without damaging Windows.
+Windows hat Einstellungen zurückgesetzt	Windows has reset settings
+Von Windows zurückgesetzte Einstellungen wieder anwenden	Re-apply settings reset by Windows
+Windows-Updates setzen manche Werte zurück. Corenook prüft das beim Start und setzt sie automatisch wieder.	Windows updates reset some values. Corenook checks this at startup and sets them again automatically.
+Wieder anwenden	Re-apply
+Eine Einstellung, die du eingeschaltet hattest, ist	One setting you had turned on is
+ Einstellungen, die du eingeschaltet hattest, sind	 settings you had turned on are
+ wieder im Windows-Standard – meist nach einem großen Windows-Update: 	 back at the Windows default – usually after a big Windows update: 
+Datenschutz wiederhergestellt	Privacy restored
+Windows hatte eine deiner Datenschutz-Einstellungen zurückgesetzt. Corenook hat sie wieder angewendet.	Windows had reset one of your privacy settings. Corenook has re-applied it.
+Windows hatte mehrere deiner Datenschutz-Einstellungen zurückgesetzt. Corenook hat sie wieder angewendet.	Windows had reset several of your privacy settings. Corenook has re-applied them.
+Datenschutz-Einstellungen zurückgesetzt	Privacy settings reset
+Windows hat Einstellungen zurückgesetzt, die du eingeschaltet hattest. Tippe hier, um sie wieder anzuwenden.	Windows has reset settings you had turned on. Click here to re-apply them.
+Auf Windows Home ist „Erforderliche Diagnosedaten“ die kleinste Stufe – die Stufe 0 („Sicherheit“) beachtet Windows nur in Enterprise und Education. Für weniger Datenverkehr zusätzlich den Telemetrie-Dienst (DiagTrack) deaktivieren.	On Windows Home, “Required diagnostic data” is the lowest level – Windows only honours level 0 (“Security”) on Enterprise and Education. For less traffic, also disable the telemetry service (DiagTrack).
+Auf Windows Pro ist „Erforderliche Diagnosedaten“ die kleinste Stufe – die Stufe 0 („Sicherheit“) beachtet Windows nur in Enterprise und Education. Für weniger Datenverkehr zusätzlich den Telemetrie-Dienst (DiagTrack) deaktivieren.	On Windows Pro, “Required diagnostic data” is the lowest level – Windows only honours level 0 (“Security”) on Enterprise and Education. For less traffic, also disable the telemetry service (DiagTrack).
+Auf Windows Home wirkt nur der Teil für dein Benutzerkonto – die zusätzliche Richtlinie beachtet Windows nur in Enterprise und Education.	On Windows Home only the part for your user account takes effect – Windows only honours the additional policy on Enterprise and Education.
+Auf Windows Pro wirkt nur der Teil für dein Benutzerkonto – die zusätzliche Richtlinie beachtet Windows nur in Enterprise und Education.	On Windows Pro only the part for your user account takes effect – Windows only honours the additional policy on Enterprise and Education.
+Auf Windows Home nur teilweise wirksam – mehr über das „i“	Only partly effective on Windows Home – more via the “i”
+Auf Windows Pro nur teilweise wirksam – mehr über das „i“	Only partly effective on Windows Pro – more via the “i”
+Wirkt auf diesem Windows nicht mehr – ausschalten stellt den alten Zustand wieder her.	No longer has any effect on this Windows – turning it off restores the old state.
+Nur für ältere Windows-10-Versionen: blendet Cortana in Suche und Taskleiste aus. Microsoft hat Cortana inzwischen eingestellt.	Only for older Windows 10 versions: hides Cortana in search and the taskbar. Microsoft has since discontinued Cortana.
+Windows sammelt und sendet keinen Aktivitätsverlauf, die Zeitachse (Win + Tab) bleibt leer.	Windows does not collect or send activity history, the timeline (Win + Tab) stays empty.
+Windows speichert keinen Aktivitätsverlauf auf dem PC und lädt ihn nicht hoch. (Die Zeitachse selbst gibt es in Windows 11 nicht mehr.)	Windows does not store activity history on the PC and does not upload it. (The timeline itself no longer exists in Windows 11.)
+Nur Windows 10: kein Verbinden mit offenen Hotspots, die Windows vorschlägt.	Windows 10 only: no connecting to open hotspots suggested by Windows.
+Open-Source-Lizenzen	Open-source licences

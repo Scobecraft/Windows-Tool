@@ -523,7 +523,14 @@ namespace Corenook.UI.Pages
                 var discBtn = new TButton("Haftungsausschluss", ButtonKind.Secondary) { FontSize = 13 };
                 discBtn.Click += (o, e) => SafetyNote.ShowDisclaimer();
                 about.Add(new Row("Version " + AppInfo.Version, "Sensoren über LibreHardwareMonitor und Windows · " + Platform.Describe() + " · Alle Daten bleiben auf diesem PC", null, 0));
-                var btnRow = new ButtonRow(dataBtn, logBtn, introBtn, discBtn);
+                var licBtn = new TButton("Open-Source-Lizenzen", ButtonKind.Secondary) { FontSize = 13 };
+                licBtn.Click += (o, e) =>
+                {
+                    var dir = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "licenses");
+                    if (System.IO.Directory.Exists(dir)) Paths.Open(dir);
+                    else Paths.Open(Corenook.Online.Server.DefaultUrl + "/legal.php?p=lizenzen");
+                };
+                var btnRow = new ButtonRow(dataBtn, logBtn, introBtn, discBtn, licBtn);
                 about.Add(btnRow);
 
                 Controls.AddRange(new Control[] { look, general, display, overlay, warn, sensors, updates, about });

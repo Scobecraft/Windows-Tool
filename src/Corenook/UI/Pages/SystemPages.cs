@@ -308,7 +308,8 @@ namespace Corenook.UI.Pages
     public class PrivacyPage : StackPage
     {
         readonly KpiCard kpi = new KpiCard();
-        readonly TextCard intro = new TextCard("So funktioniert es", "Jeder Schalter setzt eine offizielle Windows-Richtlinie. „An“ heißt: die Funktion wird abgeschaltet bzw. eingeschränkt. Corenook merkt sich den vorherigen Zustand – Ausschalten stellt ihn genau wieder her.\nGrün = empfohlen, ohne Nachteile. Gelb = mit kleinen Einschränkungen. Rot = schaltet Funktionen ab, die du vielleicht brauchst.\nManche Änderungen wirken erst nach einem Neustart oder nach dem Abmelden.");
+        readonly TextCard intro = new TextCard("So funktioniert es", "Jeder Schalter setzt eine offizielle Windows-Richtlinie. „An“ heißt: die Funktion wird abgeschaltet bzw. eingeschränkt. Corenook merkt sich den vorherigen Zustand – Ausschalten stellt ihn genau wieder her.\nGrün = empfohlen, ohne Nachteile. Gelb = mit kleinen Einschränkungen. Rot = schaltet Funktionen ab, die du vielleicht brauchst.\nManche Änderungen wirken erst nach einem Neustart oder nach dem Abmelden. Große Windows-Updates setzen einzelne Werte gern zurück – Corenook prüft das bei jedem Start und setzt sie wieder.\nEhrlich gesagt: Corenook macht Windows leiser, nicht unsichtbar. Aktivierung, Windows Update, Defender und die Verbindungsprüfung sprechen weiter mit Microsoft – das kann kein Programm dieser Art verhindern, ohne Windows zu beschädigen.");
+        readonly ActionCard reverted = new ActionCard { Heading = "Windows hat Einstellungen zurückgesetzt", Icon = Icons.Warning, IconColor = Theme.Warn, IconFilled = false, Visible = false };
         readonly List<ListCard> cards = new List<ListCard>();
         readonly TButton apply = new TButton("Empfohlene anwenden") { FontSize = 13.5f, Icon = Icons.Shield };
         readonly TButton undo = new TButton("Alles zurücksetzen", ButtonKind.Secondary) { FontSize = 13.5f };
@@ -317,12 +318,27 @@ namespace Corenook.UI.Pages
         public PrivacyPage() : base("Datenschutz", "KI, Telemetrie und Werbung abschalten")
         {
             Body.AddHeader(restore); Body.AddHeader(undo); Body.AddHeader(apply);
-            Body.Add(kpi); Body.Add(new SafetyNote("Die Schalter unten setzen Windows-Richtlinien und können Funktionen abschalten.")); Body.Add(intro);
+            Body.Add(kpi); Body.Add(reverted); Body.Add(new SafetyNote("Die Schalter unten setzen Windows-Richtlinien und können Funktionen abschalten.")); Body.Add(intro);
             var safety = new ListCard("Sicherheit") { RowH = 64 };
             var rp = new Toggle("", null, Settings.Current.PrivacyRestorePoint);
             rp.CheckedChanged += v => { Settings.Current.PrivacyRestorePoint = v; Settings.Current.Save(); };
             var rpRow = new ListRow { Title = "Vor Änderungen einen Wiederherstellungspunkt anlegen", Sub = "Einmal pro Sitzung vor der ersten Änderung. Damit lässt sich Windows im Notfall komplett zurücksetzen.", Icon = Icons.Shield };
-            rpRow.Right.Add(rp); safety.SetRows(new[] { rpRow });
+            rpRow.Right.Add(rp);
+            var ra = new Toggle("", null, Settings.Current.PrivacyReapply);
+            ra.CheckedChanged += v => { Settings.Current.PrivacyReapply = v; Settings.Current.Save(); };
+            var raRow = new ListRow { Title = "Von Windows zurückgesetzte Einstellungen wieder anwenden", Sub = "Windows-Updates setzen manche Werte zurück. Corenook prüft das beim Start und setzt sie automatisch wieder.", Icon = Icons.Restore };
+            raRow.Right.Add(ra);
+            safety.SetRows(new[] { rpRow, raRow });
+            var reBtn = reverted.AddButton("Wieder anwenden", ButtonKind.Primary, Icons.Shield);
+            reBtn.Click += async (s, e) =>
+            {
+                reBtn.Enabled = false;
+                var list = Tweaks.Reverted();
+                int n = await Task.Run(() => Tweaks.Reapply(list));
+                reBtn.Enabled = true; Fill();
+                if (n < list.Count) TDialog.Ask(App.Main, "Nicht vollständig möglich", (list.Count - n) + " Einstellungen ließen sich nicht setzen. Corenook braucht dafür Administratorrechte.", "OK", null);
+            };
+            PrivacyWatch.Changed += () => { if (IsHandleCreated) BeginInvoke(new Action(Fill)); };
             Body.Add(safety);
             foreach (var cat in Tweaks.Categories)
             {
@@ -378,8 +394,12 @@ namespace Corenook.UI.Pages
             kpi.Items.Clear();
             kpi.Items.Add(("AKTIV", on + " / " + vis.Count, "Einstellungen gesetzt", null));
             kpi.Items.Add(("EMPFOHLENE", recOn + " / " + rec.Count, recOn == rec.Count ? "alle aktiv" : "noch " + (rec.Count - recOn) + " offen", recOn == rec.Count ? Theme.Good : (Color?)Theme.Warn));
-            kpi.Items.Add(("SYSTEM", "Windows " + (Tweaks.IsWin11 ? "11" : "10"), Native.IsAdmin() || Tweaks.Demo ? "mit Administratorrechten" : "ohne Adminrechte: nur Benutzer-Einstellungen", null));
+            kpi.Items.Add(("SYSTEM", "Windows " + (Tweaks.IsWin11 ? "11" : "10") + (Tweaks.EditionName != "" ? " " + Tweaks.EditionName : ""), Native.IsAdmin() || Tweaks.Demo ? "mit Administratorrechten" : "ohne Adminrechte: nur Benutzer-Einstellungen", null));
             intro.Visible = !App.Advanced;
+            var rev = Tweaks.Reverted();
+            reverted.Visible = rev.Count > 0;
+            if (rev.Count > 0)
+                reverted.Text2 = (rev.Count == 1 ? "Eine Einstellung, die du eingeschaltet hattest, ist" : rev.Count + " Einstellungen, die du eingeschaltet hattest, sind") + " wieder im Windows-Standard – meist nach einem großen Windows-Update: " + string.Join(", ", rev.Take(4).Select(t => (Lang.En ? "“" : "„") + Lang.Tr(t.Title) + (Lang.En ? "”" : "“"))) + (rev.Count > 4 ? " und " + (rev.Count - 4) + " weitere" : "") + ".";
             for (int i = 0; i < cards.Count; i++)
             {
                 var cat = Tweaks.Categories[i];
@@ -396,12 +416,52 @@ namespace Corenook.UI.Pages
                         if (!Tweaks.Set(t, v)) TDialog.Ask(App.Main, "Nicht vollständig möglich", "Einige Werte konnten nicht geschrieben werden. Corenook braucht dafür Administratorrechte.", "OK", null);
                         tg.SetChecked(Tweaks.IsOn(t)); Fill();
                     };
-                    var row = new ListRow { Title = t.Title, Sub = t.Desc, Badge = LevelName(t.Level), BadgeColor = LevelColor(t.Level) };
+                    var hint = Tweaks.Hint(t);
+                    var row = new ListRow { Title = t.Title, Sub = hint == null ? t.Text : "Auf Windows " + (Tweaks.IsHome ? "Home" : "Pro") + " nur teilweise wirksam – mehr über das „i“", Badge = LevelName(t.Level), BadgeColor = LevelColor(t.Level) };
+                    if (hint != null) row.Info = () => TDialog.Ask(App.Main, t.Title, Lang.Tr(t.Text) + "\n\n" + Lang.Tr(hint), "OK", null);
+                    else if (!t.Applies) row.Sub = "Wirkt auf diesem Windows nicht mehr – ausschalten stellt den alten Zustand wieder her.";
                     row.Right.Add(tg);
                     return row;
                 }));
             }
             Relayout();
+        }
+    }
+
+    /// <summary>Prüft kurz nach dem Start (danach alle 6 Stunden), ob Windows Datenschutz-Einstellungen zurückgesetzt hat, und setzt sie auf Wunsch wieder.</summary>
+    public static class PrivacyWatch
+    {
+        static bool scheduled, busy;
+        static System.Windows.Forms.Timer timer;
+        public static event Action Changed;
+
+        public static void Schedule()
+        {
+            if (scheduled || !AppInfo.IsWindows && !Tweaks.Demo) return;
+            scheduled = true;
+            int.TryParse(Environment.GetEnvironmentVariable("CORENOOK_PRIVACY_DELAY"), out int ms);
+            timer = new System.Windows.Forms.Timer { Interval = ms > 0 ? ms : 30000 };
+            timer.Tick += (s, e) => { timer.Interval = 6 * 3600 * 1000; Run(); };
+            timer.Start();
+        }
+
+        static async void Run()
+        {
+            if (busy) return; busy = true;
+            try
+            {
+                var rev = await Task.Run(() => Tweaks.Reverted());
+                if (rev.Count == 0) return;
+                Log.Write("Datenschutz: " + rev.Count + " Einstellungen von Windows zurückgesetzt: " + string.Join(", ", rev.Select(t => t.Id)));
+                if (Settings.Current.PrivacyReapply && (Tweaks.Demo || Native.IsAdmin()))
+                {
+                    int n = await Task.Run(() => Tweaks.Reapply(rev));
+                    if (n > 0) App.Main?.Notify("Datenschutz wiederhergestellt", n == 1 ? "Windows hatte eine deiner Datenschutz-Einstellungen zurückgesetzt. Corenook hat sie wieder angewendet." : "Windows hatte mehrere deiner Datenschutz-Einstellungen zurückgesetzt. Corenook hat sie wieder angewendet.", Nav.Privacy);
+                }
+                else App.Main?.Notify("Datenschutz-Einstellungen zurückgesetzt", "Windows hat Einstellungen zurückgesetzt, die du eingeschaltet hattest. Tippe hier, um sie wieder anzuwenden.", Nav.Privacy);
+            }
+            catch (Exception ex) { Log.Write("Datenschutz-Prüfung: " + ex.Message); }
+            finally { busy = false; Changed?.Invoke(); }
         }
     }
 

@@ -8,6 +8,10 @@
 - Neu: Router-Sicherheitscheck (Netzwerk) – zeigt, welche Ports Programme per UPnP im Router geöffnet haben, markiert riskante Freigaben und entfernt sie auf Wunsch
 - Neu: Hosts-Datei prüfen (Sicherheit) – erkennt Umleitungen und gesperrte Update-Server, Zurücksetzen mit Sicherungskopie
 - Neu: Rechtsklick-Menü aufräumen (Werkzeuge) – Einträge anderer Programme ausblenden und wieder einblenden; unter Windows 11 lässt sich das vollständige Menü ohne „Weitere Optionen“ einschalten
+- Datenschutz: Windows-Updates setzen manche Einstellungen gern zurück – Corenook prüft das jetzt beim Start und wendet sie automatisch wieder an (abschaltbar), oder zeigt sie zum Wiederanwenden an
+- Datenschutz: Corenook erkennt die Windows-Edition und sagt ehrlich, wenn ein Schalter dort nur teilweise wirkt (z. B. Telemetrie-Stufe 0 nur in Enterprise/Education, Werbe-Richtlinie nicht auf Home)
+- Datenschutz: Cortana und WLAN-Hotspot-Vorschläge erscheinen nur noch auf Windows 10, wo es sie noch gibt; der Aktivitätsverlauf erklärt, dass Windows 11 keine Zeitachse mehr hat
+- Lizenzen: Die Lizenztexte aller Open-Source-Bestandteile (LibreHardwareMonitor, HidSharp, PawnIO u. a.) liegen jetzt im Ordner „licenses“ bei – erreichbar unter Einstellungen → Open-Source-Lizenzen
 - Behoben: Auf dem Mac blieb Corenook nach dem Maximieren oder einer Größenänderung schwarz. Ursache ist ein Fehler in macOS 26.0 bis 26.4, durch den XQuartz das Neuzeichnen nicht anstößt (in macOS 26.5 behoben) – Corenook zeichnet jetzt nach jeder Größenänderung selbst neu
 - Mac: Der Start hängt nicht mehr, wenn XQuartz nicht antwortet; das Maximieren wartet höchstens 3 Sekunden auf die Größe von Menüleiste und Dock
 
